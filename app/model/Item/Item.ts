@@ -1,10 +1,12 @@
 import type { BulletConfig } from '../Animation/types'
+import type { BodyPart } from '../Player/types'
 import type { ItemData, ItemReactions, ItemType, WeaponStats } from './types'
 
 export default abstract class Item {
   abstract readonly type: ItemType
   name: string
   displayName: string
+  description?: string
   image: string
   stats: WeaponStats
   bullet: BulletConfig
@@ -14,6 +16,7 @@ export default abstract class Item {
   constructor({
     name,
     displayName,
+    description,
     image,
     stats,
     bullet,
@@ -22,6 +25,7 @@ export default abstract class Item {
   }: ItemData) {
     this.name = name
     this.displayName = displayName
+    this.description = description
     this.image = image
     this.stats = stats
     this.bullet = bullet
@@ -50,10 +54,34 @@ export default abstract class Item {
     return minDamage + Math.floor(random() * (maxDamage - minDamage + 1))
   }
 
+  rollBodyPart(
+    distance: number,
+    random: () => number = Math.random,
+  ): BodyPart | null {
+    const weights = this.stats.bodyPartWeights
+    const hitWeight = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
+    const missWeight =
+      Math.max(0, distance - this.stats.accurateDistance) *
+      this.stats.missesPerCell
+    let roll = random() * (hitWeight + missWeight)
+    if (roll >= hitWeight) return null
+
+    for (const [bodyPart, weight] of Object.entries(weights) as [
+      BodyPart,
+      number,
+    ][]) {
+      if (roll < weight) return bodyPart
+      roll -= weight
+    }
+
+    return null
+  }
+
   toJSON(): ItemData {
     return {
       name: this.name,
       displayName: this.displayName,
+      description: this.description,
       image: this.image,
       type: this.type,
       stats: this.stats,

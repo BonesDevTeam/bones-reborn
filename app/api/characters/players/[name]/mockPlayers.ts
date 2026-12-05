@@ -17,7 +17,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
     stats: {
       movePoints: 8,
     },
-    startingInventory: ['pistol'],
+    startingInventory: ['pistol', 'rifle'],
   },
 }
 

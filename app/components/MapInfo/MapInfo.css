@@ -1,0 +1,145 @@
+.map-info-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 68%);
+}
+
+.map-info-dialog {
+  position: relative;
+  width: fit-content;
+  max-width: min(100%, 32rem);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid rgb(179 200 255 / 55%);
+  border-radius: 1rem;
+  color: #fff;
+  background: #17213a;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
+}
+
+.map-info-dialog h2 {
+  margin: 0 2rem 0.25rem 0;
+  text-align: center;
+}
+
+.map-info-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  font-size: 1.8rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-info-position {
+  margin: 0 0 0.75rem;
+  color: rgb(255 255 255 / 70%);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.map-info-player {
+  display: grid;
+  grid-template-columns: min-content minmax(10rem, max-content);
+  align-items: center;
+  gap: 1rem;
+}
+
+.map-info-player-overview {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+}
+
+.map-info-player .health-figure-large {
+  width: auto;
+  height: min(48dvh, 15rem);
+}
+
+.map-info-lives {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.map-info-lives img {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.map-info-player-details {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.map-info-player-details p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.map-info-health {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.map-info-health div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 10rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 8%);
+}
+
+.map-info-health dt,
+.map-info-health dd {
+  margin: 0;
+}
+
+.map-info-box {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.map-info-box > img {
+  width: min(28vw, 8rem);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.map-info-box p {
+  margin: 0.4rem 0;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .map-info-dialog {
+    padding: 0.75rem;
+  }
+
+  .map-info-player .health-figure-large {
+    height: min(38dvh, 10rem);
+  }
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+  .map-info-player {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}

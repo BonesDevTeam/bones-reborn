@@ -66,6 +66,7 @@
   user-select: none;
   -webkit-touch-callout: none;
   transform: rotate(-45deg);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .control-points::after {
@@ -84,9 +85,12 @@
 }
 
 .control-points-value {
+  position: absolute;
+  top: 0.65rem;
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
+  line-height: 1.2rem;
 }
 
 .control-points-mp {
@@ -96,15 +100,18 @@
 }
 
 .control-points-icon {
+  position: absolute;
+  bottom: 0.45rem;
   width: 1.2rem;
   height: 1.2rem;
   object-fit: contain;
   opacity: 0.8;
   pointer-events: none;
-  transition: transform 200ms ease-out, opacity 200ms ease-out;
+  transition: width 200ms ease-out, height 200ms ease-out, opacity 200ms ease-out;
 }
 
 .control-points.is-empty .control-points-icon {
   opacity: 1;
-  transform: scale(1.9);
+  width: 1.9rem;
+  height: 1.9rem;
 }

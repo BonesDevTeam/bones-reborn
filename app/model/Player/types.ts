@@ -1,6 +1,10 @@
 import type { Point } from '../../shared/types'
 import type { ItemData } from '../Item/types'
 
+export type BodyPart = 'head' | 'body' | 'arms' | 'legs'
+
+export type BodyPartHp = Record<BodyPart, number>
+
 export interface PlayerApiData {
   name: string
   displayName: string
@@ -17,9 +21,14 @@ export interface PlayerData {
   maxMovePoints: number
   currentMovePoints?: number
   inventory: ItemData[]
+  bodyPartHp: BodyPartHp
+  lives: number
 }
 
 export interface PlayerSlot {
   data: PlayerData
   position: Point
+  spawnPosition: Point
+  // A killed player with lives remaining stays off the field until their next turn.
+  isRespawning?: boolean
 }

@@ -29,6 +29,9 @@ import type { ShotEffect } from '../EffectLayer/types'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
+import MapInfo from '../MapInfo/MapInfo'
+import type { MapInspection } from '../MapInfo/types'
+import PlayerStatus from '../PlayerStatus/PlayerStatus'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
 import type { Sprite } from '../SpriteLayer/types'
 import getFieldGeometry from '../../lib/fieldGeometry/fieldGeometry'
@@ -38,6 +41,7 @@ import './GameField.css'
 const FIELD_ID = 'ship'
 const FOLLOW_MARGIN = 0.25
 const TAP_DISTANCE = 6
+const LONG_PRESS_MS = 450
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
@@ -71,9 +75,10 @@ export default function GameField() {
       })),
     [slots],
   )
-  const player = players[currentIndex]?.player ?? null
-  const staticSlots = useSelector((state: RootState) => state.game.statics)
   const game = useSelector((state: RootState) => state.game)
+  const player = players[currentIndex]?.player ?? null
+  const currentPlayerPosition = game.players[currentIndex]?.position
+  const staticSlots = useSelector((state: RootState) => state.game.statics)
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
 
@@ -92,15 +97,30 @@ export default function GameField() {
       }
     })
   }, [staticSlots, game])
-  const playerSprites = useMemo<Sprite[]>(
-    () =>
-      players.map(({ player: item, position }, index) => ({
-        src: item.image,
-        position,
-        highlighted: index === currentIndex,
-      })),
-    [players, currentIndex],
-  )
+  const playerSprites = useMemo<Sprite[]>(() => {
+    const targets = getShotTargets(game)
+    return slots.flatMap((slot, index) => {
+      if (slot.data.lives <= 0 || slot.isRespawning) return []
+      const { player: item, position } = players[index]
+      const target = targets.find(
+        ({ position: targetPosition }) =>
+          targetPosition.x === position.x && targetPosition.y === position.y,
+      )
+      return [
+        {
+          src: item.image,
+          position,
+          highlighted: index === currentIndex,
+          target: target && {
+            label:
+              target.kind === 'player'
+                ? String(target.minDamage)
+                : `${target.minDamage}–${target.maxDamage}`,
+          },
+        },
+      ]
+    })
+  }, [slots, players, currentIndex, game])
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
   const { stageRef, view, isDragging, centerOn, revealPoints, handlers } =
@@ -109,15 +129,24 @@ export default function GameField() {
   playersRef.current = players
   const [effect, setEffect] = useState<ShotEffect | null>(null)
   const tapRef = useRef<Point | null>(null)
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressTriggeredRef = useRef(false)
+  const [mapInspection, setMapInspection] = useState<MapInspection | null>(null)
 
-  const handleTap = (clientX: number, clientY: number) => {
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+  }
+
+  const getCellAtClient = (clientX: number, clientY: number): Point | null => {
     const stage = stageRef.current
-    const slot = game.players[currentIndex]
-    if (!config || !stage || !slot || game.isBusy) return
+    if (!config || !stage) return null
 
     const rect = stage.getBoundingClientRect()
     const geometry = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
-    const cell = {
+    return {
       x: Math.floor(
         ((clientX - rect.left - view.x) / view.scale - geometry.gridX) /
           geometry.cellSize,
@@ -127,10 +156,50 @@ export default function GameField() {
           geometry.cellSize,
       ),
     }
+  }
+
+  const handleTap = (clientX: number, clientY: number) => {
+    const slot = game.players[currentIndex]
+    if (!slot || game.isBusy) return
+
+    const cell = getCellAtClient(clientX, clientY)
+    if (!cell) return
     const target = getShotTargets(game).find(
       ({ position }) => position.x === cell.x && position.y === cell.y,
     )
     if (target) fireAt(target)
+  }
+
+  const handleLongPress = (clientX: number, clientY: number) => {
+    const cell = getCellAtClient(clientX, clientY)
+    if (!cell) return
+
+    const playerTarget = game.players.find(
+      (slot) =>
+        slot.data.lives > 0 &&
+        !slot.isRespawning &&
+        slot.position.x === cell.x &&
+        slot.position.y === cell.y,
+    )
+    if (playerTarget) {
+      setMapInspection({
+        kind: 'player',
+        data: playerTarget.data,
+        position: playerTarget.position,
+      })
+      return
+    }
+
+    const staticTarget = staticSlots.find(
+      (slot) => slot.position.x === cell.x && slot.position.y === cell.y,
+    )
+    if (staticTarget?.data.type === 'box') {
+      setMapInspection({
+        kind: 'box',
+        data: staticTarget.data,
+        position: staticTarget.position,
+      })
+    }
   }
 
   const fireAt = (target: ShotTarget) => {
@@ -138,14 +207,32 @@ export default function GameField() {
     if (!slot || game.isBusy || game.activeItemIndex === null) return
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
-    const damage = item.rollDamage()
+    const distance =
+      Math.abs(target.position.x - slot.position.x) +
+      Math.abs(target.position.y - slot.position.y)
+    const bodyPart =
+      target.kind === 'player' ? item.rollBodyPart(distance) : undefined
+    const damage =
+      target.kind === 'player' ? item.stats.playerDamage : item.rollDamage()
+    const reaction =
+      target.kind === 'player' && !bodyPart
+        ? item.reactions.miss
+        : item.reactions[target.kind]
     dispatch(setBusy(true))
     setEffect({
       from: slot.position,
       to: target.position,
       bullet: item.bullet,
-      reaction: item.reactions[target.kind],
-      onImpact: () => dispatch(applyShot({ target: target.position, damage })),
+      reaction,
+      onImpact: () =>
+        dispatch(
+          applyShot({
+            target: target.position,
+            kind: target.kind,
+            damage,
+            bodyPart,
+          }),
+        ),
       onDone: () => {
         setEffect(null)
         dispatch(setBusy(false))
@@ -155,6 +242,15 @@ export default function GameField() {
 
   const gameRef = useRef(game)
   gameRef.current = game
+
+  useEffect(
+    () => () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current)
+      }
+    },
+    [],
+  )
 
   // Zoom out so the player and all valid targets of the selected item are visible.
   useEffect(() => {
@@ -300,6 +396,7 @@ export default function GameField() {
                 return {
                   data: Player.fromApi(def, startingItems).toJSON(),
                   position,
+                  spawnPosition: { ...position },
                 }
               }),
             ),
@@ -339,21 +436,54 @@ export default function GameField() {
         className={`game-stage${isDragging ? ' is-dragging' : ''}`}
         {...handlers}
         onPointerDown={(event) => {
-          tapRef.current = event.isPrimary
+          const isPrimaryPress = event.isPrimary && event.button === 0
+          const { clientX, clientY } = event
+          tapRef.current = isPrimaryPress
             ? { x: event.clientX, y: event.clientY }
             : null
+          clearLongPress()
+          longPressTriggeredRef.current = false
           handlers.onPointerDown(event)
+          if (isPrimaryPress) {
+            longPressTimerRef.current = window.setTimeout(() => {
+              longPressTriggeredRef.current = true
+              longPressTimerRef.current = null
+              handleLongPress(clientX, clientY)
+            }, LONG_PRESS_MS)
+          }
+        }}
+        onPointerMove={(event) => {
+          const tap = tapRef.current
+          if (
+            tap &&
+            Math.hypot(event.clientX - tap.x, event.clientY - tap.y) >=
+              TAP_DISTANCE
+          ) {
+            tapRef.current = null
+            clearLongPress()
+          }
+          handlers.onPointerMove(event)
         }}
         onPointerUp={(event) => {
           const tap = tapRef.current
+          const wasLongPress = longPressTriggeredRef.current
           tapRef.current = null
+          longPressTriggeredRef.current = false
+          clearLongPress()
           handlers.onPointerUp(event)
           if (
+            !wasLongPress &&
             tap &&
             Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < TAP_DISTANCE
           ) {
             handleTap(event.clientX, event.clientY)
           }
+        }}
+        onPointerCancel={(event) => {
+          tapRef.current = null
+          longPressTriggeredRef.current = false
+          clearLongPress()
+          handlers.onPointerCancel(event)
         }}
       >
         {config ? (
@@ -389,6 +519,15 @@ export default function GameField() {
           onShoot={fireAt}
         />
       )}
+      {player && currentPlayerPosition && (
+        <PlayerStatus
+          displayName={player.displayName}
+          bodyPartHp={player.bodyPartHp}
+          lives={player.lives}
+          position={currentPlayerPosition}
+        />
+      )}
+      <MapInfo info={mapInspection} onClose={() => setMapInspection(null)} />
       {config && player && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}

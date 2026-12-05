@@ -93,15 +93,9 @@ export default function SpriteLayer({
 
       // Drawn last so neighbouring sprites never cover a target label.
       spritesRef.current.forEach(({ position, target }) => {
-        if (!target) return
-
-        drawTarget(
-          context,
-          geometry.gridX + position.x * geometry.cellSize,
-          geometry.gridY + position.y * geometry.cellSize,
-          geometry.cellSize,
-          target.label,
-        )
+        const x = geometry.gridX + position.x * geometry.cellSize
+        const y = geometry.gridY + position.y * geometry.cellSize
+        if (target) drawTarget(context, x, y, geometry.cellSize, target.label)
       })
     }
 

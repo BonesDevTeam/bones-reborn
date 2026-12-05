@@ -1,6 +1,7 @@
 import type { BulletConfig, ReactionConfig } from '../Animation/types'
+import type { BodyPart } from '../Player/types'
 
-export type ItemType = 'pistol'
+export type ItemType = 'pistol' | 'rifle'
 
 export interface WeaponStats {
   radius: number
@@ -9,6 +10,9 @@ export interface WeaponStats {
   maxCharges: number
   // Action points spent per use.
   useCost: number
+  playerDamage: number
+  bodyPartWeights: Record<BodyPart, number>
+  missesPerCell: number
   accurateDistance: number
   reload: number
 }
@@ -17,11 +21,13 @@ export interface WeaponStats {
 export interface ItemReactions {
   static: ReactionConfig
   player: ReactionConfig
+  miss: ReactionConfig
 }
 
 export interface ItemData {
   name: string
   displayName: string
+  description?: string
   image: string
   type: ItemType
   stats: WeaponStats

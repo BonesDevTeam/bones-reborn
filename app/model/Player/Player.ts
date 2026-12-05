@@ -1,7 +1,16 @@
 import { createItemFromJSON } from '../Item/createItem'
 import type Item from '../Item/Item'
 import type { ItemData } from '../Item/types'
-import type { PlayerApiData, PlayerData } from './types'
+import type { BodyPart, BodyPartHp, PlayerApiData, PlayerData } from './types'
+
+export const MAX_BODY_PART_HP: BodyPartHp = {
+  head: 1,
+  body: 3,
+  arms: 2,
+  legs: 2,
+}
+
+const STARTING_LIVES = 3
 
 export default class Player {
   name: string
@@ -10,6 +19,8 @@ export default class Player {
   maxMovePoints: number
   currentMovePoints: number
   inventory: ItemData[]
+  bodyPartHp: BodyPartHp
+  lives: number
 
   constructor({
     name,
@@ -18,6 +29,8 @@ export default class Player {
     maxMovePoints,
     currentMovePoints,
     inventory,
+    bodyPartHp = MAX_BODY_PART_HP,
+    lives = STARTING_LIVES,
   }: PlayerData) {
     this.name = name
     this.displayName = displayName
@@ -28,6 +41,8 @@ export default class Player {
       maxMovePoints,
     )
     this.inventory = inventory
+    this.bodyPartHp = { ...bodyPartHp }
+    this.lives = lives
   }
 
   static fromApi(data: PlayerApiData, startingItems: ItemData[]): Player {
@@ -37,6 +52,8 @@ export default class Player {
       image: data.image,
       maxMovePoints: data.stats.movePoints,
       inventory: startingItems.map((data) => createItemFromJSON(data).toJSON()),
+      bodyPartHp: { ...MAX_BODY_PART_HP },
+      lives: STARTING_LIVES,
     })
   }
 
@@ -67,6 +84,28 @@ export default class Player {
     this.currentMovePoints = this.maxMovePoints
   }
 
+  takeDamage(bodyPart: BodyPart, amount: number): boolean {
+    const targetPart =
+      (bodyPart === 'arms' || bodyPart === 'legs') &&
+      this.bodyPartHp[bodyPart] <= 0
+        ? 'body'
+        : bodyPart
+    this.bodyPartHp[targetPart] = Math.max(
+      0,
+      this.bodyPartHp[targetPart] - amount,
+    )
+
+    const isFatal =
+      this.bodyPartHp.head <= 0 ||
+      this.bodyPartHp.body <= 0 ||
+      (this.bodyPartHp.arms <= 0 && this.bodyPartHp.legs <= 0)
+    if (!isFatal) return false
+
+    this.lives = Math.max(0, this.lives - 1)
+    if (this.lives > 0) this.bodyPartHp = { ...MAX_BODY_PART_HP }
+    return true
+  }
+
   toJSON(): PlayerData {
     return {
       name: this.name,
@@ -75,6 +114,8 @@ export default class Player {
       maxMovePoints: this.maxMovePoints,
       currentMovePoints: this.currentMovePoints,
       inventory: this.inventory,
+      bodyPartHp: this.bodyPartHp,
+      lives: this.lives,
     }
   }
 }

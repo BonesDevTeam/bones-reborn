@@ -7,10 +7,11 @@ export type MoveBlockReason =
   | 'player'
   | 'static'
   | 'busy'
+  | 'dead'
 
 export interface ShotTarget {
   position: { x: number; y: number }
-  // What the shot hits; selects the item reaction. Only statics are targets for now.
+  // What the shot hits; selects the corresponding item reaction.
   kind: 'static' | 'player'
   minDamage: number
   maxDamage: number

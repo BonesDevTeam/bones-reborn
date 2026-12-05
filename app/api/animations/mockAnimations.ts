@@ -25,4 +25,11 @@ export const mockReactions: Record<string, ReactionConfig> = {
     timeForFrame: 85,
     splashRange: 0.17,
   },
+  airPoof: {
+    name: 'airPoof',
+    image: '/assets/Animation/Reactions/Images/airPoof.png',
+    frames: 7,
+    timeForFrame: 90,
+    splashRange: 0.36,
+  },
 }

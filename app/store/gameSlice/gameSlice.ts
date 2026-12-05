@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { createItemFromJSON } from '../../model/Item/createItem'
 import Player from '../../model/Player/Player'
+import type { BodyPart } from '../../model/Player/types'
 import { createStaticFromJSON } from '../../model/StaticObject/createStatic'
 import type { PlayerSlot } from '../../model/Player/types'
 import type { StaticSlot } from '../../model/StaticObject/types'
@@ -39,6 +40,7 @@ export function getMoveBlockReason(
   if (state.isBusy) return 'busy'
   if (!slot || !target || !fieldSize) return 'edge'
 
+  if (slot.data.lives <= 0) return 'dead'
   if (!Player.fromJSON(slot.data).canMove(MOVE_COST)) return 'noPoints'
 
   const isInside =
@@ -50,7 +52,16 @@ export function getMoveBlockReason(
 
   const isSameCell = (position: Point) =>
     position.x === target.x && position.y === target.y
-  if (state.players.some((other) => isSameCell(other.position))) return 'player'
+  if (
+    state.players.some(
+      (other) =>
+        other.data.lives > 0 &&
+        !other.isRespawning &&
+        isSameCell(other.position),
+    )
+  ) {
+    return 'player'
+  }
   if (
     state.statics.some(
       (item) =>
@@ -80,17 +91,17 @@ const SHOT_DIRECTIONS: Point[] = [
 export function getItemBlockReason(
   state: GameState,
   index: number,
-): 'noCharges' | 'noPoints' | null {
+): 'noCharges' | 'noPoints' | 'dead' | null {
   const slot = state.players[state.currentPlayerIndex]
   const item = slot?.data.inventory[index]
   if (!slot || !item) return null
+  if (slot.data.lives <= 0) return 'dead'
   if ((item.currentCharges ?? item.stats.maxCharges) <= 0) return 'noCharges'
   if ((slot.data.currentMovePoints ?? 0) < item.stats.useCost) return 'noPoints'
   return null
 }
 
-// Targets of the active item: in each of 4 directions the first solid static
-// within the item radius. Players block the line of fire but are not targets yet.
+// The first player or solid static in each of 4 firing directions is a target.
 export function getShotTargets(
   state: GameState,
   itemIndex: number | null = state.activeItemIndex,
@@ -99,9 +110,9 @@ export function getShotTargets(
   const item = itemIndex === null ? undefined : slot?.data.inventory[itemIndex]
   const { fieldSize } = state
   if (!slot || !item || itemIndex === null || !fieldSize) return []
-  if (getItemBlockReason(state, itemIndex)) return []
+  if (slot.data.lives <= 0 || getItemBlockReason(state, itemIndex)) return []
 
-  const { radius, minDamage, maxDamage } = item.stats
+  const { radius, minDamage, maxDamage, playerDamage } = item.stats
   const targets: ShotTarget[] = []
 
   for (const direction of SHOT_DIRECTIONS) {
@@ -119,7 +130,22 @@ export function getShotTargets(
 
       const isSameCell = (other: Point) =>
         other.x === position.x && other.y === position.y
-      if (state.players.some((other) => isSameCell(other.position))) break
+      const playerTarget = state.players.find(
+        (other, index) =>
+          index !== state.currentPlayerIndex &&
+          other.data.lives > 0 &&
+          !other.isRespawning &&
+          isSameCell(other.position),
+      )
+      if (playerTarget) {
+        targets.push({
+          position,
+          kind: 'player',
+          minDamage: playerDamage,
+          maxDamage: playerDamage,
+        })
+        break
+      }
 
       const target = state.statics.find((object) => isSameCell(object.position))
       if (target && !createStaticFromJSON(target.data).isPassable) {
@@ -137,8 +163,14 @@ const gameSlice = createSlice({
   initialState,
   reducers: {
     setPlayers(state, action: PayloadAction<PlayerSlot[]>) {
-      state.players = action.payload
-      state.currentPlayerIndex = 0
+      state.players = action.payload.map((slot) => ({
+        ...slot,
+        isRespawning: slot.isRespawning ?? false,
+      }))
+      state.currentPlayerIndex = Math.max(
+        0,
+        state.players.findIndex((slot) => slot.data.lives > 0),
+      )
       state.activeItemIndex = null
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
@@ -179,8 +211,16 @@ const gameSlice = createSlice({
     setBusy(state, action: PayloadAction<boolean>) {
       state.isBusy = action.payload
     },
-    // Applied at the moment the bullet hits: spends a charge and damages the static.
-    applyShot(state, action: PayloadAction<{ target: Point; damage: number }>) {
+    // Applied on impact, including misses, so every shot spends its cost and charge.
+    applyShot(
+      state,
+      action: PayloadAction<{
+        target: Point
+        damage: number
+        kind: 'static' | 'player'
+        bodyPart?: BodyPart | null
+      }>,
+    ) {
       const slot = state.players[state.currentPlayerIndex]
       const index = state.activeItemIndex
       if (!slot || index === null) return
@@ -197,7 +237,26 @@ const gameSlice = createSlice({
       }
       if (getItemBlockReason(state, index)) state.activeItemIndex = null
 
-      const { target, damage } = action.payload
+      const { target, damage, bodyPart } = action.payload
+      if (action.payload.kind === 'player') {
+        const targetPlayer = state.players.find(
+          (candidate) =>
+            candidate.data.lives > 0 &&
+            !candidate.isRespawning &&
+            candidate.position.x === target.x &&
+            candidate.position.y === target.y,
+        )
+        if (targetPlayer && bodyPart) {
+          const victim = Player.fromJSON(targetPlayer.data)
+          const wasFatal = victim.takeDamage(bodyPart, item.stats.playerDamage)
+          if (wasFatal && victim.lives > 0) {
+            targetPlayer.isRespawning = true
+          }
+          targetPlayer.data = victim.toJSON()
+        }
+        return
+      }
+
       const targetSlot = state.statics.find(
         ({ position }) => position.x === target.x && position.y === target.y,
       )
@@ -211,9 +270,23 @@ const gameSlice = createSlice({
       if (!state.players.length || state.isBusy) return
 
       state.activeItemIndex = null
-      state.currentPlayerIndex =
-        (state.currentPlayerIndex + 1) % state.players.length
+      let nextIndex: number | null = null
+      for (let offset = 1; offset <= state.players.length; offset++) {
+        const candidate =
+          (state.currentPlayerIndex + offset) % state.players.length
+        if (state.players[candidate].data.lives > 0) {
+          nextIndex = candidate
+          break
+        }
+      }
+      if (nextIndex === null) return
+
+      state.currentPlayerIndex = nextIndex
       const slot = state.players[state.currentPlayerIndex]
+      if (slot.isRespawning) {
+        slot.position = { ...slot.spawnPosition }
+        slot.isRespawning = false
+      }
       const player = Player.fromJSON(slot.data)
       player.resetMovePoints()
       player.refillItems()

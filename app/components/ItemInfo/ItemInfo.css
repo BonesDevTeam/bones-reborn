@@ -1,0 +1,232 @@
+.item-info-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  background: rgb(0 0 0 / 68%);
+}
+
+.item-info-dialog {
+  position: relative;
+  width: fit-content;
+  max-width: min(100%, 34rem);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid rgb(179 200 255 / 55%);
+  border-radius: 0.85rem;
+  color: #fff;
+  background: #17213a;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
+}
+
+.item-info-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  font-size: 1.8rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.item-info-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding-right: 2rem;
+}
+
+.item-info-header img {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.item-info-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.item-info-stats,
+.item-info-accuracy ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.item-info-stats {
+  grid-template-columns: repeat(2, max-content);
+}
+
+.item-info-stats div,
+.item-info-accuracy li {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 8%);
+  font-size: 0.85rem;
+}
+
+.item-info-stats dt,
+.item-info-stats dd {
+  margin: 0;
+}
+
+.item-info-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.item-info-stats dd img {
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.item-info-description,
+.item-info-accuracy {
+  margin-top: 0.45rem;
+}
+
+.item-info-description {
+  margin-bottom: 0.45rem;
+}
+
+.item-info-description summary,
+.item-info-accuracy summary {
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 8%);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.item-info-description summary:focus-visible,
+.item-info-accuracy summary:focus-visible,
+.item-info-close:focus-visible {
+  outline: 2px solid #b3c8ff;
+  outline-offset: 2px;
+}
+
+.item-info-description-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.5rem 0.25rem 0.1rem;
+}
+
+.item-info-description-content img {
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.item-info-description-content p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.item-info-accuracy-content {
+  padding-top: 0.35rem;
+}
+
+.item-info-accuracy ul {
+  grid-template-columns: repeat(4, max-content);
+  gap: 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.item-info-body-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.item-info-body-part img {
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+}
+
+.item-info-accuracy p {
+  margin: 0.35rem 0 0;
+  color: rgb(255 255 255 / 75%);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.item-info-empty {
+  margin: 0.4rem 0 0;
+  color: rgb(255 255 255 / 75%);
+  font-size: 0.85rem;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .item-info-dialog {
+    width: fit-content;
+    max-width: min(100%, 34rem);
+    max-height: 96dvh;
+    padding: 0.5rem;
+  }
+
+  .item-info-header {
+    min-height: 2.25rem;
+  }
+
+  .item-info-header img {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .item-info-stats div,
+  .item-info-accuracy li {
+    padding: 0.25rem 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .item-info-description summary,
+  .item-info-accuracy summary {
+    padding: 0.35rem 0.45rem;
+  }
+
+  .item-info-description-content img {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .item-info-dialog {
+    width: 100%;
+  }
+
+  .item-info-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item-info-accuracy li {
+    gap: 0.2rem;
+    padding: 0.25rem;
+  }
+}

@@ -35,6 +35,7 @@ const BLOCK_MESSAGES: Record<MoveBlockReason, string> = {
   player: 'Прохід заблоковано',
   static: 'Прохід заблоковано',
   busy: 'Зачекайте…',
+  dead: 'Персонаж вибув з гри',
 }
 
 const DIRECTIONS: Record<Direction, DirectionConfig> = {
