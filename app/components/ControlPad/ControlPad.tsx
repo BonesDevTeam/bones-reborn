@@ -5,13 +5,29 @@ import { useDispatch, useSelector } from 'react-redux'
 import {
   endTurn,
   getMoveBlockReason,
+  getShotTargets,
   movePlayer,
 } from '../../store/gameSlice/gameSlice'
+import type { Point } from '../../shared/types'
 import type { MoveBlockReason } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
 import type { AppDispatch, RootState } from '../../store/store'
 import type { ControlPadProps, Direction, DirectionConfig } from './types'
 import './ControlPad.css'
+
+const END_TURN_HOLD_MS = 700
+
+// The shot target lying in the direction of `delta` from the current player.
+function getDirectionTarget(state: RootState['game'], delta: Point) {
+  const origin = state.players[state.currentPlayerIndex]?.position
+  if (!origin) return undefined
+
+  return getShotTargets(state).find(
+    ({ position }) =>
+      Math.sign(position.x - origin.x) === delta.x &&
+      Math.sign(position.y - origin.y) === delta.y,
+  )
+}
 
 const BLOCK_MESSAGES: Record<MoveBlockReason, string> = {
   noPoints: 'Недостатньо очок дій',
@@ -35,17 +51,74 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
   ArrowLeft: 'left',
 }
 
-export default function ControlPad({ movePoints }: ControlPadProps) {
+export default function ControlPad({ movePoints, onShoot }: ControlPadProps) {
   const dispatch = useDispatch<AppDispatch>()
   const game = useSelector((state: RootState) => state.game)
   const [pressed, setPressed] = useState<Set<Direction>>(new Set())
   const gameRef = useRef(game)
   gameRef.current = game
+  const [isHolding, setIsHolding] = useState(false)
+  const holdTimerRef = useRef<number | null>(null)
+  const hasFiredRef = useRef(false)
+  const hasNoPoints =
+    (game.players[game.currentPlayerIndex]?.data.currentMovePoints ?? 0) <= 0
+
+  const cancelHold = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+    setIsHolding(false)
+  }, [])
+
+  useEffect(() => cancelHold, [cancelHold])
+
+  // Ending the turn requires a long press, unless there are no points left to lose.
+  const startHold = () => {
+    cancelHold()
+    hasFiredRef.current = false
+    if (hasNoPoints) return
+    setIsHolding(true)
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null
+      hasFiredRef.current = true
+      setIsHolding(false)
+      dispatch(endTurn())
+    }, END_TURN_HOLD_MS)
+  }
+
+  const releaseHold = () => {
+    if (hasFiredRef.current) {
+      hasFiredRef.current = false
+      return
+    }
+    const wasHolding = holdTimerRef.current !== null
+    cancelHold()
+    if (hasNoPoints) dispatch(endTurn())
+    else if (wasHolding) showMessage('Утримуйте, щоб завершити хід')
+  }
+
+  const onShootRef = useRef(onShoot)
+  onShootRef.current = onShoot
 
   const tryMove = useCallback(
     (direction: Direction) => {
       const { delta } = DIRECTIONS[direction]
-      const reason = getMoveBlockReason(gameRef.current, delta)
+      const state = gameRef.current
+
+      // With an active item the arrows aim instead of move.
+      if (state.activeItemIndex !== null) {
+        if (state.isBusy) {
+          showMessage(BLOCK_MESSAGES.busy, { type: 'error' })
+          return
+        }
+        const target = getDirectionTarget(state, delta)
+        if (target) onShootRef.current(target)
+        else showMessage('У цьому напрямку немає цілі', { type: 'error' })
+        return
+      }
+
+      const reason = getMoveBlockReason(state, delta)
       if (reason) showMessage(BLOCK_MESSAGES[reason], { type: 'error' })
       else dispatch(movePlayer(delta))
     },
@@ -94,12 +167,12 @@ export default function ControlPad({ movePoints }: ControlPadProps) {
   }, [setDirectionPressed, tryMove])
 
   return (
-    <>
     <div className="control-pad" role="group" aria-label="Керування рухом">
       {(Object.keys(DIRECTIONS) as Direction[]).map((direction) => {
-        const isBlocked = Boolean(
-          getMoveBlockReason(game, DIRECTIONS[direction].delta),
-        )
+        const isBlocked =
+          game.activeItemIndex === null
+            ? Boolean(getMoveBlockReason(game, DIRECTIONS[direction].delta))
+            : !getDirectionTarget(game, DIRECTIONS[direction].delta)
 
         return (
           <button
@@ -118,17 +191,34 @@ export default function ControlPad({ movePoints }: ControlPadProps) {
           />
         )
       })}
-      <span className="control-points" aria-label="Очки руху">
-        {movePoints}
-      </span>
-    </div>
       <button
         type="button"
-        className="end-turn"
-        onClick={() => dispatch(endTurn())}
+        className={`control-points${isHolding ? ' is-holding' : ''}${
+          hasNoPoints ? ' is-empty' : ''
+        }`}
+        aria-label="Очки руху. Утримуйте, щоб завершити хід"
+        onPointerDown={startHold}
+        onPointerUp={releaseHold}
+        onPointerLeave={cancelHold}
+        onPointerCancel={cancelHold}
+        onContextMenu={(event) => event.preventDefault()}
       >
-        Кінець ходу
+        <span className="control-points-value">
+          {movePoints}
+          <img
+            className="control-points-mp"
+            src="/assets/UI/Icons/Units/mp.png"
+            alt=""
+            draggable={false}
+          />
+        </span>
+        <img
+          className="control-points-icon"
+          src="/assets/UI/Icons/Units/turn.png"
+          alt=""
+          draggable={false}
+        />
       </button>
-    </>
+    </div>
   )
 }

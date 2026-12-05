@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import {
   getItemBlockReason,
@@ -15,6 +15,7 @@ import './ItemWheel.css'
 const MAX_SLOTS = 4
 const FIRST_ANGLE = 10
 const ANGLE_STEP = 25
+const COMPACT_QUERY = '(max-height: 520px), (max-width: 640px)'
 
 const BLOCK_MESSAGES = {
   noCharges: 'Немає зарядів',
@@ -41,6 +42,13 @@ export default function ItemWheel() {
     (state: RootState) => state.game.activeItemIndex,
   )
   const items = (inventory ?? []).slice(0, MAX_SLOTS)
+  const activeItem = activeIndex === null ? undefined : items[activeIndex]
+  const [isOpen, setIsOpen] = useState(true)
+
+  // Start collapsed on small screens to leave room for the field.
+  useEffect(() => {
+    if (window.matchMedia(COMPACT_QUERY).matches) setIsOpen(false)
+  }, [])
 
   const trySelect = useCallback(
     (index: number) => {
@@ -76,39 +84,69 @@ export default function ItemWheel() {
   }, [dispatch, trySelect])
 
   return (
-    <div className="item-wheel" role="group" aria-label="Предмети">
-      <div className="item-wheel-disc" />
+    <div
+      className={`item-wheel${isOpen ? '' : ' is-collapsed'}`}
+      role="group"
+      aria-label="Предмети"
+    >
+      <div className="item-wheel-body" aria-hidden={!isOpen}>
+        <div className="item-wheel-disc" />
+        <button
+          type="button"
+          className={`item-cancel${activeIndex === null ? '' : ' is-open'}`}
+          aria-label="Скасувати вибір предмета"
+          onClick={() => dispatch(selectItem(null))}
+        />
+        {items.map((item, index) => {
+          const isActive = index === activeIndex
+          const isDimmed = activeIndex !== null && !isActive
+
+          return (
+            <button
+              key={`${item.name}-${index}`}
+              type="button"
+              className={`item-slot${isActive ? ' is-active' : ''}${
+                isDimmed ? ' is-dimmed' : ''
+              }`}
+              style={{
+                ...getSlotLayout(index),
+                backgroundImage: `url(${item.image})`,
+              }}
+              aria-label={item.displayName}
+              aria-pressed={isActive}
+              onClick={() => trySelect(index)}
+            >
+              <span className="item-charges">
+                {item.currentCharges ?? item.stats.maxCharges}
+              </span>
+            </button>
+          )
+        })}
+      </div>
       <button
         type="button"
-        className={`item-cancel${activeIndex === null ? '' : ' is-open'}`}
-        aria-label="Скасувати вибір предмета"
-        onClick={() => dispatch(selectItem(null))}
-      />
-      {items.map((item, index) => {
-        const isActive = index === activeIndex
-        const isDimmed = activeIndex !== null && !isActive
-
-        return (
-          <button
-            key={`${item.name}-${index}`}
-            type="button"
-            className={`item-slot${isActive ? ' is-active' : ''}${
-              isDimmed ? ' is-dimmed' : ''
-            }`}
-            style={{
-              ...getSlotLayout(index),
-              backgroundImage: `url(${item.image})`,
-            }}
-            aria-label={item.displayName}
-            aria-pressed={isActive}
-            onClick={() => trySelect(index)}
-          >
-            <span className="item-charges">
-              {item.currentCharges ?? item.stats.maxCharges}
-            </span>
-          </button>
-        )
-      })}
+        className={`item-toggle${activeItem && !isOpen ? ' has-item' : ''}`}
+        style={
+          activeItem && !isOpen
+            ? { backgroundImage: `url(${activeItem.image})` }
+            : undefined
+        }
+        aria-label={isOpen ? 'Сховати предмети' : 'Показати предмети'}
+        aria-expanded={isOpen}
+        onClick={() => {
+          if (activeItem && !isOpen) dispatch(selectItem(null))
+          else setIsOpen((value) => !value)
+        }}
+      >
+        {!(activeItem && !isOpen) && (
+          <img
+            className="item-toggle-icon"
+            src="/assets/UI/Icons/Params/bag.png"
+            alt=""
+            draggable={false}
+          />
+        )}
+      </button>
     </div>
   )
 }

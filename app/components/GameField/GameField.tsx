@@ -22,6 +22,7 @@ import {
 } from '../../store/gameSlice/gameSlice'
 import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
+import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import type { ShotEffect } from '../EffectLayer/types'
@@ -129,7 +130,12 @@ export default function GameField() {
     const target = getShotTargets(game).find(
       ({ position }) => position.x === cell.x && position.y === cell.y,
     )
-    if (!target || game.activeItemIndex === null) return
+    if (target) fireAt(target)
+  }
+
+  const fireAt = (target: ShotTarget) => {
+    const slot = game.players[currentIndex]
+    if (!slot || game.isBusy || game.activeItemIndex === null) return
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     const damage = item.rollDamage()
@@ -380,6 +386,7 @@ export default function GameField() {
       {config && player && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
+          onShoot={fireAt}
         />
       )}
       {config && player && <ItemWheel />}

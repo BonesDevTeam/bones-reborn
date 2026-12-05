@@ -1,4 +1,5 @@
 import type { Point } from '../../shared/types'
+import type { ShotTarget } from '../../store/gameSlice/types'
 
 export type Direction = 'up' | 'right' | 'down' | 'left'
 
@@ -9,4 +10,6 @@ export interface DirectionConfig {
 
 export interface ControlPadProps {
   movePoints: string
+  // Called when an arrow is pressed while an item is active.
+  onShoot: (target: ShotTarget) => void
 }
