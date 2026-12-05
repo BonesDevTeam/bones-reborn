@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
-  background: #11100f;
+  background: #07364f;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -31,7 +31,17 @@ body {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #11100f;
+  background-color: #083d57;
+  background-image:
+    radial-gradient(ellipse at 18% 25%, rgb(85 183 200 / 32%), transparent 38%),
+    radial-gradient(ellipse at 86% 72%, rgb(31 125 153 / 42%), transparent 42%),
+    repeating-linear-gradient(
+      165deg,
+      transparent 0 80px,
+      rgb(160 223 227 / 5%) 82px 84px,
+      transparent 86px 160px
+    ),
+    linear-gradient(145deg, #14677e 0%, #0b4a67 55%, #06324a 100%);
 }
 
 .game-error {

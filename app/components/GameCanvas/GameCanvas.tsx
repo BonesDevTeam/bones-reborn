@@ -71,8 +71,6 @@ export default function GameCanvas({ config, view }: GameCanvasProps) {
 
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.clearRect(0, 0, canvas.width, canvas.height)
-      context.fillStyle = '#11100f'
-      context.fillRect(0, 0, canvas.width, canvas.height)
 
       if (!background.complete || !background.naturalWidth) return
 
