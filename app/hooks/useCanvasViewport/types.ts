@@ -26,5 +26,6 @@ export interface CanvasViewport {
   view: View
   isDragging: boolean
   centerOn: (point: Point) => void
+  revealPoints: (points: Point[]) => void
   handlers: PointerHandlers
 }

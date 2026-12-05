@@ -86,9 +86,51 @@ export default function SpriteLayer({
         }
 
         const image = getImage(src)
-        if (!image.complete || !image.naturalWidth) return
-        context.drawImage(image, cellX, cellY, geometry.cellSize, geometry.cellSize)
+        if (image.complete && image.naturalWidth) {
+          context.drawImage(image, cellX, cellY, geometry.cellSize, geometry.cellSize)
+        }
       })
+
+      // Drawn last so neighbouring sprites never cover a target label.
+      spritesRef.current.forEach(({ position, target }) => {
+        if (!target) return
+
+        drawTarget(
+          context,
+          geometry.gridX + position.x * geometry.cellSize,
+          geometry.gridY + position.y * geometry.cellSize,
+          geometry.cellSize,
+          target.label,
+        )
+      })
+    }
+
+    function drawTarget(
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      size: number,
+      label: string,
+    ) {
+      ctx.save()
+      ctx.fillStyle = 'rgb(255 40 40 / 35%)'
+      ctx.fillRect(x, y, size, size)
+      ctx.shadowColor = '#ff2b2b'
+      ctx.shadowBlur = size * 0.4
+      ctx.lineWidth = Math.max(1.5, size * 0.06)
+      ctx.strokeStyle = '#ff5a5a'
+      ctx.strokeRect(x, y, size, size)
+      ctx.shadowBlur = 0
+
+      ctx.font = `700 ${size * 0.32}px system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'bottom'
+      ctx.lineWidth = size * 0.08
+      ctx.strokeStyle = 'rgb(0 0 0 / 70%)'
+      ctx.strokeText(label, x + size / 2, y - size * 0.05)
+      ctx.fillStyle = '#fff'
+      ctx.fillText(label, x + size / 2, y - size * 0.05)
+      ctx.restore()
     }
 
     renderRef.current = render

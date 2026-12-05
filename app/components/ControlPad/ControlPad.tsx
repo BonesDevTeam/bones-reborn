@@ -18,6 +18,7 @@ const BLOCK_MESSAGES: Record<MoveBlockReason, string> = {
   edge: 'Далі шляху немає',
   player: 'Прохід заблоковано',
   static: 'Прохід заблоковано',
+  busy: 'Зачекайте…',
 }
 
 const DIRECTIONS: Record<Direction, DirectionConfig> = {

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { createItemFromJSON } from '../../model/Item/createItem'
+import type { ItemData } from '../../model/Item/types'
 import Player from '../../model/Player/Player'
 import type { PlayerApiData } from '../../model/Player/types'
 import type { CellObject, FieldConfig } from '../../model/Field/types'
@@ -11,13 +13,20 @@ import {
 } from '../../model/StaticObject/createStatic'
 import type { StaticApiData } from '../../model/StaticObject/types'
 import {
+  applyShot,
+  getShotTargets,
+  setBusy,
   setFieldSize,
   setPlayers,
   setStatics,
 } from '../../store/gameSlice/gameSlice'
 import type { AppDispatch, RootState } from '../../store/store'
+import type { Point } from '../../shared/types'
 import ControlPad from '../ControlPad/ControlPad'
+import EffectLayer from '../EffectLayer/EffectLayer'
+import type { ShotEffect } from '../EffectLayer/types'
 import GameCanvas from '../GameCanvas/GameCanvas'
+import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
 import type { Sprite } from '../SpriteLayer/types'
@@ -27,6 +36,7 @@ import './GameField.css'
 
 const FIELD_ID = 'ship'
 const FOLLOW_MARGIN = 0.25
+const TAP_DISTANCE = 6
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
@@ -62,14 +72,25 @@ export default function GameField() {
   )
   const player = players[currentIndex]?.player ?? null
   const staticSlots = useSelector((state: RootState) => state.game.statics)
-  const staticSprites = useMemo<Sprite[]>(
-    () =>
-      staticSlots.map((slot) => ({
+  const game = useSelector((state: RootState) => state.game)
+  const staticSprites = useMemo<Sprite[]>(() => {
+    const targets = getShotTargets(game)
+
+    return staticSlots.map((slot) => {
+      const target = targets.find(
+        ({ position }) =>
+          position.x === slot.position.x && position.y === slot.position.y,
+      )
+
+      return {
         src: createStaticFromJSON(slot.data).image,
         position: slot.position,
-      })),
-    [staticSlots],
-  )
+        target: target && {
+          label: `${target.minDamage}–${target.maxDamage}`,
+        },
+      }
+    })
+  }, [staticSlots, game])
   const playerSprites = useMemo<Sprite[]>(
     () =>
       players.map(({ player: item, position }, index) => ({
@@ -81,9 +102,71 @@ export default function GameField() {
   )
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
-  const { stageRef, view, isDragging, centerOn, handlers } = useCanvasViewport()
+  const { stageRef, view, isDragging, centerOn, revealPoints, handlers } =
+    useCanvasViewport()
   const playersRef = useRef(players)
   playersRef.current = players
+  const [effect, setEffect] = useState<ShotEffect | null>(null)
+  const tapRef = useRef<Point | null>(null)
+
+  const handleTap = (clientX: number, clientY: number) => {
+    const stage = stageRef.current
+    const slot = game.players[currentIndex]
+    if (!config || !stage || !slot || game.isBusy) return
+
+    const rect = stage.getBoundingClientRect()
+    const geometry = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
+    const cell = {
+      x: Math.floor(
+        ((clientX - rect.left - view.x) / view.scale - geometry.gridX) /
+          geometry.cellSize,
+      ),
+      y: Math.floor(
+        ((clientY - rect.top - view.y) / view.scale - geometry.gridY) /
+          geometry.cellSize,
+      ),
+    }
+    const target = getShotTargets(game).find(
+      ({ position }) => position.x === cell.x && position.y === cell.y,
+    )
+    if (!target || game.activeItemIndex === null) return
+
+    const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
+    const damage = item.rollDamage()
+    dispatch(setBusy(true))
+    setEffect({
+      from: slot.position,
+      to: target.position,
+      bullet: item.bullet,
+      reaction: item.reactions[target.kind],
+      onImpact: () => dispatch(applyShot({ target: target.position, damage })),
+      onDone: () => {
+        setEffect(null)
+        dispatch(setBusy(false))
+      },
+    })
+  }
+
+  const gameRef = useRef(game)
+  gameRef.current = game
+
+  // Zoom out so the player and all valid targets of the selected item are visible.
+  useEffect(() => {
+    const stage = stageRef.current
+    const state = gameRef.current
+    const slot = state.players[state.currentPlayerIndex]
+    if (!config || !stage || !slot || state.activeItemIndex === null) return
+
+    const geometry = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
+    revealPoints(
+      [slot.position, ...getShotTargets(state).map(({ position }) => position)].map(
+        (point) => ({
+          x: geometry.gridX + (point.x + 0.5) * geometry.cellSize,
+          y: geometry.gridY + (point.y + 0.5) * geometry.cellSize,
+        }),
+      ),
+    )
+  }, [config, game.activeItemIndex, revealPoints, stageRef])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -185,6 +268,12 @@ export default function GameField() {
             loadUnique<PlayerApiData>(spawns, '/api/characters/players'),
             loadUnique<StaticApiData>(staticPlacements, '/api/statics'),
           ])
+          const itemDefs = await loadUnique<ItemData>(
+            [...playerDefs.values()].flatMap((def) =>
+              def.startingInventory.map((name) => ({ name })),
+            ),
+            '/api/items',
+          )
 
           dispatch(
             setStatics(
@@ -196,10 +285,17 @@ export default function GameField() {
           )
           dispatch(
             setPlayers(
-              spawns.map(({ name, position }) => ({
-                data: Player.fromApi(playerDefs.get(name)!).toJSON(),
-                position,
-              })),
+              spawns.map(({ name, position }) => {
+                const def = playerDefs.get(name)!
+                const startingItems = def.startingInventory.map(
+                  (itemName) => itemDefs.get(itemName)!,
+                )
+
+                return {
+                  data: Player.fromApi(def, startingItems).toJSON(),
+                  position,
+                }
+              }),
             ),
           )
         } catch (loadError) {
@@ -236,6 +332,23 @@ export default function GameField() {
         ref={stageRef}
         className={`game-stage${isDragging ? ' is-dragging' : ''}`}
         {...handlers}
+        onPointerDown={(event) => {
+          tapRef.current = event.isPrimary
+            ? { x: event.clientX, y: event.clientY }
+            : null
+          handlers.onPointerDown(event)
+        }}
+        onPointerUp={(event) => {
+          const tap = tapRef.current
+          tapRef.current = null
+          handlers.onPointerUp(event)
+          if (
+            tap &&
+            Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < TAP_DISTANCE
+          ) {
+            handleTap(event.clientX, event.clientY)
+          }
+        }}
       >
         {config ? (
           <div className="game-world">
@@ -258,6 +371,7 @@ export default function GameField() {
                   .join(', ')}`}
               />
             )}
+            <EffectLayer config={config} view={view} effect={effect} />
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
@@ -268,6 +382,7 @@ export default function GameField() {
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
         />
       )}
+      {config && player && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
     </>

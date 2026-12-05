@@ -8,6 +8,7 @@ import type { CanvasViewport, Gesture } from './types'
 const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 const CENTER_DURATION_MS = 400
+const REVEAL_MARGIN_PX = 40
 const INITIAL_VIEW: View = { scale: 1, x: 0, y: 0 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -58,33 +59,17 @@ export default function useCanvasViewport(): CanvasViewport {
     }
   }, [])
 
-  const centerOn = useCallback(
-    (point: Point) => {
-      const stage = stageRef.current
-      if (!stage) return
-
+  const animateTo = useCallback(
+    (to: View) => {
       cancelAnimation()
       const from = viewRef.current
-      const { scale } = from
-      const to = {
-        x: clamp(
-          stage.clientWidth / 2 - point.x * scale,
-          stage.clientWidth * (1 - scale),
-          0,
-        ),
-        y: clamp(
-          stage.clientHeight / 2 - point.y * scale,
-          stage.clientHeight * (1 - scale),
-          0,
-        ),
-      }
       const startTime = performance.now()
 
       const step = (now: number) => {
         const progress = Math.min((now - startTime) / CENTER_DURATION_MS, 1)
         const eased = 1 - (1 - progress) ** 3
         updateView({
-          scale,
+          scale: from.scale + (to.scale - from.scale) * eased,
           x: from.x + (to.x - from.x) * eased,
           y: from.y + (to.y - from.y) * eased,
         })
@@ -94,6 +79,57 @@ export default function useCanvasViewport(): CanvasViewport {
       animationRef.current = requestAnimationFrame(step)
     },
     [cancelAnimation, updateView],
+  )
+
+  const centerOn = useCallback(
+    (point: Point) => {
+      const stage = stageRef.current
+      if (!stage) return
+
+      const { scale } = viewRef.current
+      animateTo({
+        scale,
+        x: stage.clientWidth / 2 - point.x * scale,
+        y: stage.clientHeight / 2 - point.y * scale,
+      })
+    },
+    [animateTo],
+  )
+
+  // Zooms out (and pans) only if some of the points are outside the visible area.
+  const revealPoints = useCallback(
+    (points: Point[]) => {
+      const stage = stageRef.current
+      if (!stage || !points.length) return
+
+      const { clientWidth: width, clientHeight: height } = stage
+      const current = viewRef.current
+      const margin = REVEAL_MARGIN_PX
+      const isVisible = points.every((point) => {
+        const x = point.x * current.scale + current.x
+        const y = point.y * current.scale + current.y
+        return x >= margin && x <= width - margin && y >= margin && y <= height - margin
+      })
+      if (isVisible) return
+
+      const xs = points.map((point) => point.x)
+      const ys = points.map((point) => point.y)
+      const minX = Math.min(...xs)
+      const maxX = Math.max(...xs)
+      const minY = Math.min(...ys)
+      const maxY = Math.max(...ys)
+      const fitScale = Math.min(
+        (width - 2 * margin) / Math.max(maxX - minX, 1),
+        (height - 2 * margin) / Math.max(maxY - minY, 1),
+      )
+      const scale = clamp(Math.min(current.scale, fitScale), MIN_ZOOM, MAX_ZOOM)
+      animateTo({
+        scale,
+        x: width / 2 - ((minX + maxX) / 2) * scale,
+        y: height / 2 - ((minY + maxY) / 2) * scale,
+      })
+    },
+    [animateTo],
   )
 
   useEffect(() => cancelAnimation, [cancelAnimation])
@@ -246,6 +282,7 @@ export default function useCanvasViewport(): CanvasViewport {
     view,
     isDragging,
     centerOn,
+    revealPoints,
     handlers: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
