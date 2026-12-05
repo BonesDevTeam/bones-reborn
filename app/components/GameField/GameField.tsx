@@ -77,7 +77,7 @@ export default function GameField() {
   )
   const game = useSelector((state: RootState) => state.game)
   const player = players[currentIndex]?.player ?? null
-  const currentPlayerPosition = game.players[currentIndex]?.position
+  const currentPlayerSlot = game.players[currentIndex]
   const staticSlots = useSelector((state: RootState) => state.game.statics)
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
@@ -111,12 +111,10 @@ export default function GameField() {
           src: item.image,
           position,
           highlighted: index === currentIndex,
-          target: target && {
-            label:
-              target.kind === 'player'
-                ? String(target.minDamage)
-                : `${target.minDamage}–${target.maxDamage}`,
-          },
+          target:
+            target?.kind === 'static'
+              ? { label: `${target.minDamage}–${target.maxDamage}` }
+              : undefined,
         },
       ]
     })
@@ -519,12 +517,18 @@ export default function GameField() {
           onShoot={fireAt}
         />
       )}
-      {player && currentPlayerPosition && (
+      {player && currentPlayerSlot && (
         <PlayerStatus
           displayName={player.displayName}
           bodyPartHp={player.bodyPartHp}
           lives={player.lives}
-          position={currentPlayerPosition}
+          onOpen={() =>
+            setMapInspection({
+              kind: 'player',
+              data: currentPlayerSlot.data,
+              position: currentPlayerSlot.position,
+            })
+          }
         />
       )}
       <MapInfo info={mapInspection} onClose={() => setMapInspection(null)} />
