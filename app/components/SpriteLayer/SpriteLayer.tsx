@@ -91,11 +91,18 @@ export default function SpriteLayer({
         }
       })
 
-      // Drawn last so neighbouring sprites never cover a target label.
       spritesRef.current.forEach(({ position, target }) => {
         const x = geometry.gridX + position.x * geometry.cellSize
         const y = geometry.gridY + position.y * geometry.cellSize
-        if (target) drawTarget(context, x, y, geometry.cellSize, target.label)
+        if (target) drawTarget(context, x, y, geometry.cellSize)
+      })
+
+      // Draw labels last so neighbouring sprites never cover them.
+      spritesRef.current.forEach(({ position, target }) => {
+        if (typeof target?.label !== 'string') return
+        const x = geometry.gridX + position.x * geometry.cellSize
+        const y = geometry.gridY + position.y * geometry.cellSize
+        drawTargetLabel(context, x, y, geometry.cellSize, target.label)
       })
     }
 
@@ -104,7 +111,6 @@ export default function SpriteLayer({
       x: number,
       y: number,
       size: number,
-      label: string,
     ) {
       ctx.save()
       ctx.fillStyle = 'rgb(255 40 40 / 35%)'
@@ -114,8 +120,17 @@ export default function SpriteLayer({
       ctx.lineWidth = Math.max(1.5, size * 0.06)
       ctx.strokeStyle = '#ff5a5a'
       ctx.strokeRect(x, y, size, size)
-      ctx.shadowBlur = 0
+      ctx.restore()
+    }
 
+    function drawTargetLabel(
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      size: number,
+      label: string,
+    ) {
+      ctx.save()
       ctx.font = `700 ${size * 0.32}px system-ui, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'bottom'

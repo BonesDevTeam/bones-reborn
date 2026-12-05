@@ -111,10 +111,11 @@ export default function GameField() {
           src: item.image,
           position,
           highlighted: index === currentIndex,
-          target:
-            target?.kind === 'static'
+          target: target
+            ? target.kind === 'static'
               ? { label: `${target.minDamage}–${target.maxDamage}` }
-              : undefined,
+              : {}
+            : undefined,
         },
       ]
     })
