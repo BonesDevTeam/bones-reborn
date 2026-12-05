@@ -1,0 +1,21 @@
+import Box from '../Box/Box'
+import type StaticObject from './StaticObject'
+import type { StaticApiData, StaticData } from './types'
+
+export function createStaticFromJSON(data: StaticData): StaticObject {
+  switch (data.type) {
+    case 'box':
+      return new Box(data)
+    default:
+      throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
+  }
+}
+
+export function createStaticFromApi(data: StaticApiData): StaticObject {
+  return createStaticFromJSON({
+    name: data.name,
+    type: data.type,
+    images: data.images,
+    maxHp: data.stats.hp,
+  })
+}

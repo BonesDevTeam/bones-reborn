@@ -1,0 +1,56 @@
+.message-layer {
+  position: fixed;
+  top: 3rem;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  width: min(90vw, 40rem);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.message {
+  --glow: #9bd0ff;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 0 0.9rem var(--glow), 0 0.1rem 0.2rem rgb(0 0 0 / 60%);
+  animation: message-show 0.4s ease-out forwards;
+}
+
+.message-error {
+  --glow: #ff4b4b;
+  color: #ff8c8c;
+}
+
+.message.is-hiding {
+  animation: message-hide 0.5s ease-in forwards;
+}
+
+@keyframes message-show {
+  from {
+    opacity: 0;
+    transform: translateY(-1rem) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes message-hide {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
