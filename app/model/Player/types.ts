@@ -8,6 +8,7 @@ export type BodyPartHp = Record<BodyPart, number>
 export interface PlayerApiData {
   name: string
   displayName: string
+  description?: string
   image: string
   stats: { movePoints: number }
   // Item names the player has at respawn.
@@ -17,6 +18,7 @@ export interface PlayerApiData {
 export interface PlayerData {
   name: string
   displayName: string
+  description?: string
   image: string
   maxMovePoints: number
   currentMovePoints?: number

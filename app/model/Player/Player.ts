@@ -15,6 +15,7 @@ const STARTING_LIVES = 3
 export default class Player {
   name: string
   displayName: string
+  description?: string
   image: string
   maxMovePoints: number
   currentMovePoints: number
@@ -25,6 +26,7 @@ export default class Player {
   constructor({
     name,
     displayName,
+    description,
     image,
     maxMovePoints,
     currentMovePoints,
@@ -34,6 +36,7 @@ export default class Player {
   }: PlayerData) {
     this.name = name
     this.displayName = displayName
+    this.description = description
     this.image = image
     this.maxMovePoints = maxMovePoints
     this.currentMovePoints = Math.min(
@@ -49,6 +52,7 @@ export default class Player {
     return new Player({
       name: data.name,
       displayName: data.displayName,
+      description: data.description,
       image: data.image,
       maxMovePoints: data.stats.movePoints,
       inventory: startingItems.map((data) => createItemFromJSON(data).toJSON()),
@@ -110,6 +114,7 @@ export default class Player {
     return {
       name: this.name,
       displayName: this.displayName,
+      description: this.description,
       image: this.image,
       maxMovePoints: this.maxMovePoints,
       currentMovePoints: this.currentMovePoints,

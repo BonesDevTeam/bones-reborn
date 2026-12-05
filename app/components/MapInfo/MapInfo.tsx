@@ -7,11 +7,13 @@ import type { MapInfoProps } from './types'
 import './MapInfo.css'
 
 const BODY_PARTS = [
-  { key: 'head', label: 'Голова', max: 1 },
-  { key: 'body', label: 'Тулуб', max: 3 },
-  { key: 'arms', label: 'Руки', max: 2 },
-  { key: 'legs', label: 'Ноги', max: 2 },
+  { key: 'head', label: 'Голова', image: 'head.png', max: 1 },
+  { key: 'body', label: 'Тулуб', image: 'body.png', max: 3 },
+  { key: 'arms', label: 'Руки', image: 'arms.png', max: 2 },
+  { key: 'legs', label: 'Ноги', image: 'legs.png', max: 2 },
 ] as const
+
+const PARAM_ICON_PATH = '/assets/UI/Icons/Params/'
 
 export default function MapInfo({ info, onClose }: MapInfoProps) {
   useEffect(() => {
@@ -28,6 +30,7 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
 
   const playerInfo = info.kind === 'player' ? info : null
   const box = info.kind === 'box' ? createStaticFromJSON(info.data) : null
+  const playerDescription = playerInfo?.data.description?.trim()
 
   return (
     <div
@@ -54,13 +57,28 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
           {playerInfo?.data.displayName ?? 'Ящик'}
         </h2>
         <p className="map-info-position">
-          Клітинка: {info.position.x + 1}, {info.position.y + 1}
+          <img
+            src="/assets/UI/Icons/Units/cell.png"
+            alt="Клітинка"
+            draggable={false}
+          />
+          {info.position.x + 1}, {info.position.y + 1}
         </p>
+        {playerDescription && (
+          <details className="map-info-description">
+            <summary>Опис</summary>
+            <p>{playerDescription}</p>
+          </details>
+        )}
         {playerInfo ? (
           <div className="map-info-player">
             <div className="map-info-player-overview">
               <HealthFigure bodyPartHp={playerInfo.data.bodyPartHp} size="large" />
-              <div className="map-info-lives">
+              <div
+                className="map-info-lives"
+                role="img"
+                aria-label={`Життів: ${playerInfo.data.lives}`}
+              >
                 <img
                   src="/assets/UI/Icons/Params/heart.png"
                   alt=""
@@ -71,25 +89,51 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
             </div>
             <div className="map-info-player-details">
               <dl className="map-info-health">
-                {BODY_PARTS.map(({ key, label, max }) => (
+                {BODY_PARTS.map(({ key, label, image, max }) => (
                   <div key={key}>
-                    <dt>{label}</dt>
+                    <dt>
+                      <img
+                        src={`${PARAM_ICON_PATH}${image}`}
+                        alt={label}
+                        draggable={false}
+                      />
+                    </dt>
                     <dd>{playerInfo.data.bodyPartHp[key]}/{max}</dd>
                   </div>
                 ))}
               </dl>
-              <p>
-                Очки руху: {playerInfo.data.currentMovePoints ?? playerInfo.data.maxMovePoints}/
-                {playerInfo.data.maxMovePoints}
+              <p className="map-info-points">
+                <img
+                  src="/assets/UI/Icons/Units/mp.png"
+                  alt="Очки руху"
+                  draggable={false}
+                />
+                <span>
+                  {playerInfo.data.currentMovePoints ?? playerInfo.data.maxMovePoints}/
+                  {playerInfo.data.maxMovePoints}
+                </span>
               </p>
-              <p>
-                Предмети:{' '}
-                {playerInfo.data.inventory.length
-                  ? playerInfo.data.inventory
-                      .map(({ displayName }) => displayName)
-                      .join(', ')
-                  : 'немає'}
-              </p>
+              <div className="map-info-inventory" role="group" aria-label="Предмети">
+                <img
+                  className="map-info-inventory-icon"
+                  src="/assets/UI/Icons/Params/bag.png"
+                  alt="Інвентар"
+                  draggable={false}
+                />
+                <div className="map-info-inventory-items">
+                  {playerInfo.data.inventory.length
+                    ? playerInfo.data.inventory.map(({ name, displayName, image }) => (
+                        <img
+                          key={name}
+                          src={image}
+                          alt={displayName}
+                          title={displayName}
+                          draggable={false}
+                        />
+                      ))
+                    : <span aria-label="Предметів немає">—</span>}
+                </div>
+              </div>
             </div>
           </div>
         ) : box && (

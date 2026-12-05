@@ -43,10 +43,45 @@
 }
 
 .map-info-position {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
   margin: 0 0 0.75rem;
   color: rgb(255 255 255 / 70%);
   font-size: 0.85rem;
   text-align: center;
+}
+
+.map-info-position img {
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.map-info-description {
+  margin-bottom: 0.75rem;
+}
+
+.map-info-description summary {
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 8%);
+  cursor: pointer;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.map-info-description summary:focus-visible {
+  outline: 2px solid #b3c8ff;
+  outline-offset: 2px;
+}
+
+.map-info-description p {
+  margin: 0;
+  padding: 0.45rem 0.5rem 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }
 
 .map-info-player {
@@ -82,7 +117,7 @@
 
 .map-info-player-details {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .map-info-player-details p {
@@ -92,16 +127,18 @@
 
 .map-info-health {
   display: grid;
+  grid-template-columns: repeat(2, max-content);
   gap: 0.3rem;
   margin: 0;
 }
 
 .map-info-health div {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  min-width: 10rem;
-  padding: 0.35rem 0.5rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
   border-radius: 0.35rem;
   background: rgb(255 255 255 / 8%);
 }
@@ -109,6 +146,53 @@
 .map-info-health dt,
 .map-info-health dd {
   margin: 0;
+}
+
+.map-info-health dt {
+  display: flex;
+  align-items: center;
+}
+
+.map-info-health dt img {
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+}
+
+.map-info-points {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.map-info-points img,
+.map-info-inventory-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: contain;
+}
+
+.map-info-inventory {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.map-info-inventory-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.map-info-inventory-items img {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.map-info-inventory-items span {
+  color: rgb(255 255 255 / 70%);
 }
 
 .map-info-box {
