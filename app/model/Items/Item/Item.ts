@@ -16,7 +16,7 @@ export default abstract class Item {
   description?: string
   image: string
   stats: WeaponStats
-  bullet: BulletConfig
+  bullet?: BulletConfig
   reactions: ItemReactions
   currentCharges: number
 
@@ -64,16 +64,21 @@ export default abstract class Item {
   }
 
   rollBodyPart(
-    distance: number,
+    _distance: number,
     random: () => number = Math.random,
   ): BodyPart | null {
+    return this.getBodyPartForRoll(random() * this.getBodyPartHitWeight())
+  }
+
+  protected getBodyPartHitWeight(): number {
+    return Object.values(this.stats.bodyPartWeights).reduce(
+      (sum, weight) => sum + weight,
+      0,
+    )
+  }
+
+  protected getBodyPartForRoll(roll: number): BodyPart | null {
     const weights = this.stats.bodyPartWeights
-    const hitWeight = Object.values(weights).reduce((sum, weight) => sum + weight, 0)
-    const missWeight =
-      Math.max(0, distance - this.stats.accurateDistance) *
-      this.stats.missesPerCell
-    let roll = random() * (hitWeight + missWeight)
-    if (roll >= hitWeight) return null
 
     for (const [bodyPart, weight] of Object.entries(weights) as [
       BodyPart,

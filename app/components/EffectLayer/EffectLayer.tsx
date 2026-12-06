@@ -1,9 +1,21 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import type { BodyPart } from '../../model/Characters/Player/types'
 import getFieldGeometry from '../../lib/fieldGeometry/fieldGeometry'
 import type { EffectLayerProps } from './types'
 import './EffectLayer.css'
+
+const BODY_PART_ICONS: Record<BodyPart, string> = {
+  head: '/assets/UI/Icons/Params/head.png',
+  body: '/assets/UI/Icons/Params/body.png',
+  arms: '/assets/UI/Icons/Params/arms.png',
+  legs: '/assets/UI/Icons/Params/legs.png',
+}
+const HIT_ICON_SIZE = 28
+const HIT_BADGE_SIZE = 36
+const HIT_ICON_EXTRA_DURATION = 250
+const HIT_ICON_FADE_DURATION = 220
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -56,16 +68,24 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
       return getFieldGeometry(config, width, height)
     }
 
-    const { from, to, bullet, reaction } = effect
+    const { from, to, bullet, reaction, hitBodyPart } = effect
     const distance = Math.hypot(to.x - from.x, to.y - from.y)
-    const bulletTime = Math.max(distance * bullet.timePerCell, 1)
+    const bulletTime = bullet
+      ? Math.max(distance * bullet.timePerCell, 1)
+      : 0
     const reactionTime = reaction.frames * reaction.timeForFrame
+    const hitBodyPartImage = hitBodyPart
+      ? loadImage(BODY_PART_ICONS[hitBodyPart])
+      : Promise.resolve(null)
 
     const run = (
-      bulletImage: HTMLImageElement,
+      bulletImage: HTMLImageElement | null,
       reactionImage: HTMLImageElement,
+      hitIconImage: HTMLImageElement | null,
     ) => {
       const startTime = performance.now()
+      const hitIconDuration =
+        reactionTime + (hitIconImage ? HIT_ICON_EXTRA_DURATION : 0)
       let hasImpacted = false
 
       const tick = (now: number) => {
@@ -80,7 +100,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
         const start = center(from)
         const finish = center(to)
 
-        if (elapsed < bulletTime) {
+        if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
           const width = geometry.cellSize * bullet.size
           const height = (width * bulletImage.naturalHeight) / bulletImage.naturalWidth
@@ -98,26 +118,64 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
             effect.onImpact()
           }
 
-          const frame = Math.min(
-            Math.floor((elapsed - bulletTime) / reaction.timeForFrame),
-            reaction.frames - 1,
-          )
-          const frameWidth = reactionImage.naturalWidth / reaction.frames
-          const size = geometry.cellSize * (1 + 2 * reaction.splashRange)
-          context.drawImage(
-            reactionImage,
-            frame * frameWidth,
-            0,
-            frameWidth,
-            reactionImage.naturalHeight,
-            finish.x - size / 2,
-            finish.y - size / 2,
-            size,
-            size,
-          )
+          const impactElapsed = elapsed - bulletTime
+          if (impactElapsed < reactionTime) {
+            const frame = Math.min(
+              Math.floor(impactElapsed / reaction.timeForFrame),
+              reaction.frames - 1,
+            )
+            const frameWidth = reactionImage.naturalWidth / reaction.frames
+            const size = geometry.cellSize * (1 + 2 * reaction.splashRange)
+            context.drawImage(
+              reactionImage,
+              frame * frameWidth,
+              0,
+              frameWidth,
+              reactionImage.naturalHeight,
+              finish.x - size / 2,
+              finish.y - size / 2,
+              size,
+              size,
+            )
+          }
+
+          if (hitIconImage && impactElapsed < hitIconDuration) {
+            const appear = Math.min(impactElapsed / 80, 1)
+            const fade = Math.min(
+              (hitIconDuration - impactElapsed) / HIT_ICON_FADE_DURATION,
+              1,
+            )
+            const badgeSize = HIT_BADGE_SIZE * appear
+            const iconSize = HIT_ICON_SIZE * appear
+            const camera = viewRef.current
+            const screenX = finish.x * camera.scale + camera.x
+            const screenY = finish.y * camera.scale + camera.y
+            const badgeX = screenX + HIT_BADGE_SIZE * 0.3
+            const badgeY = screenY - HIT_BADGE_SIZE * 0.3
+            const pixelRatio = window.devicePixelRatio || 1
+
+            context.save()
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+            context.globalAlpha = Math.max(0, Math.min(appear, fade)) * 0.8
+            context.fillStyle = 'rgb(24 20 20 / 75%)'
+            context.strokeStyle = '#fff'
+            context.lineWidth = 2
+            context.beginPath()
+            context.arc(badgeX, badgeY, badgeSize / 2, 0, Math.PI * 2)
+            context.fill()
+            context.stroke()
+            context.drawImage(
+              hitIconImage,
+              badgeX - iconSize / 2,
+              badgeY - iconSize / 2,
+              iconSize,
+              iconSize,
+            )
+            context.restore()
+          }
         }
 
-        if (elapsed >= bulletTime + reactionTime) {
+        if (elapsed >= bulletTime + hitIconDuration) {
           clear()
           effect.onDone()
           return
@@ -128,9 +186,13 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
       frameId = requestAnimationFrame(tick)
     }
 
-    Promise.all([loadImage(bullet.image), loadImage(reaction.image)])
-      .then(([bulletImage, reactionImage]) => {
-        if (!isCancelled) run(bulletImage, reactionImage)
+    Promise.all([
+      bullet ? loadImage(bullet.image) : Promise.resolve(null),
+      loadImage(reaction.image),
+      hitBodyPartImage,
+    ])
+      .then(([bulletImage, reactionImage, hitIconImage]) => {
+        if (!isCancelled) run(bulletImage, reactionImage, hitIconImage)
       })
       .catch(() => {
         // Without sprites the shot still lands, just without animation.
@@ -151,7 +213,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
       ref={canvasRef}
       className="effect-canvas"
       role="img"
-      aria-label="Ефекти пострілу"
+      aria-label="Ефекти атаки"
     />
   )
 }

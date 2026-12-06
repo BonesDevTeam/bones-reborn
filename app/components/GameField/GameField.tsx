@@ -261,6 +261,7 @@ export default function GameField() {
       to: target.position,
       bullet: item.bullet,
       reaction,
+      hitBodyPart: bodyPart,
       onImpact: () =>
         dispatch(
           applyShot({

@@ -1,8 +1,31 @@
 import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
-// Values are taken from the legacy Pistol.json config.
+// Legacy weapon values are adjusted here to match the current game balance.
 const mockItems: Record<string, ItemData> = {
+  cleaver: {
+    name: 'cleaver',
+    displayName: 'Тесак',
+    description:
+      'Важкий кухонний тесак, створений для роботи з м’ясом. У тісному трюмі він стає не менш переконливим аргументом.',
+    image: '/assets/Items/Images/Cleaver/default.png',
+    type: 'cleaver',
+    stats: {
+      radius: 1,
+      minDamage: 2,
+      maxDamage: 12,
+      maxCharges: 2,
+      useCost: 1,
+      playerDamage: 1,
+      bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
+      reload: 0,
+    },
+    reactions: {
+      static: mockReactions.explosion,
+      player: mockReactions.blood,
+      miss: mockReactions.airPoof,
+    },
+  },
   pistol: {
     name: 'pistol',
     displayName: 'Пістолет',
@@ -17,8 +40,8 @@ const mockItems: Record<string, ItemData> = {
       maxCharges: 3,
       useCost: 1,
       playerDamage: 1,
-      bodyPartWeights: { head: 1, body: 2, arms: 1, legs: 1 },
-      missesPerCell: 1,
+      bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
+      missesPerCell: 2,
       accurateDistance: 2,
       reload: 0,
     },
@@ -44,7 +67,7 @@ const mockItems: Record<string, ItemData> = {
       maxCharges: 2,
       useCost: 2,
       playerDamage: 1,
-      bodyPartWeights: { head: 2, body: 2, arms: 2, legs: 2 },
+      bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
       missesPerCell: 0.5,
       accurateDistance: 4,
       reload: 0,

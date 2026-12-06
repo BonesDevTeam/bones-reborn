@@ -2,7 +2,7 @@ import type { BulletConfig, ReactionConfig } from '../../Animation/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
-export type ItemType = 'pistol' | 'rifle'
+export type ItemType = 'cleaver' | 'pistol' | 'rifle'
 
 export interface WeaponStats {
   radius: number
@@ -13,8 +13,8 @@ export interface WeaponStats {
   useCost: number
   playerDamage: number
   bodyPartWeights: Record<BodyPart, number>
-  missesPerCell: number
-  accurateDistance: number
+  missesPerCell?: number
+  accurateDistance?: number
   reload: number
 }
 
@@ -54,7 +54,7 @@ export interface ItemData {
   image: string
   type: ItemType
   stats: WeaponStats
-  bullet: BulletConfig
+  bullet?: BulletConfig
   reactions: ItemReactions
   currentCharges?: number
 }
