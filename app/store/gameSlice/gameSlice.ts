@@ -81,13 +81,6 @@ export function getMoveTarget(state: GameState, delta: Point): Point | null {
   return getMoveBlockReason(state, delta) ? null : getTarget(state, delta)
 }
 
-const SHOT_DIRECTIONS: Point[] = [
-  { x: -1, y: 0 },
-  { x: 1, y: 0 },
-  { x: 0, y: -1 },
-  { x: 0, y: 1 },
-]
-
 // Why the item at `index` cannot be selected, or null if it can.
 export function getItemBlockReason(
   state: GameState,
@@ -113,50 +106,20 @@ export function getShotTargets(
   if (!slot || !item || itemIndex === null || !fieldSize) return []
   if (slot.data.lives <= 0 || getItemBlockReason(state, itemIndex)) return []
 
-  const { radius, minDamage, maxDamage, playerDamage } = item.stats
-  const targets: ShotTarget[] = []
-
-  for (const direction of SHOT_DIRECTIONS) {
-    for (let distance = 1; distance <= radius; distance++) {
-      const position = {
-        x: slot.position.x + direction.x * distance,
-        y: slot.position.y + direction.y * distance,
-      }
-      const isInside =
-        position.x >= 0 &&
-        position.y >= 0 &&
-        position.x < fieldSize.columns &&
-        position.y < fieldSize.rows
-      if (!isInside) break
-
-      const isSameCell = (other: Point) =>
-        other.x === position.x && other.y === position.y
-      const playerTarget = state.players.find(
-        (other, index) =>
-          index !== state.currentPlayerIndex &&
-          other.data.lives > 0 &&
-          !other.isRespawning &&
-          isSameCell(other.position),
-      )
-      if (playerTarget) {
-        targets.push({
-          position,
-          kind: 'player',
-          minDamage: playerDamage,
-          maxDamage: playerDamage,
-        })
-        break
-      }
-
-      const target = state.statics.find((object) => isSameCell(object.position))
-      if (target && !createStaticFromJSON(target.data).isPassable) {
-        targets.push({ position, kind: 'static', minDamage, maxDamage })
-        break
-      }
-    }
-  }
-
-  return targets
+  return createItemFromJSON(item).getTargets({
+    origin: slot.position,
+    fieldSize,
+    players: state.players.map((player, index) => ({
+      position: player.position,
+      lives: player.data.lives,
+      isRespawning: player.isRespawning,
+      isCurrentPlayer: index === state.currentPlayerIndex,
+    })),
+    statics: state.statics.map((object) => ({
+      position: object.position,
+      isPassable: createStaticFromJSON(object.data).isPassable,
+    })),
+  })
 }
 
 const gameSlice = createSlice({

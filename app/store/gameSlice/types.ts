@@ -1,6 +1,8 @@
 import type { PlayerSlot } from '../../model/Player/types'
 import type { StaticSlot } from '../../model/StaticObject/types'
 
+export type { ShotTarget } from '../../model/Item/types'
+
 export type MoveBlockReason =
   | 'noPoints'
   | 'edge'
@@ -8,14 +10,6 @@ export type MoveBlockReason =
   | 'static'
   | 'busy'
   | 'dead'
-
-export interface ShotTarget {
-  position: { x: number; y: number }
-  // What the shot hits; selects the corresponding item reaction.
-  kind: 'static' | 'player'
-  minDamage: number
-  maxDamage: number
-}
 
 export interface GameState {
   players: PlayerSlot[]

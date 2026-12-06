@@ -1,5 +1,5 @@
-import Item from '../Item/Item'
+import RangedWeapon from '../RangedWeapon/RangedWeapon'
 
-export default class Rifle extends Item {
+export default class Rifle extends RangedWeapon {
   readonly type = 'rifle'
 }

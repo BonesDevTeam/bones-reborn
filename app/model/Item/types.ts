@@ -1,5 +1,6 @@
 import type { BulletConfig, ReactionConfig } from '../Animation/types'
 import type { BodyPart } from '../Player/types'
+import type { Point } from '../../shared/types'
 
 export type ItemType = 'pistol' | 'rifle'
 
@@ -22,6 +23,28 @@ export interface ItemReactions {
   static: ReactionConfig
   player: ReactionConfig
   miss: ReactionConfig
+}
+
+export interface ShotTarget {
+  position: Point
+  kind: 'static' | 'player'
+  minDamage: number
+  maxDamage: number
+}
+
+export interface ItemTargetingContext {
+  origin: Point
+  fieldSize: { columns: number; rows: number }
+  players: readonly {
+    position: Point
+    lives: number
+    isRespawning?: boolean
+    isCurrentPlayer: boolean
+  }[]
+  statics: readonly {
+    position: Point
+    isPassable: boolean
+  }[]
 }
 
 export interface ItemData {

@@ -1,6 +1,13 @@
 import type { BulletConfig } from '../Animation/types'
 import type { BodyPart } from '../Player/types'
-import type { ItemData, ItemReactions, ItemType, WeaponStats } from './types'
+import type {
+  ItemData,
+  ItemReactions,
+  ItemTargetingContext,
+  ItemType,
+  ShotTarget,
+  WeaponStats,
+} from './types'
 
 export default abstract class Item {
   abstract readonly type: ItemType
@@ -12,6 +19,8 @@ export default abstract class Item {
   bullet: BulletConfig
   reactions: ItemReactions
   currentCharges: number
+
+  abstract getTargets(context: ItemTargetingContext): ShotTarget[]
 
   constructor({
     name,
