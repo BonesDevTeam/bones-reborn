@@ -6,14 +6,15 @@ export interface StaticApiData {
   name: string
   type: StaticType
   images: Record<string, string>
-  stats: { hp: number }
+  stats: { hp?: number; movementPenalty: number }
 }
 
 export interface StaticData {
   name: string
   type: StaticType
   images: Record<string, string>
-  maxHp: number
+  maxHp?: number
+  movementPenalty: number
   currentHp?: number
 }
 

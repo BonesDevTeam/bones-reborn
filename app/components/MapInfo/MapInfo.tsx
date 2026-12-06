@@ -1,11 +1,17 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ItemData } from '../../model/Item/types'
 import { createStaticFromJSON } from '../../model/StaticObject/createStatic'
+import type { StaticType } from '../../model/StaticObject/types'
+import Player from '../../model/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
+import ItemInfo from '../ItemInfo/ItemInfo'
 import type { MapInfoProps } from './types'
 import './MapInfo.css'
 
+const ITEM_LONG_PRESS_MS = 450
+const ITEM_MOVE_THRESHOLD = 8
 const BODY_PARTS = [
   { key: 'head', label: 'Голова', image: 'head.png', max: 1 },
   { key: 'body', label: 'Тулуб', image: 'body.png', max: 3 },
@@ -14,22 +20,60 @@ const BODY_PARTS = [
 ] as const
 
 const PARAM_ICON_PATH = '/assets/UI/Icons/Params/'
+const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
+const STATIC_NAMES: Record<StaticType, string> = {
+  box: 'Ящик',
+  stairs: 'Сходи',
+}
 
 export default function MapInfo({ info, onClose }: MapInfoProps) {
+  const [infoItem, setInfoItem] = useState<ItemData | null>(null)
+  const itemHoldTimerRef = useRef<number | null>(null)
+  const itemHoldOriginRef = useRef<{ x: number; y: number } | null>(null)
+
+  const clearItemHold = useCallback(() => {
+    if (itemHoldTimerRef.current !== null) {
+      window.clearTimeout(itemHoldTimerRef.current)
+      itemHoldTimerRef.current = null
+    }
+    itemHoldOriginRef.current = null
+  }, [])
+
   useEffect(() => {
     if (!info) return undefined
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && !infoItem) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [info, onClose])
+  }, [info, infoItem, onClose])
+
+  useEffect(() => {
+    if (info) return
+    clearItemHold()
+    setInfoItem(null)
+  }, [info, clearItemHold])
+
+  useEffect(
+    () => () => {
+      if (itemHoldTimerRef.current !== null) {
+        window.clearTimeout(itemHoldTimerRef.current)
+      }
+    },
+    [],
+  )
 
   if (!info) return null
 
   const playerInfo = info.kind === 'player' ? info : null
-  const box = info.kind === 'box' ? createStaticFromJSON(info.data) : null
+  const staticObject =
+    info.kind === 'static' ? createStaticFromJSON(info.data) : null
+  const player = playerInfo ? Player.fromJSON(playerInfo.data) : null
+  const title =
+    info.kind === 'player'
+      ? info.data.displayName
+      : STATIC_NAMES[info.data.type]
   const playerDescription = playerInfo?.data.description?.trim()
 
   return (
@@ -53,9 +97,7 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
         >
           ×
         </button>
-        <h2 id="map-info-title">
-          {playerInfo?.data.displayName ?? 'Ящик'}
-        </h2>
+        <h2 id="map-info-title">{title}</h2>
         <p className="map-info-position">
           <img
             src="/assets/UI/Icons/Units/cell.png"
@@ -102,6 +144,25 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                   </div>
                 ))}
               </dl>
+              {player && (
+                <div className="map-info-penalties" aria-label="Поточні штрафи">
+                  <h3>Поточні штрафи</h3>
+                  <p>
+                    <span>Переміщення</span>
+                    <strong>
+                      +{player.movementWoundPenalty}
+                      <img src={ACTION_POINTS_ICON} alt="очок дії" />
+                    </strong>
+                  </p>
+                  <p>
+                    <span>Використання предметів</span>
+                    <strong>
+                      +{player.itemUseWoundPenalty}
+                      <img src={ACTION_POINTS_ICON} alt="очок дії" />
+                    </strong>
+                  </p>
+                </div>
+              )}
               <p className="map-info-points">
                 <img
                   src="/assets/UI/Icons/Units/mp.png"
@@ -122,40 +183,85 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                 />
                 <div className="map-info-inventory-items">
                   {playerInfo.data.inventory.length
-                    ? playerInfo.data.inventory.map(({ name, displayName, image }) => (
-                        <img
-                          key={name}
-                          src={image}
-                          alt={displayName}
-                          title={displayName}
-                          draggable={false}
-                        />
+                    ? playerInfo.data.inventory.map((item, index) => (
+                        <button
+                          key={`${item.name}-${index}`}
+                          type="button"
+                          aria-label={`Утримуйте, щоб переглянути: ${item.displayName}`}
+                          title={item.displayName}
+                          onContextMenu={(event) => event.preventDefault()}
+                          onPointerDown={(event) => {
+                            clearItemHold()
+                            if (!event.isPrimary || event.button !== 0) return
+
+                            itemHoldOriginRef.current = {
+                              x: event.clientX,
+                              y: event.clientY,
+                            }
+                            itemHoldTimerRef.current = window.setTimeout(() => {
+                              itemHoldTimerRef.current = null
+                              itemHoldOriginRef.current = null
+                              setInfoItem(item)
+                            }, ITEM_LONG_PRESS_MS)
+                          }}
+                          onPointerMove={(event) => {
+                            const origin = itemHoldOriginRef.current
+                            if (
+                              origin &&
+                              Math.hypot(
+                                event.clientX - origin.x,
+                                event.clientY - origin.y,
+                              ) >= ITEM_MOVE_THRESHOLD
+                            ) {
+                              clearItemHold()
+                            }
+                          }}
+                          onPointerUp={clearItemHold}
+                          onPointerLeave={clearItemHold}
+                          onPointerCancel={clearItemHold}
+                          onClick={(event) => {
+                            if (event.detail === 0) setInfoItem(item)
+                          }}
+                        >
+                          <img src={item.image} alt="" draggable={false} />
+                        </button>
                       ))
                     : <span aria-label="Предметів немає">—</span>}
                 </div>
               </div>
             </div>
           </div>
-        ) : box && (
-          <div className="map-info-box">
-            <img src={box.image} alt="" draggable={false} />
+        ) : staticObject && (
+          <div className="map-info-static">
+            <img src={staticObject.image} alt="" draggable={false} />
             <div>
+              {staticObject.currentHp !== undefined &&
+                staticObject.maxHp !== undefined && (
+                  <p>
+                    Міцність: {staticObject.currentHp}/{staticObject.maxHp}
+                  </p>
+                )}
+              {staticObject.type === 'box' && (
+                <p>
+                  Стан:{' '}
+                  {staticObject.state === 'full'
+                    ? 'цілий'
+                    : staticObject.state === 'half'
+                      ? 'пошкоджений'
+                      : 'знищений'}
+                </p>
+              )}
               <p>
-                Міцність: {box.currentHp}/{box.maxHp}
+                {staticObject.isPassable
+                  ? 'Прохід вільний'
+                  : 'Непрохідна перешкода'}
               </p>
-              <p>
-                Стан:{' '}
-                {box.state === 'full'
-                  ? 'цілий'
-                  : box.state === 'half'
-                    ? 'пошкоджений'
-                    : 'знищений'}
-              </p>
-              <p>{box.isPassable ? 'Прохід вільний' : 'Непрохідна перешкода'}</p>
+              <p>Штраф руху: {staticObject.movementPenalty}</p>
             </div>
           </div>
         )}
       </section>
+      <ItemInfo item={infoItem} onClose={() => setInfoItem(null)} />
     </div>
   )
 }

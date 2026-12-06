@@ -19,6 +19,7 @@ export function createStaticFromApi(data: StaticApiData): StaticObject {
     name: data.name,
     type: data.type,
     images: data.images,
-    maxHp: data.stats.hp,
+    movementPenalty: data.stats.movementPenalty,
+    ...(data.stats.hp === undefined ? {} : { maxHp: data.stats.hp }),
   })
 }

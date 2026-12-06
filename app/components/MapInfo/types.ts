@@ -4,7 +4,7 @@ import type { StaticData } from '../../model/StaticObject/types'
 
 export type MapInspection =
   | { kind: 'player'; data: PlayerData; position: Point }
-  | { kind: 'box'; data: StaticData; position: Point }
+  | { kind: 'static'; data: StaticData; position: Point }
 
 export interface MapInfoProps {
   info: MapInspection | null

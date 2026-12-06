@@ -21,7 +21,24 @@ const initialState: GameState = {
   fieldSize: null,
 }
 
-const MOVE_COST = 1
+const BASE_MOVE_COST = 1
+
+function getMoveCost(
+  state: GameState,
+  destination: Point,
+  player: Player,
+): number {
+  const object = state.statics.find(
+    ({ position }) =>
+      position.x === destination.x && position.y === destination.y,
+  )
+
+  return (
+    BASE_MOVE_COST +
+    player.movementWoundPenalty +
+    (object?.data.movementPenalty ?? 0)
+  )
+}
 
 function getTarget(state: GameState, delta: Point): Point | null {
   const slot = state.players[state.currentPlayerIndex]
@@ -42,7 +59,8 @@ export function getMoveBlockReason(
   if (!slot || !target || !fieldSize) return 'edge'
 
   if (slot.data.lives <= 0) return 'dead'
-  if (!Player.fromJSON(slot.data).canMove(MOVE_COST)) return 'noPoints'
+  const player = Player.fromJSON(slot.data)
+  if (!player.canMove(getMoveCost(state, target, player))) return 'noPoints'
 
   const isInside =
     target.x >= 0 &&
@@ -91,7 +109,9 @@ export function getItemBlockReason(
   if (!slot || !item) return null
   if (slot.data.lives <= 0) return 'dead'
   if ((item.currentCharges ?? item.stats.maxCharges) <= 0) return 'noCharges'
-  if ((slot.data.currentMovePoints ?? 0) < item.stats.useCost) return 'noPoints'
+  const useCost =
+    item.stats.useCost + Player.fromJSON(slot.data).itemUseWoundPenalty
+  if ((slot.data.currentMovePoints ?? 0) < useCost) return 'noPoints'
   return null
 }
 
@@ -158,7 +178,7 @@ const gameSlice = createSlice({
 
       const slot = state.players[state.currentPlayerIndex]
       const player = Player.fromJSON(slot.data)
-      player.spendMovePoints(MOVE_COST)
+      player.spendMovePoints(getMoveCost(state, target, player))
       slot.data = player.toJSON()
       const validTeleportDestination =
         teleportDestination &&
@@ -202,7 +222,9 @@ const gameSlice = createSlice({
       const item = createItemFromJSON(slot.data.inventory[index])
       item.spendCharge()
       const player = Player.fromJSON(slot.data)
-      player.spendMovePoints(item.stats.useCost)
+      player.spendMovePoints(
+        item.stats.useCost + player.itemUseWoundPenalty,
+      )
       slot.data = {
         ...player.toJSON(),
         inventory: slot.data.inventory.map((data, i) =>

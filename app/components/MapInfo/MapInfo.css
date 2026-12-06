@@ -125,6 +125,39 @@
   font-size: 0.9rem;
 }
 
+.map-info-penalties {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 8%);
+}
+
+.map-info-penalties h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.map-info-penalties p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.map-info-penalties strong {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  white-space: nowrap;
+}
+
+.map-info-penalties strong img {
+  width: 1.1rem;
+  height: 1.1rem;
+  object-fit: contain;
+}
+
 .map-info-health {
   display: grid;
   grid-template-columns: repeat(2, max-content);
@@ -191,23 +224,38 @@
   object-fit: contain;
 }
 
+.map-info-inventory-items button {
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-info-inventory-items button:focus-visible {
+  outline: 2px solid #b3c8ff;
+  outline-offset: 2px;
+}
+
 .map-info-inventory-items span {
   color: rgb(255 255 255 / 70%);
 }
 
-.map-info-box {
+.map-info-static {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.map-info-box > img {
+.map-info-static > img {
   width: min(28vw, 8rem);
   aspect-ratio: 1;
   object-fit: contain;
 }
 
-.map-info-box p {
+.map-info-static p {
   margin: 0.4rem 0;
 }
 

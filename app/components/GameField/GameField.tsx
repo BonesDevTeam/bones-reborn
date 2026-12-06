@@ -228,9 +228,9 @@ export default function GameField() {
     const staticTarget = staticSlots.find(
       (slot) => slot.position.x === cell.x && slot.position.y === cell.y,
     )
-    if (staticTarget?.data.type === 'box') {
+    if (staticTarget) {
       setMapInspection({
-        kind: 'box',
+        kind: 'static',
         data: staticTarget.data,
         position: staticTarget.position,
       })

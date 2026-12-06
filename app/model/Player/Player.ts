@@ -69,6 +69,14 @@ export default class Player {
     return this.inventory.map(createItemFromJSON)
   }
 
+  get movementWoundPenalty(): number {
+    return Math.max(0, MAX_BODY_PART_HP.legs - this.bodyPartHp.legs)
+  }
+
+  get itemUseWoundPenalty(): number {
+    return Math.max(0, MAX_BODY_PART_HP.arms - this.bodyPartHp.arms)
+  }
+
   refillItems(): void {
     this.inventory = this.items.map((item) => {
       item.refillCharges()

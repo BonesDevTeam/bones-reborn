@@ -11,6 +11,7 @@ const mockStatics: Record<string, StaticApiData> = {
     },
     stats: {
       hp: 11,
+      movementPenalty: 2,
     },
   },
   stairs: {
@@ -20,7 +21,7 @@ const mockStatics: Record<string, StaticApiData> = {
       default: '/assets/Statics/Images/stairs/stairs.png',
     },
     stats: {
-      hp: 1,
+      movementPenalty: 2,
     },
   },
 }

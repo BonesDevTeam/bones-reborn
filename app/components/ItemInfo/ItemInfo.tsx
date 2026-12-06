@@ -134,7 +134,7 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
           )}
           {isNonNegativeNumber(stats?.useCost) && (
             <div>
-              <dt>Вартість</dt>
+              <dt>Базова ціна пострілу</dt>
               <dd>
                 {stats?.useCost}
                 <img src={ACTION_POINTS_ICON} alt="очок дії" />
