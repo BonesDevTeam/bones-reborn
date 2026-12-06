@@ -1,6 +1,6 @@
 import Item from '../Item/Item'
 import type { ItemTargetingContext, ShotTarget } from '../Item/types'
-import type { Point } from '../../shared/types'
+import type { Point } from '../../../shared/types'
 
 const SHOT_DIRECTIONS: Point[] = [
   { x: -1, y: 0 },

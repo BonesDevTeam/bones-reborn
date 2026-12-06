@@ -1,6 +1,6 @@
 import type { Point } from '../../shared/types'
-import type { PlayerData } from '../../model/Player/types'
-import type { StaticData } from '../../model/StaticObject/types'
+import type { PlayerData } from '../../model/Characters/Player/types'
+import type { StaticData } from '../../model/Statics/StaticObject/types'
 
 export type MapInspection =
   | { kind: 'player'; data: PlayerData; position: Point }

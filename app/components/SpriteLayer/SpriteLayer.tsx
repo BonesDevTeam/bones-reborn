@@ -118,7 +118,7 @@ export default function SpriteLayer({
 
         const image = getImage(sprite.src)
         if (image.complete && image.naturalWidth) {
-          const spriteSize = geometry.cellSize * spriteScale
+          const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
           context.drawImage(
             image,
             cellX + (geometry.cellSize - spriteSize) / 2,

@@ -1,6 +1,6 @@
-import type { BulletConfig, ReactionConfig } from '../Animation/types'
-import type { BodyPart } from '../Player/types'
-import type { Point } from '../../shared/types'
+import type { BulletConfig, ReactionConfig } from '../../Animation/types'
+import type { BodyPart } from '../../Characters/Player/types'
+import type { Point } from '../../../shared/types'
 
 export type ItemType = 'pistol' | 'rifle'
 

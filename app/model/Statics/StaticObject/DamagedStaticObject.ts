@@ -1,18 +1,15 @@
-import StaticObject from '../StaticObject/StaticObject'
-import type { BoxState } from './types'
+import StaticObject from './StaticObject'
+import type { DamagedStaticState } from './types'
 
-// A destructible impassable wall; a destroyed box (zero) becomes passable.
-export default class Box extends StaticObject {
-  readonly type = 'box'
-
+export default abstract class DamagedStaticObject extends StaticObject {
   private get hitPoints(): { current: number; maximum: number } {
     if (this.currentHp === undefined || this.maxHp === undefined) {
-      throw new Error(`Box "${this.name}" must define HP.`)
+      throw new Error(`Static object "${this.name}" must define HP.`)
     }
     return { current: this.currentHp, maximum: this.maxHp }
   }
 
-  get state(): BoxState {
+  get state(): DamagedStaticState {
     const { current, maximum } = this.hitPoints
     if (current <= 0) return 'zero'
     return current <= maximum / 2 ? 'half' : 'full'

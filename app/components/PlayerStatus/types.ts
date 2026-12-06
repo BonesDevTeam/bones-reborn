@@ -1,4 +1,4 @@
-import type { BodyPartHp } from '../../model/Player/types'
+import type { BodyPartHp } from '../../model/Characters/Player/types'
 
 export interface PlayerStatusProps {
   displayName: string

@@ -1,6 +1,8 @@
 import type { FieldCell, FieldConfig } from '../../../model/Field/types'
 
 const box = { kind: 'static', name: 'box' } as const
+const boxes = { kind: 'static', name: 'boxes' } as const
+const barrel = { kind: 'static', name: 'barrel' } as const
 const stairs = { kind: 'static', name: 'stairs' } as const
 
 const cells: FieldCell[] = [
@@ -16,14 +18,14 @@ const cells: FieldCell[] = [
   { x: 26, y: 2, objects: [box] },
   { x: 14, y: 3, objects: [box] },
   { x: 15, y: 3, objects: [box] },
-  { x: 5, y: 4, objects: [box] },
-  { x: 24, y: 4, objects: [box] },
+  { x: 5, y: 4, objects: [barrel] },
+  { x: 24, y: 4, objects: [barrel] },
   { x: 4, y: 5, objects: [box] },
   { x: 5, y: 5, objects: [box] },
   { x: 24, y: 5, objects: [box] },
   { x: 25, y: 5, objects: [box] },
-  { x: 14, y: 6, objects: [box] },
-  { x: 15, y: 6, objects: [box] },
+  { x: 14, y: 6, objects: [boxes] },
+  { x: 15, y: 6, objects: [boxes] },
   { x: 12, y: 7, objects: [box] },
   { x: 17, y: 7, objects: [box] },
   { x: 11, y: 8, objects: [box] },
@@ -32,14 +34,14 @@ const cells: FieldCell[] = [
   { x: 18, y: 11, objects: [box] },
   { x: 12, y: 12, objects: [box] },
   { x: 17, y: 12, objects: [box] },
-  { x: 14, y: 13, objects: [box] },
-  { x: 15, y: 13, objects: [box] },
+  { x: 14, y: 13, objects: [boxes] },
+  { x: 15, y: 13, objects: [boxes] },
   { x: 4, y: 14, objects: [box] },
   { x: 5, y: 14, objects: [box] },
   { x: 24, y: 14, objects: [box] },
   { x: 25, y: 14, objects: [box] },
-  { x: 5, y: 15, objects: [box] },
-  { x: 24, y: 15, objects: [box] },
+  { x: 5, y: 15, objects: [barrel] },
+  { x: 24, y: 15, objects: [barrel] },
   { x: 14, y: 16, objects: [box] },
   { x: 15, y: 16, objects: [box] },
   { x: 3, y: 17, objects: [box] },

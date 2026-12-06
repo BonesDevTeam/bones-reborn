@@ -4,6 +4,7 @@ export default abstract class StaticObject {
   abstract readonly type: StaticType
   name: string
   images: Record<string, string>
+  size: number
   maxHp?: number
   movementPenalty: number
   currentHp?: number
@@ -11,12 +12,14 @@ export default abstract class StaticObject {
   constructor({
     name,
     images,
+    size,
     maxHp,
     movementPenalty,
     currentHp,
   }: StaticData) {
     this.name = name
     this.images = images
+    this.size = size ?? 1
     this.maxHp = maxHp
     this.movementPenalty = movementPenalty
     if (maxHp === undefined && currentHp !== undefined) {
@@ -46,6 +49,7 @@ export default abstract class StaticObject {
       name: this.name,
       type: this.type,
       images: this.images,
+      size: this.size,
       movementPenalty: this.movementPenalty,
       ...(this.maxHp === undefined
         ? {}

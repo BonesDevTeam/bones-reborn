@@ -1,4 +1,4 @@
-import type { ItemData } from '../../../model/Item/types'
+import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 // Values are taken from the legacy Pistol.json config.

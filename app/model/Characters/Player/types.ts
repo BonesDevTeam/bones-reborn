@@ -1,5 +1,5 @@
-import type { Point } from '../../shared/types'
-import type { ItemData } from '../Item/types'
+import type { Point } from '../../../shared/types'
+import type { ItemData } from '../../Items/Item/types'
 
 export type BodyPart = 'head' | 'body' | 'arms' | 'legs'
 

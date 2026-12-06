@@ -1,5 +1,5 @@
-import type { BulletConfig } from '../Animation/types'
-import type { BodyPart } from '../Player/types'
+import type { BulletConfig } from '../../Animation/types'
+import type { BodyPart } from '../../Characters/Player/types'
 import type {
   ItemData,
   ItemReactions,

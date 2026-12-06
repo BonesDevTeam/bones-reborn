@@ -1,11 +1,13 @@
-import type { Point } from '../../shared/types'
+import type { Point } from '../../../shared/types'
 
-export type StaticType = 'box' | 'stairs'
+export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes'
+export type DamagedStaticState = 'full' | 'half' | 'zero'
 
 export interface StaticApiData {
   name: string
   type: StaticType
   images: Record<string, string>
+  size?: number
   stats: { hp?: number; movementPenalty: number }
 }
 
@@ -13,6 +15,7 @@ export interface StaticData {
   name: string
   type: StaticType
   images: Record<string, string>
+  size?: number
   maxHp?: number
   movementPenalty: number
   currentHp?: number

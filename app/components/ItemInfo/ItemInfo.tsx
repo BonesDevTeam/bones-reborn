@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import type { BodyPart } from '../../model/Player/types'
+import type { BodyPart } from '../../model/Characters/Player/types'
 import type { ItemInfoProps } from './types'
 import './ItemInfo.css'
 

@@ -1,4 +1,4 @@
-import type { PlayerApiData } from '../../../../model/Player/types'
+import type { PlayerApiData } from '../../../../model/Characters/Player/types'
 
 const mockPlayers: Record<string, PlayerApiData> = {
   sailor: {

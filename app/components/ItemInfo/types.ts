@@ -1,5 +1,5 @@
-import type { BodyPart } from '../../model/Player/types'
-import type { WeaponStats } from '../../model/Item/types'
+import type { BodyPart } from '../../model/Characters/Player/types'
+import type { WeaponStats } from '../../model/Items/Item/types'
 
 type ItemInfoStats = Omit<Partial<WeaponStats>, 'bodyPartWeights'> & {
   bodyPartWeights?: Partial<Record<BodyPart, number>>

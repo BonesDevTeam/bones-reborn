@@ -1,7 +1,7 @@
-import type { PlayerSlot } from '../../model/Player/types'
-import type { StaticSlot } from '../../model/StaticObject/types'
+import type { PlayerSlot } from '../../model/Characters/Player/types'
+import type { StaticSlot } from '../../model/Statics/StaticObject/types'
 
-export type { ShotTarget } from '../../model/Item/types'
+export type { ShotTarget } from '../../model/Items/Item/types'
 
 export type MoveBlockReason =
   | 'noPoints'

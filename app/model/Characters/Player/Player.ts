@@ -1,6 +1,6 @@
-import { createItemFromJSON } from '../Item/createItem'
-import type Item from '../Item/Item'
-import type { ItemData } from '../Item/types'
+import { createItemFromJSON } from '../../Items/Item/createItem'
+import type Item from '../../Items/Item/Item'
+import type { ItemData } from '../../Items/Item/types'
 import type { BodyPart, BodyPartHp, PlayerApiData, PlayerData } from './types'
 
 export const MAX_BODY_PART_HP: BodyPartHp = {

@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ItemData } from '../../model/Item/types'
-import { createStaticFromJSON } from '../../model/StaticObject/createStatic'
-import type { StaticType } from '../../model/StaticObject/types'
-import Player from '../../model/Player/Player'
+import type { ItemData } from '../../model/Items/Item/types'
+import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
+import type { StaticType } from '../../model/Statics/StaticObject/types'
+import Player from '../../model/Characters/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
 import ItemInfo from '../ItemInfo/ItemInfo'
 import type { MapInfoProps } from './types'
@@ -24,6 +24,8 @@ const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
 const STATIC_NAMES: Record<StaticType, string> = {
   box: 'Ящик',
   stairs: 'Сходи',
+  barrel: 'Бочка',
+  boxes: 'Ящики',
 }
 
 export default function MapInfo({ info, onClose }: MapInfoProps) {
@@ -241,7 +243,7 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                     Міцність: {staticObject.currentHp}/{staticObject.maxHp}
                   </p>
                 )}
-              {staticObject.type === 'box' && (
+              {staticObject.currentHp !== undefined && (
                 <p>
                   Стан:{' '}
                   {staticObject.state === 'full'

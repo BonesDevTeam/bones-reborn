@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import type { Point } from '../../shared/types'
-import type { ItemData } from '../../model/Item/types'
+import type { ItemData } from '../../model/Items/Item/types'
 import {
   getItemBlockReason,
   getShotTargets,

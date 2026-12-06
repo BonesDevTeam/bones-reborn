@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { createItemFromJSON } from '../../model/Item/createItem'
-import type { ItemData } from '../../model/Item/types'
-import Player from '../../model/Player/Player'
-import type { PlayerApiData } from '../../model/Player/types'
+import { createItemFromJSON } from '../../model/Items/Item/createItem'
+import type { ItemData } from '../../model/Items/Item/types'
+import Player from '../../model/Characters/Player/Player'
+import type { PlayerApiData } from '../../model/Characters/Player/types'
 import type { CellObject, FieldConfig } from '../../model/Field/types'
 import {
   createStaticFromApi,
   createStaticFromJSON,
-} from '../../model/StaticObject/createStatic'
-import type { StaticApiData } from '../../model/StaticObject/types'
+} from '../../model/Statics/StaticObject/createStatic'
+import type { StaticApiData } from '../../model/Statics/StaticObject/types'
 import {
   applyShot,
   getShotTargets,
@@ -101,10 +101,12 @@ export default function GameField() {
         ({ position }) =>
           position.x === slot.position.x && position.y === slot.position.y,
       )
+      const staticObject = createStaticFromJSON(slot.data)
 
       return {
-        src: createStaticFromJSON(slot.data).image,
+        src: staticObject.image,
         position: slot.position,
+        size: staticObject.size,
         target: target && {
           label: `${target.minDamage}–${target.maxDamage}`,
         },
