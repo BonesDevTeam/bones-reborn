@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
+import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import Weapon from '../../model/Items/Weapon/Weapon'
 import Player from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
@@ -107,7 +109,12 @@ export function getItemBlockReason(
   const item = slot?.data.inventory[index]
   if (!slot || !item) return null
   if (slot.data.lives <= 0) return 'dead'
-  if ((item.currentCharges ?? item.stats.maxCharges) <= 0) return 'noCharges'
+  if (
+    (item.currentCharges ?? item.stats.maxCharges) <= 0 ||
+    item.chargesPerGame === 0
+  ) {
+    return 'noCharges'
+  }
   const useCost =
     item.stats.useCost + Player.fromJSON(slot.data).itemUseWoundPenalty
   if ((slot.data.currentMovePoints ?? 0) < useCost) return 'noPoints'
@@ -125,7 +132,10 @@ export function getShotTargets(
   if (!slot || !item || itemIndex === null || !fieldSize) return []
   if (slot.data.lives <= 0 || getItemBlockReason(state, itemIndex)) return []
 
-  return createItemFromJSON(item).getTargets({
+  const weapon = createItemFromJSON(item)
+  if (!(weapon instanceof Weapon)) return []
+
+  return weapon.getTargets({
     origin: slot.position,
     fieldSize,
     players: state.players.map((player, index) => ({
@@ -219,18 +229,25 @@ const gameSlice = createSlice({
       if (!slot || index === null) return
 
       const item = createItemFromJSON(slot.data.inventory[index])
+      if (!(item instanceof Weapon)) return
       item.spendCharge()
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(
         item.stats.useCost + player.itemUseWoundPenalty,
       )
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
+          : slot.data.inventory.map((data, itemIndex) =>
+              itemIndex === index ? item.toJSON() : data,
+            )
       slot.data = {
         ...player.toJSON(),
-        inventory: slot.data.inventory.map((data, i) =>
-          i === index ? item.toJSON() : data,
-        ),
+        inventory,
       }
-      if (getItemBlockReason(state, index)) state.activeItemIndex = null
+      if (item.chargesPerGame === 0 || getItemBlockReason(state, index)) {
+        state.activeItemIndex = null
+      }
 
       const { target, damage, bodyPart } = action.payload
       if (action.payload.kind === 'player') {
@@ -260,6 +277,36 @@ const gameSlice = createSlice({
         object.takeDamage(damage)
         targetSlot.data = object.toJSON()
       }
+    },
+    useHealingItem(state, action: PayloadAction<BodyPart>) {
+      const slot = state.players[state.currentPlayerIndex]
+      const index = state.activeItemIndex
+      if (!slot || index === null || state.isBusy) return
+
+      const itemData = slot.data.inventory[index]
+      if (!itemData) return
+      const item = createItemFromJSON(itemData)
+      if (!(item instanceof HealingItem) || getItemBlockReason(state, index)) {
+        return
+      }
+
+      const player = Player.fromJSON(slot.data)
+      const useCost = item.stats.useCost + player.itemUseWoundPenalty
+      if (!player.healBodyPart(action.payload, item.stats.healValue)) return
+
+      item.spendCharge()
+      player.spendMovePoints(useCost)
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
+          : slot.data.inventory.map((data, itemIndex) =>
+              itemIndex === index ? item.toJSON() : data,
+            )
+      slot.data = {
+        ...player.toJSON(),
+        inventory,
+      }
+      state.activeItemIndex = null
     },
     endTurn(state) {
       if (!state.players.length || state.isBusy) return
@@ -298,6 +345,7 @@ export const {
   selectItem,
   setBusy,
   applyShot,
+  useHealingItem,
   endTurn,
 } = gameSlice.actions
 export default gameSlice.reducer

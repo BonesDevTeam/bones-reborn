@@ -1,0 +1,52 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  background: rgb(0 0 0 / 68%);
+}
+
+.dialog-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(42.5rem, calc(100vw - 2rem));
+  height: min(22.5rem, calc(100dvh - 2rem));
+  overflow: hidden;
+  border: 1px solid rgb(179 200 255 / 55%);
+  border-radius: 1rem;
+  color: #fff;
+  background: #17213a;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
+}
+
+.dialog-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem;
+}
+
+.dialog-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  z-index: 1;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  font-size: 1.8rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dialog-close:focus-visible {
+  outline: 2px solid #b3c8ff;
+  outline-offset: 2px;
+}

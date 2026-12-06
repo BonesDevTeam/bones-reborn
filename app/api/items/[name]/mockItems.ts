@@ -1,8 +1,21 @@
 import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
-// Legacy weapon values are adjusted here to match the current game balance.
 const mockItems: Record<string, ItemData> = {
+  medkit: {
+    name: 'medkit',
+    displayName: 'Аптечка',
+    description:
+      'Набір перев’язувальних матеріалів і ліків. Допоможе поставити на ноги — якщо встигнути скористатися.',
+    image: '/assets/Items/Images/Medkit/default.png',
+    type: 'medkit',
+    stats: {
+      maxCharges: 2,
+      useCost: 1,
+      chargesPerGame: 2,
+      healValue: 1,
+    },
+  },
   cleaver: {
     name: 'cleaver',
     displayName: 'Тесак',
@@ -18,7 +31,6 @@ const mockItems: Record<string, ItemData> = {
       useCost: 1,
       playerDamage: 1,
       bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
-      reload: 0,
     },
     reactions: {
       static: mockReactions.explosion,
@@ -43,7 +55,6 @@ const mockItems: Record<string, ItemData> = {
       bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
       missesPerCell: 2,
       accurateDistance: 2,
-      reload: 0,
     },
     bullet: mockBullets.pistolBullet,
     reactions: {
@@ -51,7 +62,6 @@ const mockItems: Record<string, ItemData> = {
       player: mockReactions.blood,
       miss: mockReactions.airPoof,
     },
-
   },
   rifle: {
     name: 'rifle',
@@ -70,7 +80,6 @@ const mockItems: Record<string, ItemData> = {
       bodyPartWeights: { head: 1, body: 3, arms: 2, legs: 2 },
       missesPerCell: 0.5,
       accurateDistance: 4,
-      reload: 0,
     },
     bullet: mockBullets.pistolBullet,
     reactions: {

@@ -77,6 +77,21 @@ export default class Player {
     return Math.max(0, MAX_BODY_PART_HP.arms - this.bodyPartHp.arms)
   }
 
+  get woundedBodyParts(): BodyPart[] {
+    return (Object.keys(MAX_BODY_PART_HP) as BodyPart[]).filter(
+      (part) => this.bodyPartHp[part] < MAX_BODY_PART_HP[part],
+    )
+  }
+
+  healBodyPart(bodyPart: BodyPart, amount: number): boolean {
+    const currentHp = this.bodyPartHp[bodyPart]
+    const maxHp = MAX_BODY_PART_HP[bodyPart]
+    if (currentHp >= maxHp || amount <= 0) return false
+
+    this.bodyPartHp[bodyPart] = Math.min(maxHp, currentHp + amount)
+    return true
+  }
+
   refillItems(): void {
     this.inventory = this.items.map((item) => {
       item.refillCharges()

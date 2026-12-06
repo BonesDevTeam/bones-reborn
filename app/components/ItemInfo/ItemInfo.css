@@ -1,40 +1,6 @@
 .item-info-backdrop {
-  position: fixed;
-  inset: 0;
   z-index: 45;
-  display: grid;
-  place-items: center;
-  padding: 0.5rem;
   background: rgb(0 0 0 / 68%);
-}
-
-.item-info-dialog {
-  position: relative;
-  width: fit-content;
-  max-width: min(100%, 34rem);
-  max-height: 92dvh;
-  overflow: auto;
-  padding: 0.75rem;
-  border: 1px solid rgb(179 200 255 / 55%);
-  border-radius: 0.85rem;
-  color: #fff;
-  background: #17213a;
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
-}
-
-.item-info-close {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 0;
-  color: #fff;
-  font-size: 1.8rem;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .item-info-header {
@@ -121,7 +87,7 @@
 
 .item-info-description summary:focus-visible,
 .item-info-accuracy summary:focus-visible,
-.item-info-close:focus-visible {
+.dialog-close:focus-visible {
   outline: 2px solid #b3c8ff;
   outline-offset: 2px;
 }
@@ -183,10 +149,7 @@
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
-  .item-info-dialog {
-    width: fit-content;
-    max-width: min(100%, 34rem);
-    max-height: 96dvh;
+  .item-info-dialog .dialog-content {
     padding: 0.5rem;
   }
 
@@ -217,10 +180,6 @@
 }
 
 @media (max-width: 480px) {
-  .item-info-dialog {
-    width: 100%;
-  }
-
   .item-info-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

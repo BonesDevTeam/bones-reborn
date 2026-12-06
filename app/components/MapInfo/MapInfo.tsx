@@ -6,6 +6,7 @@ import { createStaticFromJSON } from '../../model/Statics/StaticObject/createSta
 import type { StaticType } from '../../model/Statics/StaticObject/types'
 import Player from '../../model/Characters/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
+import Dialog from '../Dialog/Dialog'
 import ItemInfo from '../ItemInfo/ItemInfo'
 import type { MapInfoProps } from './types'
 import './MapInfo.css'
@@ -80,35 +81,26 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
     playerInfo?.data.description?.trim() || staticObject?.description?.trim()
 
   return (
-    <div
-      className="map-info-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <section
+    <>
+      <Dialog
         className="map-info-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="map-info-title"
+        backdropClassName="map-info-backdrop"
+        labelledBy="map-info-title"
+        closeLabel="Закрити інформацію"
+        closeOnEscape={false}
+        onClose={onClose}
       >
-        <button
-          type="button"
-          className="map-info-close"
-          aria-label="Закрити інформацію"
-          onClick={onClose}
-        >
-          ×
-        </button>
-        <h2 id="map-info-title">{title}</h2>
-        <p className="map-info-position">
-          <img
-            src="/assets/UI/Icons/Units/cell.png"
-            alt="Клітинка"
-            draggable={false}
-          />
-          {info.position.x + 1}, {info.position.y + 1}
-        </p>
+        <header className="map-info-header">
+          <h2 id="map-info-title">{title}</h2>
+          <p className="map-info-position">
+            <img
+              src="/assets/UI/Icons/Units/cell.png"
+              alt="Клітинка"
+              draggable={false}
+            />
+            {info.position.x + 1}, {info.position.y + 1}
+          </p>
+        </header>
         {description && (
           <details className="map-info-description">
             <summary>Опис</summary>
@@ -263,8 +255,8 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
             </div>
           </div>
         )}
-      </section>
+      </Dialog>
       <ItemInfo item={infoItem} onClose={() => setInfoItem(null)} />
-    </div>
+    </>
   )
 }

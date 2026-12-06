@@ -1,45 +1,21 @@
 .map-info-backdrop {
-  position: fixed;
-  inset: 0;
   z-index: 40;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
   background: rgb(0 0 0 / 68%);
 }
 
-.map-info-dialog {
-  position: relative;
-  width: fit-content;
-  max-width: min(100%, 32rem);
-  max-height: 92dvh;
-  overflow: auto;
-  padding: 1.25rem;
-  border: 1px solid rgb(179 200 255 / 55%);
-  border-radius: 1rem;
-  color: #fff;
-  background: #17213a;
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
+.map-info-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 0.5rem;
+  padding-right: 2rem;
 }
 
-.map-info-dialog h2 {
-  margin: 0 2rem 0.25rem 0;
+.map-info-header h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
   text-align: center;
-}
-
-.map-info-close {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.5rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border: 0;
-  color: #fff;
-  font-size: 1.8rem;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .map-info-position {
@@ -47,10 +23,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  margin: 0 0 0.75rem;
+  margin: 0;
   color: rgb(255 255 255 / 70%);
   font-size: 0.85rem;
   text-align: center;
+  white-space: nowrap;
 }
 
 .map-info-position img {
@@ -60,7 +37,9 @@
 }
 
 .map-info-description {
-  margin-bottom: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.5rem 0 0.75rem;
 }
 
 .map-info-description summary {
@@ -78,8 +57,10 @@
 }
 
 .map-info-description p {
+  max-width: 100%;
   margin: 0;
   padding: 0.45rem 0.5rem 0;
+  overflow-wrap: anywhere;
   font-size: 0.9rem;
   line-height: 1.35;
 }
@@ -247,6 +228,12 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
+}
+
+.map-info-static > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .map-info-static > img {
@@ -260,8 +247,8 @@
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
-  .map-info-dialog {
-    padding: 0.75rem;
+  .map-info-dialog .dialog-content {
+    padding: 0.5rem;
   }
 
   .map-info-player .health-figure-large {

@@ -1,8 +1,8 @@
-import Item from '../Item/Item'
+import Weapon from '../Weapon/Weapon'
 import getTargetsInRange from '../Item/getTargetsInRange'
 import type { ItemTargetingContext, ShotTarget } from '../Item/types'
 
-export default abstract class RangedWeapon extends Item {
+export default abstract class RangedWeapon extends Weapon {
   getTargets(context: ItemTargetingContext): ShotTarget[] {
     return getTargetsInRange(context, this.stats)
   }

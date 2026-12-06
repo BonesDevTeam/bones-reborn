@@ -11,6 +11,7 @@ export default function getTargetsInRange(
   { origin, fieldSize, players, statics }: ItemTargetingContext,
   stats: WeaponStats,
   radius: number = stats.radius,
+  includeStaticTargets = true,
 ): ShotTarget[] {
   const { minDamage, maxDamage, playerDamage } = stats
   const targets: ShotTarget[] = []
@@ -45,6 +46,8 @@ export default function getTargetsInRange(
         })
         break
       }
+
+      if (!includeStaticTargets) continue
 
       const target = statics.find(
         (object) =>

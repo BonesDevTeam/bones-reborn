@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import type { Point } from '../../shared/types'
+import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import type { ItemData } from '../../model/Items/Item/types'
+import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import Player from '../../model/Characters/Player/Player'
 import {
   getItemBlockReason,
   getShotTargets,
@@ -114,6 +117,17 @@ export default function ItemWheel() {
       const reason = getItemBlockReason(state, index)
       if (reason) {
         showMessage(BLOCK_MESSAGES[reason], { type: 'error' })
+        return
+      }
+      const slot = state.players[state.currentPlayerIndex]
+      const itemData = slot?.data.inventory[index]
+      if (!slot || !itemData) return
+      if (createItemFromJSON(itemData) instanceof HealingItem) {
+        if (!Player.fromJSON(slot.data).woundedBodyParts.length) {
+          showMessage('Немає поранень для лікування', { type: 'error' })
+          return
+        }
+        dispatch(selectItem(index))
         return
       }
       if (!getShotTargets(state, index).length) {

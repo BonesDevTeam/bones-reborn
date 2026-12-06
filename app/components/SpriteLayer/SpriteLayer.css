@@ -1,5 +1,6 @@
 .statics-canvas,
-.player-canvas {
+.player-canvas,
+.current-player-canvas {
   position: absolute;
   inset: 0;
   display: block;

@@ -2,20 +2,36 @@ import type { BulletConfig, ReactionConfig } from '../../Animation/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
-export type ItemType = 'cleaver' | 'pistol' | 'rifle'
+export type ItemType = 'cleaver' | 'medkit' | 'pistol' | 'rifle'
+export type WeaponItemType = Exclude<ItemType, 'medkit'>
 
-export interface WeaponStats {
-  radius: number
-  minDamage: number
-  maxDamage: number
+export interface ItemStats {
   maxCharges: number
   // Action points spent per use.
   useCost: number
-  playerDamage: number
-  bodyPartWeights: Record<BodyPart, number>
+  // Maximum charges for the whole game, when limited.
+  chargesPerGame?: number
+  healValue?: number
+  radius?: number
+  minDamage?: number
+  maxDamage?: number
+  playerDamage?: number
+  bodyPartWeights?: Record<BodyPart, number>
   missesPerCell?: number
   accurateDistance?: number
-  reload: number
+}
+
+export interface WeaponStats extends ItemStats {
+  radius: number
+  minDamage: number
+  maxDamage: number
+  playerDamage: number
+  bodyPartWeights: Record<BodyPart, number>
+}
+
+export interface HealingItemStats extends ItemStats {
+  healValue: number
+  chargesPerGame: number
 }
 
 // Reaction depends on what the shot hits.
@@ -53,8 +69,21 @@ export interface ItemData {
   description?: string
   image: string
   type: ItemType
-  stats: WeaponStats
+  stats: ItemStats
   bullet?: BulletConfig
-  reactions: ItemReactions
+  reactions?: ItemReactions
   currentCharges?: number
+  // Remaining charges for the whole game, when limited.
+  chargesPerGame?: number
+}
+
+export interface WeaponItemData extends Omit<ItemData, 'type' | 'stats'> {
+  type: WeaponItemType
+  stats: WeaponStats
+  reactions: ItemReactions
+}
+
+export interface HealingItemData extends Omit<ItemData, 'type' | 'stats' | 'bullet'> {
+  type: 'medkit'
+  stats: HealingItemStats
 }

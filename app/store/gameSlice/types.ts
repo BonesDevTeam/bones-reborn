@@ -17,7 +17,7 @@ export interface GameState {
   currentPlayerIndex: number
   // Index into the current player's inventory; null when no item is selected.
   activeItemIndex: number | null
-  // True while a shot animation plays; input is ignored.
+  // True while an animation plays; input is ignored.
   isBusy: boolean
   fieldSize: { columns: number; rows: number } | null
 }

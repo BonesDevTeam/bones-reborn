@@ -1,0 +1,45 @@
+.heal-target-backdrop {
+  z-index: 50;
+}
+
+.heal-target-dialog .dialog-content {
+  display: grid;
+  grid-template-areas:
+    'info'
+    'figure';
+  justify-items: center;
+  gap: 0.65rem;
+  text-align: center;
+}
+
+.heal-target-info {
+  grid-area: info;
+  padding-right: 2rem;
+}
+
+.heal-target-info h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.heal-target-dialog .health-figure-large {
+  grid-area: figure;
+  height: min(38dvh, 18.75rem);
+  width: auto;
+}
+
+@media (orientation: landscape) {
+  .heal-target-dialog .dialog-content {
+    grid-template-areas:
+      'figure info';
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: center;
+    justify-items: stretch;
+    text-align: left;
+  }
+
+  .heal-target-dialog .health-figure-large {
+    height: min(68dvh, 20rem);
+  }
+}

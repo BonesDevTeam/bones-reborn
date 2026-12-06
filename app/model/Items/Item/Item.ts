@@ -1,12 +1,9 @@
 import type { BulletConfig } from '../../Animation/types'
-import type { BodyPart } from '../../Characters/Player/types'
 import type {
   ItemData,
   ItemReactions,
-  ItemTargetingContext,
+  ItemStats,
   ItemType,
-  ShotTarget,
-  WeaponStats,
 } from './types'
 
 export default abstract class Item {
@@ -15,12 +12,11 @@ export default abstract class Item {
   displayName: string
   description?: string
   image: string
-  stats: WeaponStats
+  stats: ItemStats
   bullet?: BulletConfig
-  reactions: ItemReactions
+  reactions?: ItemReactions
   currentCharges: number
-
-  abstract getTargets(context: ItemTargetingContext): ShotTarget[]
+  chargesPerGame?: number
 
   constructor({
     name,
@@ -31,6 +27,7 @@ export default abstract class Item {
     bullet,
     reactions,
     currentCharges,
+    chargesPerGame,
   }: ItemData) {
     this.name = name
     this.displayName = displayName
@@ -39,56 +36,31 @@ export default abstract class Item {
     this.stats = stats
     this.bullet = bullet
     this.reactions = reactions
+    this.chargesPerGame = chargesPerGame ?? stats.chargesPerGame
+    const availableCharges = this.chargesPerGame ?? stats.maxCharges
     this.currentCharges = Math.min(
-      currentCharges ?? stats.maxCharges,
+      currentCharges ?? availableCharges,
       stats.maxCharges,
+      availableCharges,
     )
   }
 
-  get canShoot(): boolean {
-    return this.currentCharges > 0
+  get canUse(): boolean {
+    return this.currentCharges > 0 && (this.chargesPerGame ?? 1) > 0
   }
 
   spendCharge(): void {
     this.currentCharges = Math.max(0, this.currentCharges - 1)
+    if (this.chargesPerGame !== undefined) {
+      this.chargesPerGame = Math.max(0, this.chargesPerGame - 1)
+    }
   }
 
   refillCharges(): void {
-    this.currentCharges = this.stats.maxCharges
-  }
-
-  // Inclusive integer in [minDamage, maxDamage].
-  rollDamage(random: () => number = Math.random): number {
-    const { minDamage, maxDamage } = this.stats
-    return minDamage + Math.floor(random() * (maxDamage - minDamage + 1))
-  }
-
-  rollBodyPart(
-    _distance: number,
-    random: () => number = Math.random,
-  ): BodyPart | null {
-    return this.getBodyPartForRoll(random() * this.getBodyPartHitWeight())
-  }
-
-  protected getBodyPartHitWeight(): number {
-    return Object.values(this.stats.bodyPartWeights).reduce(
-      (sum, weight) => sum + weight,
-      0,
+    this.currentCharges = Math.min(
+      this.stats.maxCharges,
+      this.chargesPerGame ?? this.stats.maxCharges,
     )
-  }
-
-  protected getBodyPartForRoll(roll: number): BodyPart | null {
-    const weights = this.stats.bodyPartWeights
-
-    for (const [bodyPart, weight] of Object.entries(weights) as [
-      BodyPart,
-      number,
-    ][]) {
-      if (roll < weight) return bodyPart
-      roll -= weight
-    }
-
-    return null
   }
 
   toJSON(): ItemData {
@@ -102,6 +74,7 @@ export default abstract class Item {
       bullet: this.bullet,
       reactions: this.reactions,
       currentCharges: this.currentCharges,
+      chargesPerGame: this.chargesPerGame,
     }
   }
 }

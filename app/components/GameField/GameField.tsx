@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
+import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
+import Weapon from '../../model/Items/Weapon/Weapon'
 import Player from '../../model/Characters/Player/Player'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
 import type { CellObject, FieldConfig } from '../../model/Field/types'
@@ -16,16 +18,19 @@ import {
   applyShot,
   getShotTargets,
   movePlayer,
+  selectItem,
   setBusy,
   setFieldSize,
   setPlayers,
   setStatics,
+  useHealingItem,
 } from '../../store/gameSlice/gameSlice'
 import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
+import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
 import type { ShotEffect } from '../EffectLayer/types'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import ItemWheel from '../ItemWheel/ItemWheel'
@@ -89,6 +94,15 @@ export default function GameField() {
   const game = useSelector((state: RootState) => state.game)
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
+  const activeItemData =
+    currentPlayerSlot && game.activeItemIndex !== null
+      ? currentPlayerSlot.data.inventory[game.activeItemIndex]
+      : undefined
+  const activeItem = activeItemData
+    ? createItemFromJSON(activeItemData)
+    : null
+  const healingItem =
+    activeItem instanceof HealingItem ? activeItem : null
   const staticSlots = useSelector((state: RootState) => state.game.statics)
   const [stairsAnimation, setStairsAnimation] =
     useState<StairsAnimationState | null>(null)
@@ -113,50 +127,60 @@ export default function GameField() {
       }
     })
   }, [staticSlots, game])
-  const playerSprites = useMemo<Sprite[]>(() => {
+  const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
     const targets = getShotTargets(game)
-    return slots.flatMap((slot, index) => {
-      if (slot.data.lives <= 0 || slot.isRespawning) return []
+    const otherPlayerSprites: Sprite[] = []
+    const currentPlayerSprites: Sprite[] = []
+
+    slots.forEach((slot, index) => {
+      if (slot.data.lives <= 0 || slot.isRespawning) return
       const { player: item, position } = players[index]
       const target = targets.find(
         ({ position: targetPosition }) =>
           targetPosition.x === position.x && targetPosition.y === position.y,
       )
-      return [
-        {
-          src: item.image,
-          position,
-          highlighted:
-            index === currentIndex &&
-            stairsAnimation?.playerIndex !== index,
-          target: target
-            ? target.kind === 'static'
-              ? { label: `${target.minDamage}–${target.maxDamage}` }
-              : {}
+
+      const sprite: Sprite = {
+        src: item.image,
+        position,
+        highlighted:
+          index === currentIndex &&
+          stairsAnimation?.playerIndex !== index,
+        target: target
+          ? target.kind === 'static'
+            ? { label: `${target.minDamage}–${target.maxDamage}` }
+            : {}
+          : undefined,
+        teleport:
+          stairsAnimation?.playerIndex === index
+            ? {
+                ...stairsAnimation,
+                phaseDuration: STAIRS_ANIMATION_PHASE_MS,
+                onRise: () => {
+                  setStairsAnimation((current) =>
+                    current?.id === stairsAnimation.id
+                      ? { ...current, isRising: true }
+                      : current,
+                  )
+                },
+                onComplete: () => {
+                  setStairsAnimation((current) =>
+                    current?.id === stairsAnimation.id ? null : current,
+                  )
+                  dispatch(setBusy(false))
+                },
+              }
             : undefined,
-          teleport:
-            stairsAnimation?.playerIndex === index
-              ? {
-                  ...stairsAnimation,
-                  phaseDuration: STAIRS_ANIMATION_PHASE_MS,
-                  onRise: () => {
-                    setStairsAnimation((current) =>
-                      current?.id === stairsAnimation.id
-                        ? { ...current, isRising: true }
-                        : current,
-                    )
-                  },
-                  onComplete: () => {
-                    setStairsAnimation((current) =>
-                      current?.id === stairsAnimation.id ? null : current,
-                    )
-                    dispatch(setBusy(false))
-                  },
-                }
-              : undefined,
-        },
-      ]
+      }
+
+      if (index === currentIndex) {
+        currentPlayerSprites.push(sprite)
+      } else {
+        otherPlayerSprites.push(sprite)
+      }
     })
+
+    return { otherPlayerSprites, currentPlayerSprites }
   }, [slots, players, currentIndex, game, stairsAnimation, dispatch])
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
@@ -244,6 +268,7 @@ export default function GameField() {
     if (!slot || game.isBusy || game.activeItemIndex === null) return
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
+    if (!(item instanceof Weapon)) return
     const distance =
       Math.abs(target.position.x - slot.position.x) +
       Math.abs(target.position.y - slot.position.y)
@@ -556,18 +581,25 @@ export default function GameField() {
               className="statics-canvas"
               label="Статичні об'єкти"
             />
-            {players.length > 0 && (
+            {otherPlayerSprites.length > 0 && (
               <SpriteLayer
                 config={config}
-                sprites={playerSprites}
+                sprites={otherPlayerSprites}
                 view={view}
                 className="player-canvas"
-                label={`Гравці: ${players
-                  .map(({ player: item }) => item.displayName)
-                  .join(', ')}`}
+                label="Інші гравці"
               />
             )}
             <EffectLayer config={config} view={view} effect={effect} />
+            {currentPlayerSprites.length > 0 && (
+              <SpriteLayer
+                config={config}
+                sprites={currentPlayerSprites}
+                view={view}
+                className="current-player-canvas"
+                label={`Поточний гравець: ${player?.displayName ?? ''}`}
+              />
+            )}
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
@@ -595,6 +627,13 @@ export default function GameField() {
         />
       )}
       <MapInfo info={mapInspection} onClose={() => setMapInspection(null)} />
+      {healingItem && player && (
+        <HealTargetDialog
+          bodyPartHp={player.bodyPartHp}
+          onSelect={(bodyPart) => dispatch(useHealingItem(bodyPart))}
+          onClose={() => dispatch(selectItem(null))}
+        />
+      )}
       {config && player && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
