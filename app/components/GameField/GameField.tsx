@@ -15,6 +15,7 @@ import type { StaticApiData } from '../../model/StaticObject/types'
 import {
   applyShot,
   getShotTargets,
+  movePlayer,
   setBusy,
   setFieldSize,
   setPlayers,
@@ -42,6 +43,16 @@ const FIELD_ID = 'ship'
 const FOLLOW_MARGIN = 0.25
 const TAP_DISTANCE = 6
 const LONG_PRESS_MS = 450
+const STAIRS_ANIMATION_PHASE_MS = 350
+
+interface StairsAnimationState {
+  id: number
+  playerIndex: number
+  from: Point
+  to: Point
+  startedAt: number
+  isRising: boolean
+}
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
@@ -79,6 +90,9 @@ export default function GameField() {
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
   const staticSlots = useSelector((state: RootState) => state.game.statics)
+  const [stairsAnimation, setStairsAnimation] =
+    useState<StairsAnimationState | null>(null)
+  const stairsAnimationIdRef = useRef(0)
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
 
@@ -110,16 +124,38 @@ export default function GameField() {
         {
           src: item.image,
           position,
-          highlighted: index === currentIndex,
+          highlighted:
+            index === currentIndex &&
+            stairsAnimation?.playerIndex !== index,
           target: target
             ? target.kind === 'static'
               ? { label: `${target.minDamage}–${target.maxDamage}` }
               : {}
             : undefined,
+          teleport:
+            stairsAnimation?.playerIndex === index
+              ? {
+                  ...stairsAnimation,
+                  phaseDuration: STAIRS_ANIMATION_PHASE_MS,
+                  onRise: () => {
+                    setStairsAnimation((current) =>
+                      current?.id === stairsAnimation.id
+                        ? { ...current, isRising: true }
+                        : current,
+                    )
+                  },
+                  onComplete: () => {
+                    setStairsAnimation((current) =>
+                      current?.id === stairsAnimation.id ? null : current,
+                    )
+                    dispatch(setBusy(false))
+                  },
+                }
+              : undefined,
         },
       ]
     })
-  }, [slots, players, currentIndex, game])
+  }, [slots, players, currentIndex, game, stairsAnimation, dispatch])
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
   const { stageRef, view, isDragging, centerOn, revealPoints, handlers } =
@@ -242,6 +278,24 @@ export default function GameField() {
   const gameRef = useRef(game)
   gameRef.current = game
 
+  const startStairsTeleport = (
+    delta: Point,
+    entrance: Point,
+    destination: Point,
+  ) => {
+    const id = stairsAnimationIdRef.current + 1
+    stairsAnimationIdRef.current = id
+    setStairsAnimation({
+      id,
+      playerIndex: currentIndex,
+      from: entrance,
+      to: destination,
+      startedAt: performance.now(),
+      isRising: false,
+    })
+    dispatch(movePlayer({ delta, teleportDestination: destination }))
+  }
+
   useEffect(
     () => () => {
       if (longPressTimerRef.current !== null) {
@@ -287,7 +341,11 @@ export default function GameField() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex])
 
-  const currentPosition = players[currentIndex]?.position
+  const currentPosition = stairsAnimation
+    ? stairsAnimation.isRising
+      ? stairsAnimation.to
+      : stairsAnimation.from
+    : players[currentIndex]?.position
   const viewRef = useRef(view)
   viewRef.current = view
 
@@ -516,6 +574,7 @@ export default function GameField() {
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           onShoot={fireAt}
+          onTeleport={startStairsTeleport}
         />
       )}
       {player && currentPlayerSlot && (

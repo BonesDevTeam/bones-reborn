@@ -1,5 +1,15 @@
 import type { FieldConfig } from '../../model/Field/types'
-import type { View } from '../../shared/types'
+import type { Point, View } from '../../shared/types'
+
+export interface SpriteTeleportAnimation {
+  id: number
+  from: Point
+  to: Point
+  startedAt: number
+  phaseDuration: number
+  onRise: () => void
+  onComplete: () => void
+}
 
 export interface Sprite {
   src: string
@@ -7,6 +17,7 @@ export interface Sprite {
   highlighted?: boolean
   // Marks a valid target; the expected-damage label is optional.
   target?: { label?: string }
+  teleport?: SpriteTeleportAnimation
 }
 
 export interface SpriteLayerProps {

@@ -14,6 +14,9 @@ export default function SpriteLayer({
 }: SpriteLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const renderRef = useRef<() => void>(() => {})
+  const animationFrameRef = useRef<number | null>(null)
+  const risingAnimationRef = useRef<number | null>(null)
+  const completedAnimationRef = useRef<number | null>(null)
   const viewRef = useRef(view)
   const spritesRef = useRef(sprites)
   const [error, setError] = useState('')
@@ -75,19 +78,54 @@ export default function SpriteLayer({
         pixelRatio * camera.y,
       )
 
-      spritesRef.current.forEach(({ src, position, highlighted }) => {
+      let hasActiveTeleport = false
+      spritesRef.current.forEach((sprite) => {
+        let { position } = sprite
+        let spriteScale = 1
+        const teleport = sprite.teleport
+        if (teleport) {
+          const elapsed = performance.now() - teleport.startedAt
+          const totalDuration = teleport.phaseDuration * 2
+          if (elapsed < teleport.phaseDuration) {
+            position = teleport.from
+            spriteScale = 1 - elapsed / teleport.phaseDuration
+            hasActiveTeleport = true
+          } else if (elapsed < totalDuration) {
+            position = teleport.to
+            spriteScale = (elapsed - teleport.phaseDuration) / teleport.phaseDuration
+            hasActiveTeleport = true
+            if (risingAnimationRef.current !== teleport.id) {
+              risingAnimationRef.current = teleport.id
+              teleport.onRise()
+            }
+          } else {
+            position = teleport.to
+            if (completedAnimationRef.current !== teleport.id) {
+              completedAnimationRef.current = teleport.id
+              teleport.onComplete()
+            }
+          }
+        }
+
         const cellX = geometry.gridX + position.x * geometry.cellSize
         const cellY = geometry.gridY + position.y * geometry.cellSize
 
-        if (highlighted) {
+        if (sprite.highlighted && spriteScale > 0) {
           context.lineWidth = Math.max(1.5, geometry.cellSize * 0.06)
           context.strokeStyle = '#ffd24a'
           context.strokeRect(cellX, cellY, geometry.cellSize, geometry.cellSize)
         }
 
-        const image = getImage(src)
+        const image = getImage(sprite.src)
         if (image.complete && image.naturalWidth) {
-          context.drawImage(image, cellX, cellY, geometry.cellSize, geometry.cellSize)
+          const spriteSize = geometry.cellSize * spriteScale
+          context.drawImage(
+            image,
+            cellX + (geometry.cellSize - spriteSize) / 2,
+            cellY + (geometry.cellSize - spriteSize) / 2,
+            spriteSize,
+            spriteSize,
+          )
         }
       })
 
@@ -104,6 +142,13 @@ export default function SpriteLayer({
         const y = geometry.gridY + position.y * geometry.cellSize
         drawTargetLabel(context, x, y, geometry.cellSize, target.label)
       })
+
+      if (hasActiveTeleport && animationFrameRef.current === null) {
+        animationFrameRef.current = window.requestAnimationFrame(() => {
+          animationFrameRef.current = null
+          renderRef.current()
+        })
+      }
     }
 
     function drawTarget(
@@ -150,6 +195,10 @@ export default function SpriteLayer({
     return () => {
       isDisposed = true
       observer.disconnect()
+      if (animationFrameRef.current !== null) {
+        window.cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
+      }
       renderRef.current = () => {}
     }
   }, [config])

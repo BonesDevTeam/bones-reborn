@@ -54,7 +54,11 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
   ArrowLeft: 'left',
 }
 
-export default function ControlPad({ movePoints, onShoot }: ControlPadProps) {
+export default function ControlPad({
+  movePoints,
+  onShoot,
+  onTeleport,
+}: ControlPadProps) {
   const dispatch = useDispatch<AppDispatch>()
   const game = useSelector((state: RootState) => state.game)
   const [pressed, setPressed] = useState<Set<Direction>>(new Set())
@@ -103,6 +107,8 @@ export default function ControlPad({ movePoints, onShoot }: ControlPadProps) {
 
   const onShootRef = useRef(onShoot)
   onShootRef.current = onShoot
+  const onTeleportRef = useRef(onTeleport)
+  onTeleportRef.current = onTeleport
 
   const tryMove = useCallback(
     (direction: Direction) => {
@@ -136,12 +142,11 @@ export default function ControlPad({ movePoints, onShoot }: ControlPadProps) {
         const teleportDestination = entersStairs
           ? getStairsDestination(state, target)
           : null
-        dispatch(
-          movePlayer({
-            delta,
-            teleportDestination: teleportDestination ?? undefined,
-          }),
-        )
+        if (teleportDestination) {
+          onTeleportRef.current(delta, target, teleportDestination)
+        } else {
+          dispatch(movePlayer({ delta }))
+        }
       }
     },
     [dispatch],

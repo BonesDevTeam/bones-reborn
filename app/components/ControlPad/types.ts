@@ -12,4 +12,5 @@ export interface ControlPadProps {
   movePoints: string
   // Called when an arrow is pressed while an item is active.
   onShoot: (target: ShotTarget) => void
+  onTeleport: (delta: Point, entrance: Point, destination: Point) => void
 }

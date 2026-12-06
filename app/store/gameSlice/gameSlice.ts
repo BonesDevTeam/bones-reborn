@@ -197,11 +197,13 @@ const gameSlice = createSlice({
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(MOVE_COST)
       slot.data = player.toJSON()
-      slot.position =
+      const validTeleportDestination =
         teleportDestination &&
         isValidStairsDestination(state, target, teleportDestination)
           ? teleportDestination
-          : target
+          : null
+      slot.position = validTeleportDestination ?? target
+      if (validTeleportDestination) state.isBusy = true
     },
     selectItem(state, action: PayloadAction<number | null>) {
       if (state.isBusy) return
