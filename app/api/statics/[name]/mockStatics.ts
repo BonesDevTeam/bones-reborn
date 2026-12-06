@@ -13,6 +13,16 @@ const mockStatics: Record<string, StaticApiData> = {
       hp: 11,
     },
   },
+  stairs: {
+    name: 'stairs',
+    type: 'stairs',
+    images: {
+      default: '/assets/Statics/Images/stairs/stairs.png',
+    },
+    stats: {
+      hp: 1,
+    },
+  },
 }
 
 export default mockStatics

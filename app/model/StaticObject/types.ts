@@ -1,6 +1,6 @@
 import type { Point } from '../../shared/types'
 
-export type StaticType = 'box'
+export type StaticType = 'box' | 'stairs'
 
 export interface StaticApiData {
   name: string

@@ -1,4 +1,5 @@
 import Box from '../Box/Box'
+import Stairs from '../Stairs/Stairs'
 import type StaticObject from './StaticObject'
 import type { StaticApiData, StaticData } from './types'
 
@@ -6,6 +7,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
   switch (data.type) {
     case 'box':
       return new Box(data)
+    case 'stairs':
+      return new Stairs(data)
     default:
       throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
   }

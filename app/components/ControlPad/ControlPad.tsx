@@ -5,9 +5,11 @@ import { useDispatch, useSelector } from 'react-redux'
 import {
   endTurn,
   getMoveBlockReason,
+  getMoveTarget,
   getShotTargets,
   movePlayer,
 } from '../../store/gameSlice/gameSlice'
+import getStairsDestination from '../../lib/stairs/getStairsDestination'
 import type { Point } from '../../shared/types'
 import type { MoveBlockReason } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
@@ -121,7 +123,26 @@ export default function ControlPad({ movePoints, onShoot }: ControlPadProps) {
 
       const reason = getMoveBlockReason(state, delta)
       if (reason) showMessage(BLOCK_MESSAGES[reason], { type: 'error' })
-      else dispatch(movePlayer(delta))
+      else {
+        const target = getMoveTarget(state, delta)
+        if (!target) return
+
+        const entersStairs = state.statics.some(
+          (slot) =>
+            slot.data.type === 'stairs' &&
+            slot.position.x === target.x &&
+            slot.position.y === target.y,
+        )
+        const teleportDestination = entersStairs
+          ? getStairsDestination(state, target)
+          : null
+        dispatch(
+          movePlayer({
+            delta,
+            teleportDestination: teleportDestination ?? undefined,
+          }),
+        )
+      }
     },
     [dispatch],
   )

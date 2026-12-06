@@ -1,10 +1,15 @@
 import type { FieldCell, FieldConfig } from '../../../model/Field/types'
 
 const box = { kind: 'static', name: 'box' } as const
+const stairs = { kind: 'static', name: 'stairs' } as const
 
 const cells: FieldCell[] = [
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
+  { x: 1, y: 2, objects: [stairs] },
   { x: 28, y: 1, objects: [{ kind: 'playerSpawn', name: 'cook' }] },
+  { x: 6, y: 10, objects: [stairs] },
+  { x: 28, y: 2, objects: [stairs] },
+  { x: 23, y: 9, objects: [stairs] },
   { x: 3, y: 2, objects: [box] },
   { x: 13, y: 2, objects: [box] },
   { x: 16, y: 2, objects: [box] },

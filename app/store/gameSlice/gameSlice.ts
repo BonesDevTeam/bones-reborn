@@ -5,6 +5,7 @@ import type { BodyPart } from '../../model/Player/types'
 import { createStaticFromJSON } from '../../model/StaticObject/createStatic'
 import type { PlayerSlot } from '../../model/Player/types'
 import type { StaticSlot } from '../../model/StaticObject/types'
+import isValidStairsDestination from '../../lib/stairs/isValidStairsDestination'
 import type { Point } from '../../shared/types'
 import type { GameState, MoveBlockReason, ShotTarget } from './types'
 
@@ -182,8 +183,12 @@ const gameSlice = createSlice({
     ) {
       state.fieldSize = action.payload
     },
-    movePlayer(state, action: PayloadAction<Point>) {
-      const target = getMoveTarget(state, action.payload)
+    movePlayer(
+      state,
+      action: PayloadAction<{ delta: Point; teleportDestination?: Point }>,
+    ) {
+      const { delta, teleportDestination } = action.payload
+      const target = getMoveTarget(state, delta)
       if (!target) return
 
       state.activeItemIndex = null
@@ -192,7 +197,11 @@ const gameSlice = createSlice({
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(MOVE_COST)
       slot.data = player.toJSON()
-      slot.position = target
+      slot.position =
+        teleportDestination &&
+        isValidStairsDestination(state, target, teleportDestination)
+          ? teleportDestination
+          : target
     },
     selectItem(state, action: PayloadAction<number | null>) {
       if (state.isBusy) return
