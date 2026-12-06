@@ -4,6 +4,8 @@ const mockStatics: Record<string, StaticApiData> = {
   box: {
     name: 'box',
     type: 'box',
+    description:
+      'Може стати укриттям у перестрілці, але довго під вогнем не протримається.',
     images: {
       full: '/assets/Statics/Images/box/full.png',
       half: '/assets/Statics/Images/box/half.png',
@@ -18,6 +20,8 @@ const mockStatics: Record<string, StaticApiData> = {
   boxes: {
     name: 'boxes',
     type: 'boxes',
+    description:
+      'Три ящики, складені один на одного, утворюють міцне укриття, яке не так просто рознести.',
     images: {
       full: '/assets/Statics/Images/boxes/full.png',
       half: '/assets/Statics/Images/boxes/half.png',
@@ -32,6 +36,8 @@ const mockStatics: Record<string, StaticApiData> = {
   barrel: {
     name: 'barrel',
     type: 'barrel',
+    description:
+      'Важка бочка може стати надійним укриттям. Головне — встигнути сховатися за нею.',
     images: {
       full: '/assets/Statics/Images/barrel/full.png',
       half: '/assets/Statics/Images/barrel/half.png',
@@ -46,6 +52,8 @@ const mockStatics: Record<string, StaticApiData> = {
   stairs: {
     name: 'stairs',
     type: 'stairs',
+    description:
+      'Сходи сполучають різні частини корабля. У темряві трюму важко розгледіти, де саме опинишся після спуску, тож вони можуть вивести біля будь-яких інших сходів.',
     images: {
       default: '/assets/Statics/Images/stairs/stairs.png',
     },

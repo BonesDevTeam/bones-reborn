@@ -6,6 +6,7 @@ export type DamagedStaticState = 'full' | 'half' | 'zero'
 export interface StaticApiData {
   name: string
   type: StaticType
+  description?: string
   images: Record<string, string>
   size?: number
   stats: { hp?: number; movementPenalty: number }
@@ -14,6 +15,7 @@ export interface StaticApiData {
 export interface StaticData {
   name: string
   type: StaticType
+  description?: string
   images: Record<string, string>
   size?: number
   maxHp?: number

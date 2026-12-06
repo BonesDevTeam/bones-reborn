@@ -76,7 +76,8 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
     info.kind === 'player'
       ? info.data.displayName
       : STATIC_NAMES[info.data.type]
-  const playerDescription = playerInfo?.data.description?.trim()
+  const description =
+    playerInfo?.data.description?.trim() || staticObject?.description?.trim()
 
   return (
     <div
@@ -108,10 +109,10 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
           />
           {info.position.x + 1}, {info.position.y + 1}
         </p>
-        {playerDescription && (
+        {description && (
           <details className="map-info-description">
             <summary>Опис</summary>
-            <p>{playerDescription}</p>
+            <p>{description}</p>
           </details>
         )}
         {playerInfo ? (

@@ -24,6 +24,7 @@ export function createStaticFromApi(data: StaticApiData): StaticObject {
   return createStaticFromJSON({
     name: data.name,
     type: data.type,
+    description: data.description,
     images: data.images,
     size: data.size,
     movementPenalty: data.stats.movementPenalty,

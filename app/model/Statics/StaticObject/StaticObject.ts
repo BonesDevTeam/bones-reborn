@@ -3,6 +3,7 @@ import type { StaticData, StaticType } from './types'
 export default abstract class StaticObject {
   abstract readonly type: StaticType
   name: string
+  description?: string
   images: Record<string, string>
   size: number
   maxHp?: number
@@ -11,6 +12,7 @@ export default abstract class StaticObject {
 
   constructor({
     name,
+    description,
     images,
     size,
     maxHp,
@@ -18,6 +20,7 @@ export default abstract class StaticObject {
     currentHp,
   }: StaticData) {
     this.name = name
+    this.description = description
     this.images = images
     this.size = size ?? 1
     this.maxHp = maxHp
@@ -48,6 +51,7 @@ export default abstract class StaticObject {
     return {
       name: this.name,
       type: this.type,
+      description: this.description,
       images: this.images,
       size: this.size,
       movementPenalty: this.movementPenalty,
