@@ -281,6 +281,7 @@ function detonateMineAt(
     }
     state.isBusy = true
   }
+  endTurnIfCurrentPlayerUnavailable(state)
 }
 
 // The first player or solid static in each of 4 firing directions is a target.
@@ -319,6 +320,43 @@ export function getShotTargets(
   return slot.controller === 'ai'
     ? targets.filter(({ kind }) => kind === 'player')
     : targets
+}
+
+function advanceTurn(state: GameState): void {
+  state.activeItemIndex = null
+  let nextIndex: number | null = null
+  for (let offset = 1; offset <= state.players.length; offset += 1) {
+    const candidate =
+      (state.currentPlayerIndex + offset) % state.players.length
+    if (state.players[candidate].data.lives > 0) {
+      nextIndex = candidate
+      break
+    }
+  }
+  if (nextIndex === null) return
+
+  state.currentPlayerIndex = nextIndex
+  const slot = state.players[state.currentPlayerIndex]
+  if (slot.isRespawning) {
+    slot.position = { ...slot.spawnPosition }
+    slot.isRespawning = false
+  }
+  const player = Player.fromJSON(slot.data)
+  player.resetMovePoints()
+  player.refillItems()
+  slot.data = player.toJSON()
+}
+
+function endTurnIfCurrentPlayerUnavailable(state: GameState): void {
+  if (state.isBusy) return
+
+  const currentPlayer = state.players[state.currentPlayerIndex]
+  if (
+    currentPlayer &&
+    (currentPlayer.data.lives <= 0 || currentPlayer.isRespawning)
+  ) {
+    advanceTurn(state)
+  }
 }
 
 const gameSlice = createSlice({
@@ -441,10 +479,12 @@ const gameSlice = createSlice({
     },
     setBusy(state, action: PayloadAction<boolean>) {
       state.isBusy = action.payload
+      if (!state.isBusy) endTurnIfCurrentPlayerUnavailable(state)
     },
     clearExplosionEffect(state) {
       state.explosionEffect = null
       state.isBusy = false
+      endTurnIfCurrentPlayerUnavailable(state)
     },
     // Applied on impact, including misses, so every shot spends its cost and charge.
     applyShot(
@@ -498,6 +538,7 @@ const gameSlice = createSlice({
           }
           targetPlayer.data = victim.toJSON()
         }
+        endTurnIfCurrentPlayerUnavailable(state)
         return
       }
 
@@ -543,28 +584,7 @@ const gameSlice = createSlice({
     endTurn(state) {
       if (!state.players.length || state.isBusy) return
 
-      state.activeItemIndex = null
-      let nextIndex: number | null = null
-      for (let offset = 1; offset <= state.players.length; offset++) {
-        const candidate =
-          (state.currentPlayerIndex + offset) % state.players.length
-        if (state.players[candidate].data.lives > 0) {
-          nextIndex = candidate
-          break
-        }
-      }
-      if (nextIndex === null) return
-
-      state.currentPlayerIndex = nextIndex
-      const slot = state.players[state.currentPlayerIndex]
-      if (slot.isRespawning) {
-        slot.position = { ...slot.spawnPosition }
-        slot.isRespawning = false
-      }
-      const player = Player.fromJSON(slot.data)
-      player.resetMovePoints()
-      player.refillItems()
-      slot.data = player.toJSON()
+      advanceTurn(state)
     },
   },
 })
