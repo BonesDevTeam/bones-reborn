@@ -1,10 +1,11 @@
 import type { Point } from '../../../shared/types'
 
-export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes'
+export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes' | 'mine'
 export type DamagedStaticState = 'full' | 'half' | 'zero'
 
 export interface StaticApiData {
   name: string
+  displayName: string
   type: StaticType
   description?: string
   images: Record<string, string>
@@ -14,6 +15,7 @@ export interface StaticApiData {
 
 export interface StaticData {
   name: string
+  displayName: string
   type: StaticType
   description?: string
   images: Record<string, string>

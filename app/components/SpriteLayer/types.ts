@@ -12,11 +12,12 @@ export interface SpriteTeleportAnimation {
 }
 
 export interface Sprite {
-  src: string
+  src?: string
   position: { x: number; y: number }
   size?: number
   highlighted?: boolean
   hostile?: boolean
+  placementMarker?: boolean
   // Marks a valid target; the expected-damage label is optional.
   target?: { label?: string }
   teleport?: SpriteTeleportAnimation

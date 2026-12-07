@@ -7,10 +7,12 @@ import type { Point } from '../../shared/types'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Player from '../../model/Characters/Player/Player'
 import {
   getItemBlockReason,
   getShotTargets,
+  getStaticInstallerPlacementTargets,
   selectItem,
 } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
@@ -122,7 +124,8 @@ export default function ItemWheel() {
       const slot = state.players[state.currentPlayerIndex]
       const itemData = slot?.data.inventory[index]
       if (!slot || !itemData) return
-      if (createItemFromJSON(itemData) instanceof HealingItem) {
+      const item = createItemFromJSON(itemData)
+      if (item instanceof HealingItem) {
         if (!Player.fromJSON(slot.data).woundedBodyParts.length) {
           showMessage('Немає поранень для лікування', { type: 'error' })
           return
@@ -130,6 +133,17 @@ export default function ItemWheel() {
         dispatch(selectItem(index))
         return
       }
+      if (item instanceof StaticInstaller) {
+        if (!getStaticInstallerPlacementTargets(state, index).length) {
+          showMessage('Немає місць для встановлення об’єкта', {
+            type: 'error',
+          })
+          return
+        }
+        dispatch(selectItem(index))
+        return
+      }
+
       if (!getShotTargets(state, index).length) {
         showMessage('Немає цілей', { type: 'error' })
         return

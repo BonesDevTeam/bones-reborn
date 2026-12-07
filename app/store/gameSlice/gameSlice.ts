@@ -1,11 +1,17 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import Player from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
-import type { StaticSlot } from '../../model/Statics/StaticObject/types'
+import type {
+  StaticData,
+  StaticSlot,
+  StaticType,
+} from '../../model/Statics/StaticObject/types'
+import Mine from '../../model/Statics/Mine/Mine'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import type { Point } from '../../shared/types'
 import type { GameState, MoveBlockReason, ShotTarget } from './types'
@@ -20,9 +26,22 @@ const initialState: GameState = {
   activeItemIndex: null,
   isBusy: false,
   fieldSize: null,
+  explosionEffect: null,
 }
 
 const BASE_MOVE_COST = 1
+
+function createSeededRandom(seed: number): () => number {
+  let state = Math.floor(seed * 0x100000000)
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 0x100000000
+  }
+}
+
+function isSameCell(first: Point, second: Point): boolean {
+  return first.x === second.x && first.y === second.y
+}
 
 function getMoveCost(
   state: GameState,
@@ -121,6 +140,149 @@ export function getItemBlockReason(
   return null
 }
 
+export function getStaticPlacementTargets(
+  state: GameState,
+  origin: Point,
+  offsets: readonly Point[],
+  blockedStaticTypes: readonly StaticType[] = [],
+): Point[] {
+  const fieldSize = state.fieldSize
+  if (state.isBusy || !fieldSize) return []
+
+  return offsets
+    .map((direction) => ({
+      x: origin.x + direction.x,
+      y: origin.y + direction.y,
+    }))
+    .filter(
+      (position) =>
+        position.x >= 0 &&
+        position.y >= 0 &&
+        position.x < fieldSize.columns &&
+        position.y < fieldSize.rows &&
+        !state.players.some(
+          (other) =>
+            other.data.lives > 0 &&
+            !other.isRespawning &&
+            isSameCell(other.position, position),
+        ) &&
+        !state.statics.some(
+          (object) =>
+            isSameCell(object.position, position) &&
+            (blockedStaticTypes.includes(object.data.type) ||
+              !createStaticFromJSON(object.data).isPassable),
+        ),
+    )
+}
+
+export function getStaticInstallerPlacementTargets(
+  state: GameState,
+  itemIndex: number | null = state.activeItemIndex,
+): Point[] {
+  if (itemIndex === null || state.isBusy) return []
+
+  const slot = state.players[state.currentPlayerIndex]
+  const itemData = slot?.data.inventory[itemIndex]
+  if (!slot || !itemData || getItemBlockReason(state, itemIndex)) return []
+
+  const item = createItemFromJSON(itemData)
+  if (!(item instanceof StaticInstaller)) return []
+
+  return getStaticPlacementTargets(
+    state,
+    slot.position,
+    item.placementOffsets,
+    item.blockedStaticTypes,
+  )
+}
+
+function detonateMineAt(
+  state: GameState,
+  center: Point,
+  random: () => number,
+): void {
+  if (!state.fieldSize) return
+
+  const pendingCenters = [center]
+  const queuedCenters = new Set([`${center.x},${center.y}`])
+  const detonatedCenters = new Set<string>()
+  const blastCenters: Point[] = []
+
+  while (pendingCenters.length > 0) {
+    const blastCenter = pendingCenters.shift()
+    if (!blastCenter) continue
+    const centerKey = `${blastCenter.x},${blastCenter.y}`
+    if (detonatedCenters.has(centerKey)) continue
+
+    const hasMine = state.statics.some(
+      (slot) =>
+        slot.data.type === 'mine' &&
+        isSameCell(slot.position, blastCenter),
+    )
+    if (!hasMine) continue
+
+    detonatedCenters.add(centerKey)
+    blastCenters.push({ ...blastCenter })
+    state.statics = state.statics.filter(
+      (slot) =>
+        slot.data.type !== 'mine' ||
+        !isSameCell(slot.position, blastCenter),
+    )
+
+    const blastCells = new Set(
+      Mine.getBlastCells(blastCenter, state.fieldSize).map((cell) =>
+        `${cell.x},${cell.y}`,
+      ),
+    )
+    const isInBlast = (position: Point) =>
+      blastCells.has(`${position.x},${position.y}`)
+
+    state.players.forEach((slot) => {
+      if (
+        slot.data.lives <= 0 ||
+        slot.isRespawning ||
+        !isInBlast(slot.position)
+      ) {
+        return
+      }
+
+      const player = Player.fromJSON(slot.data)
+      const bodyPart = Mine.getPlayerDamageBodyPart(random)
+      const wasFatal = player.takeDamage(bodyPart, Mine.PLAYER_DAMAGE)
+      if (wasFatal && player.lives > 0) slot.isRespawning = true
+      slot.data = player.toJSON()
+    })
+
+    state.statics.forEach((slot) => {
+      if (!isInBlast(slot.position)) return
+
+      const object = createStaticFromJSON(slot.data)
+      if (object.currentHp === undefined) return
+
+      object.takeDamage(Mine.STATIC_DAMAGE)
+      slot.data = object.toJSON()
+      if (slot.data.type !== 'mine' || object.currentHp !== 0) return
+
+      const key = `${slot.position.x},${slot.position.y}`
+      if (!queuedCenters.has(key) && !detonatedCenters.has(key)) {
+        queuedCenters.add(key)
+        pendingCenters.push({ ...slot.position })
+      }
+    })
+  }
+
+  state.statics = state.statics.filter(
+    (slot) => slot.data.type !== 'mine' || slot.data.currentHp !== 0,
+  )
+  if (blastCenters.length > 0) {
+    state.explosionEffect = {
+      centers: blastCenters,
+      reaction: Mine.BLAST_REACTION,
+    }
+    state.isBusy = true
+  }
+}
+
 // The first player or solid static in each of 4 firing directions is a target.
 export function getShotTargets(
   state: GameState,
@@ -184,27 +346,84 @@ const gameSlice = createSlice({
     ) {
       state.fieldSize = action.payload
     },
-    movePlayer(
+    movePlayer: {
+      reducer(
+        state,
+        action: PayloadAction<{
+          delta: Point
+          teleportDestination?: Point
+          explosionSeed: number
+        }>,
+      ) {
+        const { delta, teleportDestination } = action.payload
+        const target = getMoveTarget(state, delta)
+        if (!target) return
+
+        state.activeItemIndex = null
+
+        const slot = state.players[state.currentPlayerIndex]
+        const player = Player.fromJSON(slot.data)
+        player.spendMovePoints(getMoveCost(state, target, player))
+        slot.data = player.toJSON()
+        const validTeleportDestination =
+          teleportDestination &&
+          Stairs.isValidDestination(state, target, teleportDestination)
+            ? teleportDestination
+            : null
+        slot.position = validTeleportDestination ?? target
+        if (validTeleportDestination) state.isBusy = true
+        detonateMineAt(
+          state,
+          slot.position,
+          createSeededRandom(action.payload.explosionSeed),
+        )
+      },
+      prepare(payload: { delta: Point; teleportDestination?: Point }) {
+        return {
+          payload: {
+            ...payload,
+            explosionSeed: Math.random(),
+          },
+        }
+      },
+    },
+    installStatic(
       state,
-      action: PayloadAction<{ delta: Point; teleportDestination?: Point }>,
+      action: PayloadAction<{ position: Point; data: StaticData }>,
     ) {
-      const { delta, teleportDestination } = action.payload
-      const target = getMoveTarget(state, delta)
-      if (!target) return
-
-      state.activeItemIndex = null
-
+      const { position, data } = action.payload
       const slot = state.players[state.currentPlayerIndex]
+      const itemIndex = state.activeItemIndex
+      if (
+        !slot ||
+        itemIndex === null ||
+        !getStaticInstallerPlacementTargets(state).some((target) =>
+          isSameCell(target, position),
+        )
+      ) {
+        return
+      }
+
+      const item = createItemFromJSON(slot.data.inventory[itemIndex])
+      if (!(item instanceof StaticInstaller)) return
+      if (data.type !== item.staticType) {
+        throw new Error(
+          `Cannot install static "${data.type}" with item "${item.name}".`,
+        )
+      }
+
       const player = Player.fromJSON(slot.data)
-      player.spendMovePoints(getMoveCost(state, target, player))
-      slot.data = player.toJSON()
-      const validTeleportDestination =
-        teleportDestination &&
-        Stairs.isValidDestination(state, target, teleportDestination)
-          ? teleportDestination
-          : null
-      slot.position = validTeleportDestination ?? target
-      if (validTeleportDestination) state.isBusy = true
+      player.spendMovePoints(item.stats.useCost + player.itemUseWoundPenalty)
+      item.spendCharge()
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, index) => index !== itemIndex)
+          : slot.data.inventory.map((data, index) =>
+              index === itemIndex ? item.toJSON() : data,
+            )
+      slot.data = { ...player.toJSON(), inventory }
+      state.activeItemIndex = null
+      state.statics.push({ data, position })
     },
     selectItem(state, action: PayloadAction<number | null>) {
       if (state.isBusy) return
@@ -222,6 +441,10 @@ const gameSlice = createSlice({
     },
     setBusy(state, action: PayloadAction<boolean>) {
       state.isBusy = action.payload
+    },
+    clearExplosionEffect(state) {
+      state.explosionEffect = null
+      state.isBusy = false
     },
     // Applied on impact, including misses, so every shot spends its cost and charge.
     applyShot(
@@ -353,6 +576,8 @@ export const {
   movePlayer,
   selectItem,
   setBusy,
+  clearExplosionEffect,
+  installStatic,
   applyShot,
   useHealingItem,
   endTurn,

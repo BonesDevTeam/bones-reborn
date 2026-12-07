@@ -3,6 +3,7 @@ import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 const mockStatics: Record<string, StaticApiData> = {
   box: {
     name: 'box',
+    displayName: 'Ящик',
     type: 'box',
     description:
       'Може стати укриттям у перестрілці, але довго під вогнем не протримається.',
@@ -19,6 +20,7 @@ const mockStatics: Record<string, StaticApiData> = {
   },
   boxes: {
     name: 'boxes',
+    displayName: 'Ящики',
     type: 'boxes',
     description:
       'Три ящики, складені один на одного, утворюють міцне укриття, яке не так просто рознести.',
@@ -33,8 +35,25 @@ const mockStatics: Record<string, StaticApiData> = {
       movementPenalty: 2,
     },
   },
+  mine: {
+    name: 'mine',
+    displayName: 'Міна',
+    type: 'mine',
+    description:
+      'Тиша трюму оманлива: один необережний крок — і вибух накриє все довкола.',
+    images: {
+      full: '/assets/Statics/Images/mine/full.png',
+      zero: '/assets/Statics/Images/mine/full.png',
+    },
+    size: 0.75,
+    stats: {
+      hp: 1,
+      movementPenalty: 0,
+    },
+  },
   barrel: {
     name: 'barrel',
+    displayName: 'Бочка',
     type: 'barrel',
     description:
       'Важка бочка може стати надійним укриттям. Головне — встигнути сховатися за нею.',
@@ -51,6 +70,7 @@ const mockStatics: Record<string, StaticApiData> = {
   },
   stairs: {
     name: 'stairs',
+    displayName: 'Сходи',
     type: 'stairs',
     description:
       'Сходи сполучають різні частини корабля. У темряві трюму важко розгледіти, де саме опинишся після спуску, тож вони можуть вивести біля будь-яких інших сходів.',

@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
+import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import Player from '../../model/Characters/Player/Player'
@@ -14,14 +15,21 @@ import {
   createStaticFromApi,
   createStaticFromJSON,
 } from '../../model/Statics/StaticObject/createStatic'
-import type { StaticApiData } from '../../model/Statics/StaticObject/types'
+import type {
+  StaticApiData,
+  StaticData,
+  StaticType,
+} from '../../model/Statics/StaticObject/types'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import {
   applyShot,
+  clearExplosionEffect,
   endTurn,
   getItemBlockReason,
   getMoveTarget,
   getShotTargets,
+  getStaticInstallerPlacementTargets,
+  installStatic,
   movePlayer,
   selectItem,
   setBusy,
@@ -34,6 +42,7 @@ import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import getNextMove from '../../lib/ai/getNextMove'
+import { showMessage } from '../../lib/messages/messages'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
@@ -112,6 +121,9 @@ export default function GameField() {
   const healingItem =
     activeItem instanceof HealingItem ? activeItem : null
   const staticSlots = useSelector((state: RootState) => state.game.statics)
+  const [staticTemplates, setStaticTemplates] = useState<
+    Partial<Record<StaticType, StaticData>>
+  >({})
   const [stairsAnimation, setStairsAnimation] =
     useState<StairsAnimationState | null>(null)
   const stairsAnimationIdRef = useRef(0)
@@ -119,7 +131,7 @@ export default function GameField() {
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
 
-    return staticSlots.map((slot) => {
+    const sprites = staticSlots.map((slot) => {
       const target = targets.find(
         ({ position }) =>
           position.x === slot.position.x && position.y === slot.position.y,
@@ -135,7 +147,16 @@ export default function GameField() {
         },
       }
     })
-  }, [staticSlots, game])
+    if (!(activeItem instanceof StaticInstaller)) return sprites
+
+    return [
+      ...sprites,
+      ...getStaticInstallerPlacementTargets(game).map((position) => ({
+        position,
+        placementMarker: true,
+      })),
+    ]
+  }, [staticSlots, game, activeItem])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
     const targets = getShotTargets(game)
     const otherPlayerSprites: Sprite[] = []
@@ -235,6 +256,19 @@ export default function GameField() {
 
     const cell = getCellAtClient(clientX, clientY)
     if (!cell) return
+    if (activeItem instanceof StaticInstaller) {
+      if (
+        getStaticInstallerPlacementTargets(game).some(
+          (target) => target.x === cell.x && target.y === cell.y,
+        )
+      ) {
+        installStaticAt(cell, activeItem.staticType)
+      } else {
+        showMessage('Тут не можна встановити об’єкт', { type: 'error' })
+      }
+      return
+    }
+
     const target = getShotTargets(game).find(
       ({ position }) => position.x === cell.x && position.y === cell.y,
     )
@@ -245,32 +279,33 @@ export default function GameField() {
     const cell = getCellAtClient(clientX, clientY)
     if (!cell) return
 
-    const playerTarget = game.players.find(
+    const playersAtCell = game.players.filter(
       (slot) =>
         slot.data.lives > 0 &&
         !slot.isRespawning &&
         slot.position.x === cell.x &&
         slot.position.y === cell.y,
     )
-    if (playerTarget) {
-      setMapInspection({
-        kind: 'player',
-        data: playerTarget.data,
-        position: playerTarget.position,
-      })
-      return
-    }
-
-    const staticTarget = staticSlots.find(
+    const staticsAtCell = staticSlots.filter(
       (slot) => slot.position.x === cell.x && slot.position.y === cell.y,
     )
-    if (staticTarget) {
+    if (playersAtCell.length || staticsAtCell.length) {
       setMapInspection({
-        kind: 'static',
-        data: staticTarget.data,
-        position: staticTarget.position,
+        kind: 'cell',
+        players: playersAtCell.map((slot) => slot.data),
+        statics: staticsAtCell.map((slot) => slot.data),
+        position: cell,
       })
     }
+  }
+
+  const installStaticAt = (position: Point, staticType: StaticType) => {
+    const data = staticTemplates[staticType]
+    if (!data) {
+      showMessage('Не вдалося завантажити дані об’єкта', { type: 'error' })
+      return
+    }
+    dispatch(installStatic({ position, data }))
   }
 
   const fireAt = (target: ShotTarget) => {
@@ -317,6 +352,23 @@ export default function GameField() {
   gameRef.current = game
   const fireAtRef = useRef(fireAt)
   fireAtRef.current = fireAt
+
+  useEffect(() => {
+    const explosion = game.explosionEffect
+    if (!config || !explosion?.centers.length) return
+
+    setEffect({
+      from: explosion.centers[0],
+      to: explosion.centers[0],
+      reactionCenters: explosion.centers,
+      reaction: explosion.reaction,
+      onImpact: () => {},
+      onDone: () => {
+        setEffect(null)
+        dispatch(clearExplosionEffect())
+      },
+    })
+  }, [config, game.explosionEffect, dispatch])
 
   const startStairsTeleport = (
     delta: Point,
@@ -592,10 +644,10 @@ export default function GameField() {
               })),
           )
           const staticPlacements = placements('static')
-          const [playerDefs, staticDefs] = await Promise.all([
-            loadUnique<PlayerApiData>(spawns, '/api/characters/players'),
-            loadUnique<StaticApiData>(staticPlacements, '/api/statics'),
-          ])
+          const playerDefs = await loadUnique<PlayerApiData>(
+            spawns,
+            '/api/characters/players',
+          )
           const itemDefs = await loadUnique<ItemData>(
             [...playerDefs.values()].flatMap((def) =>
               def.startingInventory.map((name) => ({ name })),
@@ -603,6 +655,39 @@ export default function GameField() {
             '/api/items',
           )
 
+          const installers = [...itemDefs.values()]
+            .map((itemData) => createItemFromJSON(itemData))
+            .filter(
+              (item): item is StaticInstaller =>
+                item instanceof StaticInstaller,
+            )
+          const staticDefs = await loadUnique<StaticApiData>(
+            [
+              ...staticPlacements,
+              ...installers.map(({ staticName }) => ({ name: staticName })),
+            ],
+            '/api/statics',
+          )
+          const loadedStaticTemplates: Partial<
+            Record<StaticType, StaticData>
+          > = {}
+          installers.forEach((installer) => {
+            const definition = staticDefs.get(installer.staticName)
+            if (!definition) {
+              throw new Error(
+                `Не знайдено статик "${installer.staticName}" для предмета "${installer.name}".`,
+              )
+            }
+
+            const data = createStaticFromApi(definition).toJSON()
+            if (data.type !== installer.staticType) {
+              throw new Error(
+                `Тип статика "${data.type}" не відповідає предмету "${installer.name}".`,
+              )
+            }
+            loadedStaticTemplates[installer.staticType] = data
+          })
+          setStaticTemplates(loadedStaticTemplates)
           dispatch(
             setStatics(
               staticPlacements.map(({ name, position }) => ({
@@ -756,6 +841,7 @@ export default function GameField() {
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           onShoot={fireAt}
+          onInstallStatic={installStaticAt}
           onTeleport={startStairsTeleport}
         />
       )}

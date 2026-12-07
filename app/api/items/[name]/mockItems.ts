@@ -16,6 +16,20 @@ const mockItems: Record<string, ItemData> = {
       healValue: 1,
     },
   },
+  mineInstaller: {
+    name: 'mineInstaller',
+    displayName: 'Міна',
+    description:
+      'Тиха пастка для необачних: один крок — і вибух розбудить усе довкола.',
+    image: '/assets/Items/Images/MineInstaller/default.png',
+    type: 'mineInstaller',
+    stats: {
+      maxCharges: 3,
+      useCost: 2,
+      chargesPerGame: 3,
+      radius: 1,
+    },
+  },
   cleaver: {
     name: 'cleaver',
     displayName: 'Тесак',

@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
-import type { StaticType } from '../../model/Statics/StaticObject/types'
 import Player from '../../model/Characters/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
 import Dialog from '../Dialog/Dialog'
 import ItemInfo from '../ItemInfo/ItemInfo'
-import type { MapInfoProps } from './types'
+import type { MapInfoObject, MapInfoProps } from './types'
 import './MapInfo.css'
 
 const ITEM_LONG_PRESS_MS = 450
@@ -22,15 +21,12 @@ const BODY_PARTS = [
 
 const PARAM_ICON_PATH = '/assets/UI/Icons/Params/'
 const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
-const STATIC_NAMES: Record<StaticType, string> = {
-  box: 'Ящик',
-  stairs: 'Сходи',
-  barrel: 'Бочка',
-  boxes: 'Ящики',
-}
 
 export default function MapInfo({ info, onClose }: MapInfoProps) {
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
+  const [selectedObject, setSelectedObject] = useState<MapInfoObject | null>(
+    null,
+  )
   const itemHoldTimerRef = useRef<number | null>(null)
   const itemHoldOriginRef = useRef<{ x: number; y: number } | null>(null)
 
@@ -46,16 +42,23 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
     if (!info) return undefined
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !infoItem) onClose()
+      if (event.key !== 'Escape' || infoItem) return
+      if (info.kind === 'cell' && selectedObject) {
+        setSelectedObject(null)
+      } else {
+        onClose()
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [info, infoItem, onClose])
+  }, [info, infoItem, onClose, selectedObject])
 
   useEffect(() => {
-    if (info) return
-    clearItemHold()
-    setInfoItem(null)
+    setSelectedObject(null)
+    if (!info) {
+      clearItemHold()
+      setInfoItem(null)
+    }
   }, [info, clearItemHold])
 
   useEffect(
@@ -69,16 +72,32 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
 
   if (!info) return null
 
-  const playerInfo = info.kind === 'player' ? info : null
-  const staticObject =
-    info.kind === 'static' ? createStaticFromJSON(info.data) : null
-  const player = playerInfo ? Player.fromJSON(playerInfo.data) : null
-  const title =
+  const playerData =
     info.kind === 'player'
-      ? info.data.displayName
-      : STATIC_NAMES[info.data.type]
+      ? info.data
+      : info.kind === 'cell' && selectedObject?.kind === 'player'
+        ? selectedObject.data
+        : null
+  const staticObjects =
+    info.kind === 'static'
+      ? info.data.map(createStaticFromJSON)
+      : info.kind === 'cell' && selectedObject?.kind === 'static'
+        ? [createStaticFromJSON(selectedObject.data)]
+        : []
+  const player = playerData ? Player.fromJSON(playerData) : null
+  const title =
+    playerData
+      ? playerData.displayName
+      : staticObjects.length > 1
+        ? 'Об’єкти клітинки'
+        : staticObjects[0]
+          ? staticObjects[0].displayName
+          : 'Об’єкти клітинки'
   const description =
-    playerInfo?.data.description?.trim() || staticObject?.description?.trim()
+    playerData?.description?.trim() ||
+    (staticObjects.length === 1
+      ? staticObjects[0].description?.trim()
+      : undefined)
 
   return (
     <>
@@ -90,10 +109,19 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
         closeOnEscape={false}
         onClose={onClose}
       >
+        {info.kind === 'cell' && selectedObject && (
+          <button
+            type="button"
+            className="map-info-back"
+            onClick={() => setSelectedObject(null)}
+          >
+            ‹ Об’єкти клітинки
+          </button>
+        )}
         <header className="map-info-header">
           <h2 id="map-info-title">
-            {playerInfo && (
-              <img src={playerInfo.data.image} alt="" draggable={false} />
+            {playerData && (
+              <img src={playerData.image} alt="" draggable={false} />
             )}
             <span>{title}</span>
           </h2>
@@ -106,33 +134,49 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
             {info.position.x + 1}, {info.position.y + 1}
           </p>
         </header>
+        {info.kind === 'cell' && !selectedObject && (
+          <div className="map-info-cell-objects" aria-label="Об’єкти клітинки">
+            {info.players.map((data, index) => (
+              <button
+                type="button"
+                key={`player-${data.name}-${index}`}
+                onClick={() => setSelectedObject({ kind: 'player', data })}
+              >
+                <img src={data.image} alt="" draggable={false} />
+                <span>{data.displayName}</span>
+              </button>
+            ))}
+            {info.statics.map((data, index) => (
+              <button
+                type="button"
+                key={`static-${data.name}-${index}`}
+                onClick={() => setSelectedObject({ kind: 'static', data })}
+              >
+                <img
+                  src={createStaticFromJSON(data).image}
+                  alt=""
+                  draggable={false}
+                />
+                <span>{data.displayName}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {description && (
           <details className="map-info-description">
             <summary>Опис</summary>
             <div className="map-info-description-content">
-              {playerInfo && (
-                <img src={playerInfo.data.image} alt="" draggable={false} />
+              {playerData && (
+                <img src={playerData.image} alt="" draggable={false} />
               )}
               <p>{description}</p>
             </div>
           </details>
         )}
-        {playerInfo ? (
+        {playerData ? (
           <div className="map-info-player">
             <div className="map-info-player-overview">
-              <HealthFigure bodyPartHp={playerInfo.data.bodyPartHp} size="large" />
-              <div
-                className="map-info-lives"
-                role="img"
-                aria-label={`Життів: ${playerInfo.data.lives}`}
-              >
-                <img
-                  src="/assets/UI/Icons/Params/heart.png"
-                  alt=""
-                  draggable={false}
-                />
-                <span>{playerInfo.data.lives}</span>
-              </div>
+              <HealthFigure bodyPartHp={playerData.bodyPartHp} size="large" />
             </div>
             <div className="map-info-player-details">
               <dl className="map-info-health">
@@ -145,10 +189,22 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                         draggable={false}
                       />
                     </dt>
-                    <dd>{playerInfo.data.bodyPartHp[key]}/{max}</dd>
+                    <dd>{playerData.bodyPartHp[key]}/{max}</dd>
                   </div>
                 ))}
               </dl>
+              <div
+                className="map-info-lives"
+                role="img"
+                aria-label={`Життів: ${playerData.lives}`}
+              >
+                <img
+                  src="/assets/UI/Icons/Params/heart.png"
+                  alt=""
+                  draggable={false}
+                />
+                <span>{playerData.lives}</span>
+              </div>
               {player && (
                 <div className="map-info-penalties" aria-label="Поточні штрафи">
                   <h3>Поточні штрафи</h3>
@@ -175,8 +231,8 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                   draggable={false}
                 />
                 <span>
-                  {playerInfo.data.currentMovePoints ?? playerInfo.data.maxMovePoints}/
-                  {playerInfo.data.maxMovePoints}
+                  {playerData.currentMovePoints ?? playerData.maxMovePoints}/
+                  {playerData.maxMovePoints}
                 </span>
               </p>
               <div className="map-info-inventory" role="group" aria-label="Предмети">
@@ -187,8 +243,8 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                   draggable={false}
                 />
                 <div className="map-info-inventory-items">
-                  {playerInfo.data.inventory.length
-                    ? playerInfo.data.inventory.map((item, index) => (
+                  {playerData.inventory.length
+                    ? playerData.inventory.map((item, index) => (
                         <button
                           key={`${item.name}-${index}`}
                           type="button"
@@ -236,33 +292,49 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
               </div>
             </div>
           </div>
-        ) : staticObject && (
-          <div className="map-info-static">
-            <img src={staticObject.image} alt="" draggable={false} />
-            <div>
-              {staticObject.currentHp !== undefined &&
-                staticObject.maxHp !== undefined && (
-                  <p>
-                    Міцність: {staticObject.currentHp}/{staticObject.maxHp}
-                  </p>
+        ) : staticObjects.length > 0 && (
+          <div className="map-info-static-list">
+            {staticObjects.map((staticObject, index) => (
+              <section
+                className="map-info-static-item"
+                key={`${staticObject.name}-${index}`}
+              >
+                {staticObjects.length > 1 && (
+                  <h3>{staticObject.displayName}</h3>
                 )}
-              {staticObject.currentHp !== undefined && (
-                <p>
-                  Стан:{' '}
-                  {staticObject.state === 'full'
-                    ? 'цілий'
-                    : staticObject.state === 'half'
-                      ? 'пошкоджений'
-                      : 'знищений'}
-                </p>
-              )}
-              <p>
-                {staticObject.isPassable
-                  ? 'Прохід вільний'
-                  : 'Непрохідна перешкода'}
-              </p>
-              <p>Штраф руху: {staticObject.movementPenalty}</p>
-            </div>
+                <div className="map-info-static">
+                  <img src={staticObject.image} alt="" draggable={false} />
+                  <div>
+                    {staticObjects.length > 1 &&
+                      staticObject.description?.trim() && (
+                        <p>{staticObject.description}</p>
+                      )}
+                    {staticObject.currentHp !== undefined &&
+                      staticObject.maxHp !== undefined && (
+                        <p>
+                          Міцність: {staticObject.currentHp}/{staticObject.maxHp}
+                        </p>
+                      )}
+                    {staticObject.currentHp !== undefined && (
+                      <p>
+                        Стан:{' '}
+                        {staticObject.state === 'full'
+                          ? 'цілий'
+                          : staticObject.state === 'half'
+                            ? 'пошкоджений'
+                            : 'знищений'}
+                      </p>
+                    )}
+                    <p>
+                      {staticObject.isPassable
+                        ? 'Прохід вільний'
+                        : 'Непрохідна перешкода'}
+                    </p>
+                    <p>Штраф руху: {staticObject.movementPenalty}</p>
+                  </div>
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </Dialog>

@@ -1,6 +1,7 @@
 import Box from '../Box/Box'
 import Barrel from '../Barrel/Barrel'
 import Boxes from '../Boxes/Boxes'
+import Mine from '../Mine/Mine'
 import Stairs from '../Stairs/Stairs'
 import type StaticObject from './StaticObject'
 import type { StaticApiData, StaticData } from './types'
@@ -13,6 +14,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Barrel(data)
     case 'boxes':
       return new Boxes(data)
+    case 'mine':
+      return new Mine(data)
     case 'stairs':
       return new Stairs(data)
     default:
@@ -23,6 +26,7 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
 export function createStaticFromApi(data: StaticApiData): StaticObject {
   return createStaticFromJSON({
     name: data.name,
+    displayName: data.displayName,
     type: data.type,
     description: data.description,
     images: data.images,

@@ -116,19 +116,31 @@ export default function SpriteLayer({
           context.strokeRect(cellX, cellY, geometry.cellSize, geometry.cellSize)
         }
 
-        const image = getImage(sprite.src)
-        if (image.complete && image.naturalWidth) {
-          const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
-          const spriteX = cellX + (geometry.cellSize - spriteSize) / 2
-          const spriteY = cellY + (geometry.cellSize - spriteSize) / 2
-          if (sprite.hostile) {
-            context.save()
-            const outlineSize = Math.max(1, spriteSize * 0.035)
-            context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
-            context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
-            context.restore()
-          } else {
-            context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+        if (sprite.placementMarker) {
+          context.save()
+          context.fillStyle = 'rgb(255 205 50 / 28%)'
+          context.fillRect(cellX, cellY, geometry.cellSize, geometry.cellSize)
+          context.lineWidth = Math.max(1.5, geometry.cellSize * 0.06)
+          context.strokeStyle = '#ffcd32'
+          context.strokeRect(cellX, cellY, geometry.cellSize, geometry.cellSize)
+          context.restore()
+        }
+
+        if (sprite.src) {
+          const image = getImage(sprite.src)
+          if (image.complete && image.naturalWidth) {
+            const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
+            const spriteX = cellX + (geometry.cellSize - spriteSize) / 2
+            const spriteY = cellY + (geometry.cellSize - spriteSize) / 2
+            if (sprite.hostile) {
+              context.save()
+              const outlineSize = Math.max(1, spriteSize * 0.035)
+              context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
+              context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+              context.restore()
+            } else {
+              context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+            }
           }
         }
       })

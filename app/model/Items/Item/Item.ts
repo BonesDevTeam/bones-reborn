@@ -1,5 +1,6 @@
 import type { BulletConfig } from '../../Animation/types'
 import type {
+  ItemDataBase,
   ItemData,
   ItemReactions,
   ItemStats,
@@ -63,13 +64,12 @@ export default abstract class Item {
     )
   }
 
-  toJSON(): ItemData {
+  protected toBaseData(): ItemDataBase {
     return {
       name: this.name,
       displayName: this.displayName,
       description: this.description,
       image: this.image,
-      type: this.type,
       stats: this.stats,
       bullet: this.bullet,
       reactions: this.reactions,
@@ -77,4 +77,6 @@ export default abstract class Item {
       chargesPerGame: this.chargesPerGame,
     }
   }
+
+  abstract toJSON(): ItemData
 }

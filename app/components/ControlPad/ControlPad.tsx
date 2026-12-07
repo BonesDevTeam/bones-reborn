@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { createItemFromJSON } from '../../model/Items/Item/createItem'
+import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import {
   endTurn,
   getMoveBlockReason,
   getMoveTarget,
   getShotTargets,
+  getStaticInstallerPlacementTargets,
   movePlayer,
 } from '../../store/gameSlice/gameSlice'
 import Stairs from '../../model/Statics/Stairs/Stairs'
@@ -57,6 +60,7 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 export default function ControlPad({
   movePoints,
   onShoot,
+  onInstallStatic,
   onTeleport,
 }: ControlPadProps) {
   const dispatch = useDispatch<AppDispatch>()
@@ -107,6 +111,8 @@ export default function ControlPad({
 
   const onShootRef = useRef(onShoot)
   onShootRef.current = onShoot
+  const onInstallStaticRef = useRef(onInstallStatic)
+  onInstallStaticRef.current = onInstallStatic
   const onTeleportRef = useRef(onTeleport)
   onTeleportRef.current = onTeleport
 
@@ -121,6 +127,30 @@ export default function ControlPad({
           showMessage(BLOCK_MESSAGES.busy, { type: 'error' })
           return
         }
+        const activeItemData = state.players[state.currentPlayerIndex]?.data
+          .inventory[state.activeItemIndex]
+        const activeItem = activeItemData
+          ? createItemFromJSON(activeItemData)
+          : null
+        if (activeItem instanceof StaticInstaller) {
+          const origin = state.players[state.currentPlayerIndex]?.position
+          const target = origin
+            ? getStaticInstallerPlacementTargets(state).find(
+                (position) =>
+                  position.x === origin.x + delta.x &&
+                  position.y === origin.y + delta.y,
+              )
+            : undefined
+          if (target) {
+            onInstallStaticRef.current(target, activeItem.staticType)
+          } else {
+            showMessage('У цьому напрямку немає місця для встановлення', {
+              type: 'error',
+            })
+          }
+          return
+        }
+
         const target = getDirectionTarget(state, delta)
         if (target) onShootRef.current(target)
         else showMessage('У цьому напрямку немає цілі', { type: 'error' })
@@ -196,10 +226,37 @@ export default function ControlPad({
   return (
     <div className="control-pad" role="group" aria-label="Керування рухом">
       {(Object.keys(DIRECTIONS) as Direction[]).map((direction) => {
+        const delta = DIRECTIONS[direction].delta
+        const selectedItem =
+          game.activeItemIndex === null
+            ? undefined
+            : game.players[game.currentPlayerIndex]?.data.inventory[
+                game.activeItemIndex
+              ]
+        const selectedGameItem = selectedItem
+          ? createItemFromJSON(selectedItem)
+          : null
+        const isStaticInstaller =
+          selectedGameItem instanceof StaticInstaller
+        const placementTargets = isStaticInstaller
+          ? getStaticInstallerPlacementTargets(game)
+          : []
         const isBlocked =
           game.activeItemIndex === null
-            ? Boolean(getMoveBlockReason(game, DIRECTIONS[direction].delta))
-            : !getDirectionTarget(game, DIRECTIONS[direction].delta)
+            ? Boolean(getMoveBlockReason(game, delta))
+            : isStaticInstaller
+              ? !placementTargets.some(
+                  (position) =>
+                    position.x ===
+                      (game.players[game.currentPlayerIndex]?.position.x ??
+                        -1) +
+                        delta.x &&
+                    position.y ===
+                      (game.players[game.currentPlayerIndex]?.position.y ??
+                        -1) +
+                        delta.y,
+                )
+              : !getDirectionTarget(game, delta)
 
         return (
           <button

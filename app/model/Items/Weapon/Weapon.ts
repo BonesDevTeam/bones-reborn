@@ -4,11 +4,18 @@ import type {
   ItemTargetingContext,
   ItemReactions,
   ShotTarget,
+  WeaponItemType,
   WeaponItemData,
   WeaponStats,
 } from '../Item/types'
+import {
+  getBodyPartForRoll,
+  getBodyPartHitWeight,
+  rollBodyPartByWeight,
+} from './bodyPartRoll'
 
 export default abstract class Weapon extends Item {
+  abstract readonly type: WeaponItemType
   declare stats: WeaponStats
   declare reactions: ItemReactions
 
@@ -16,6 +23,15 @@ export default abstract class Weapon extends Item {
 
   constructor(data: WeaponItemData) {
     super(data)
+  }
+
+  toJSON(): WeaponItemData {
+    return {
+      ...this.toBaseData(),
+      type: this.type,
+      stats: this.stats,
+      reactions: this.reactions,
+    }
   }
 
   // Inclusive integer in [minDamage, maxDamage].
@@ -28,24 +44,14 @@ export default abstract class Weapon extends Item {
     _distance: number,
     random: () => number = Math.random,
   ): BodyPart | null {
-    return this.getBodyPartForRoll(random() * this.getBodyPartHitWeight())
+    return rollBodyPartByWeight(this.stats.bodyPartWeights, random)
   }
 
   protected getBodyPartHitWeight(): number {
-    return Object.values(this.stats.bodyPartWeights).reduce(
-      (sum, weight) => sum + weight,
-      0,
-    )
+    return getBodyPartHitWeight(this.stats.bodyPartWeights)
   }
 
   protected getBodyPartForRoll(roll: number): BodyPart | null {
-    for (const [bodyPart, weight] of Object.entries(
-      this.stats.bodyPartWeights,
-    ) as [BodyPart, number][]) {
-      if (roll < weight) return bodyPart
-      roll -= weight
-    }
-
-    return null
+    return getBodyPartForRoll(this.stats.bodyPartWeights, roll)
   }
 }

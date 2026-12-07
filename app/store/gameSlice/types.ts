@@ -1,5 +1,7 @@
 import type { PlayerSlot } from '../../model/Characters/Player/types'
+import type { ReactionConfig } from '../../model/Animation/types'
 import type { StaticSlot } from '../../model/Statics/StaticObject/types'
+import type { Point } from '../../shared/types'
 
 export type { ShotTarget } from '../../model/Items/Item/types'
 
@@ -11,6 +13,11 @@ export type MoveBlockReason =
   | 'busy'
   | 'dead'
 
+export interface ExplosionEvent {
+  centers: Point[]
+  reaction: ReactionConfig
+}
+
 export interface GameState {
   players: PlayerSlot[]
   statics: StaticSlot[]
@@ -20,4 +27,5 @@ export interface GameState {
   // True while an animation plays; input is ignored.
   isBusy: boolean
   fieldSize: { columns: number; rows: number } | null
+  explosionEffect: ExplosionEvent | null
 }

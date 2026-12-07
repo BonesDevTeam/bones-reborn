@@ -2,8 +2,9 @@ import type { BulletConfig, ReactionConfig } from '../../Animation/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
-export type ItemType = 'cleaver' | 'medkit' | 'pistol' | 'rifle'
-export type WeaponItemType = Exclude<ItemType, 'medkit'>
+export type ItemType = 'cleaver' | 'medkit' | 'mineInstaller' | 'pistol' | 'rifle'
+export type StaticInstallerItemType = 'mineInstaller'
+export type WeaponItemType = Exclude<ItemType, 'medkit' | StaticInstallerItemType>
 
 export interface ItemStats {
   maxCharges: number
@@ -64,12 +65,11 @@ export interface ItemTargetingContext {
   }[]
 }
 
-export interface ItemData {
+export interface ItemDataBase {
   name: string
   displayName: string
   description?: string
   image: string
-  type: ItemType
   stats: ItemStats
   bullet?: BulletConfig
   reactions?: ItemReactions
@@ -78,13 +78,22 @@ export interface ItemData {
   chargesPerGame?: number
 }
 
-export interface WeaponItemData extends Omit<ItemData, 'type' | 'stats'> {
+export interface WeaponItemData extends Omit<ItemDataBase, 'stats' | 'reactions'> {
   type: WeaponItemType
   stats: WeaponStats
   reactions: ItemReactions
 }
 
-export interface HealingItemData extends Omit<ItemData, 'type' | 'stats' | 'bullet'> {
+export interface HealingItemData extends Omit<ItemDataBase, 'stats'> {
   type: 'medkit'
   stats: HealingItemStats
 }
+
+export interface StaticInstallerItemData extends ItemDataBase {
+  type: StaticInstallerItemType
+}
+
+export type ItemData =
+  | WeaponItemData
+  | HealingItemData
+  | StaticInstallerItemData

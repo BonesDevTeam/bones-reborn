@@ -51,6 +51,56 @@
   object-fit: contain;
 }
 
+.map-info-back {
+  margin: 0 0 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0.35rem;
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-info-back:focus-visible,
+.map-info-cell-objects button:focus-visible {
+  outline: 2px solid #b3c8ff;
+  outline-offset: 2px;
+}
+
+.map-info-cell-objects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.map-info-cell-objects button {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.5rem 0.35rem;
+  border: 1px solid rgb(179 200 255 / 30%);
+  border-radius: 0.5rem;
+  color: #fff;
+  background: rgb(255 255 255 / 6%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-info-cell-objects button img {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+}
+
+.map-info-cell-objects button span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 .map-info-description {
   max-width: 100%;
   min-width: 0;
@@ -96,9 +146,10 @@
 
 .map-info-player {
   display: grid;
-  grid-template-columns: min-content minmax(10rem, max-content);
-  align-items: center;
+  grid-template-columns: min-content minmax(0, 1fr);
+  align-items: start;
   gap: 1rem;
+  width: 100%;
 }
 
 .map-info-player-overview {
@@ -127,6 +178,13 @@
 
 .map-info-player-details {
   display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  grid-template-areas:
+    "health penalties"
+    "lives penalties"
+    "points points"
+    "inventory inventory";
+  align-items: start;
   gap: 0.5rem;
 }
 
@@ -136,6 +194,7 @@
 }
 
 .map-info-penalties {
+  grid-area: penalties;
   display: grid;
   gap: 0.3rem;
   padding: 0.35rem 0.5rem;
@@ -169,6 +228,7 @@
 }
 
 .map-info-health {
+  grid-area: health;
   display: grid;
   grid-template-columns: repeat(2, max-content);
   gap: 0.3rem;
@@ -203,6 +263,8 @@
 }
 
 .map-info-points {
+  grid-area: points;
+  grid-area: lives;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -216,6 +278,7 @@
 }
 
 .map-info-inventory {
+  grid-area: inventory;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -251,6 +314,22 @@
 
 .map-info-inventory-items span {
   color: rgb(255 255 255 / 70%);
+}
+
+.map-info-static-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.map-info-static-item {
+  min-width: 0;
+}
+
+.map-info-static-item h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
 }
 
 .map-info-static {
@@ -299,5 +378,17 @@
   .map-info-player {
     grid-template-columns: 1fr;
     justify-items: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .map-info-player-details {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "health"
+      "lives"
+      "penalties"
+      "points"
+      "inventory";
   }
 }

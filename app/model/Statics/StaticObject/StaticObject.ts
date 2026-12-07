@@ -3,6 +3,7 @@ import type { StaticData, StaticType } from './types'
 export default abstract class StaticObject {
   abstract readonly type: StaticType
   name: string
+  displayName: string
   description?: string
   images: Record<string, string>
   size: number
@@ -12,6 +13,7 @@ export default abstract class StaticObject {
 
   constructor({
     name,
+    displayName,
     description,
     images,
     size,
@@ -20,6 +22,7 @@ export default abstract class StaticObject {
     currentHp,
   }: StaticData) {
     this.name = name
+    this.displayName = displayName
     this.description = description
     this.images = images
     this.size = size ?? 1
@@ -50,6 +53,7 @@ export default abstract class StaticObject {
   toJSON(): StaticData {
     return {
       name: this.name,
+      displayName: this.displayName,
       type: this.type,
       description: this.description,
       images: this.images,

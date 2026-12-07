@@ -68,7 +68,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
       return getFieldGeometry(config, width, height)
     }
 
-    const { from, to, bullet, reaction, hitBodyPart } = effect
+    const { from, to, reactionCenters, bullet, reaction, hitBodyPart } = effect
     const distance = Math.hypot(to.x - from.x, to.y - from.y)
     const bulletTime = bullet
       ? Math.max(distance * bullet.timePerCell, 1)
@@ -77,6 +77,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
     const hitBodyPartImage = hitBodyPart
       ? loadImage(BODY_PART_ICONS[hitBodyPart])
       : Promise.resolve(null)
+    const reactionPoints = reactionCenters ?? [to]
 
     const run = (
       bulletImage: HTMLImageElement | null,
@@ -99,6 +100,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
         })
         const start = center(from)
         const finish = center(to)
+        const reactionFinishes = reactionPoints.map(center)
 
         if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
@@ -126,17 +128,19 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
             )
             const frameWidth = reactionImage.naturalWidth / reaction.frames
             const size = geometry.cellSize * (1 + 2 * reaction.splashRange)
-            context.drawImage(
-              reactionImage,
-              frame * frameWidth,
-              0,
-              frameWidth,
-              reactionImage.naturalHeight,
-              finish.x - size / 2,
-              finish.y - size / 2,
-              size,
-              size,
-            )
+            reactionFinishes.forEach((reactionFinish) => {
+              context.drawImage(
+                reactionImage,
+                frame * frameWidth,
+                0,
+                frameWidth,
+                reactionImage.naturalHeight,
+                reactionFinish.x - size / 2,
+                reactionFinish.y - size / 2,
+                size,
+                size,
+              )
+            })
           }
 
           if (hitIconImage && impactElapsed < hitIconDuration) {
