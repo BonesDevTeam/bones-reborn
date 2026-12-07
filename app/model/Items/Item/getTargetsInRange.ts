@@ -38,12 +38,14 @@ export default function getTargetsInRange(
           player.position.y === position.y,
       )
       if (playerTarget) {
-        targets.push({
-          position,
-          kind: 'player',
-          minDamage: playerDamage,
-          maxDamage: playerDamage,
-        })
+        if (playerTarget.isOpponent !== false) {
+          targets.push({
+            position,
+            kind: 'player',
+            minDamage: playerDamage,
+            maxDamage: playerDamage,
+          })
+        }
         break
       }
 

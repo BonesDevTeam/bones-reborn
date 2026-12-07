@@ -119,13 +119,17 @@ export default function SpriteLayer({
         const image = getImage(sprite.src)
         if (image.complete && image.naturalWidth) {
           const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
-          context.drawImage(
-            image,
-            cellX + (geometry.cellSize - spriteSize) / 2,
-            cellY + (geometry.cellSize - spriteSize) / 2,
-            spriteSize,
-            spriteSize,
-          )
+          const spriteX = cellX + (geometry.cellSize - spriteSize) / 2
+          const spriteY = cellY + (geometry.cellSize - spriteSize) / 2
+          if (sprite.hostile) {
+            context.save()
+            const outlineSize = Math.max(1, spriteSize * 0.035)
+            context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
+            context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+            context.restore()
+          } else {
+            context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+          }
         }
       })
 

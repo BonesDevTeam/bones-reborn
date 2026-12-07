@@ -56,6 +56,7 @@ export interface ItemTargetingContext {
     lives: number
     isRespawning?: boolean
     isCurrentPlayer: boolean
+    isOpponent?: boolean
   }[]
   statics: readonly {
     position: Point

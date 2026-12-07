@@ -135,7 +135,7 @@ export function getShotTargets(
   const weapon = createItemFromJSON(item)
   if (!(weapon instanceof Weapon)) return []
 
-  return weapon.getTargets({
+  const targets = weapon.getTargets({
     origin: slot.position,
     fieldSize,
     players: state.players.map((player, index) => ({
@@ -143,12 +143,20 @@ export function getShotTargets(
       lives: player.data.lives,
       isRespawning: player.isRespawning,
       isCurrentPlayer: index === state.currentPlayerIndex,
+      isOpponent:
+        index !== state.currentPlayerIndex &&
+        (slot.controller !== 'ai' ||
+          player.controller !== 'ai'),
     })),
     statics: state.statics.map((object) => ({
       position: object.position,
       isPassable: createStaticFromJSON(object.data).isPassable,
     })),
   })
+
+  return slot.controller === 'ai'
+    ? targets.filter(({ kind }) => kind === 'player')
+    : targets
 }
 
 const gameSlice = createSlice({
@@ -158,6 +166,7 @@ const gameSlice = createSlice({
     setPlayers(state, action: PayloadAction<PlayerSlot[]>) {
       state.players = action.payload.map((slot) => ({
         ...slot,
+        controller: slot.controller ?? 'human',
         isRespawning: slot.isRespawning ?? false,
       }))
       state.currentPlayerIndex = Math.max(

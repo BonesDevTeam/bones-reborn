@@ -4,11 +4,15 @@ const box = { kind: 'static', name: 'box' } as const
 const boxes = { kind: 'static', name: 'boxes' } as const
 const barrel = { kind: 'static', name: 'barrel' } as const
 const stairs = { kind: 'static', name: 'stairs' } as const
+const aiSailor = { kind: 'aiSpawn', name: 'sailor' } as const
 
 const cells: FieldCell[] = [
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 1, y: 2, objects: [stairs] },
   { x: 28, y: 1, objects: [{ kind: 'playerSpawn', name: 'cook' }] },
+  { x: 9, y: 2, objects: [aiSailor] },
+  { x: 20, y: 2, objects: [aiSailor] },
+  { x: 15, y: 10, objects: [aiSailor] },
   { x: 6, y: 10, objects: [stairs] },
   { x: 28, y: 2, objects: [stairs] },
   { x: 23, y: 9, objects: [stairs] },

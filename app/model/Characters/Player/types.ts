@@ -31,6 +31,7 @@ export interface PlayerSlot {
   data: PlayerData
   position: Point
   spawnPosition: Point
+  controller?: 'human' | 'ai'
   // A killed player with lives remaining stays off the field until their next turn.
   isRespawning?: boolean
 }

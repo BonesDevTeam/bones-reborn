@@ -48,7 +48,11 @@ export default class Player {
     this.lives = lives
   }
 
-  static fromApi(data: PlayerApiData, startingItems: ItemData[]): Player {
+  static fromApi(
+    data: PlayerApiData,
+    startingItems: ItemData[],
+    lives = STARTING_LIVES,
+  ): Player {
     return new Player({
       name: data.name,
       displayName: data.displayName,
@@ -57,7 +61,7 @@ export default class Player {
       maxMovePoints: data.stats.movePoints,
       inventory: startingItems.map((data) => createItemFromJSON(data).toJSON()),
       bodyPartHp: { ...MAX_BODY_PART_HP },
-      lives: STARTING_LIVES,
+      lives,
     })
   }
 

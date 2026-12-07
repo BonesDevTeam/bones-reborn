@@ -6,6 +6,7 @@ import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import Weapon from '../../model/Items/Weapon/Weapon'
+import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import Player from '../../model/Characters/Player/Player'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
 import type { CellObject, FieldConfig } from '../../model/Field/types'
@@ -16,6 +17,9 @@ import {
 import type { StaticApiData } from '../../model/Statics/StaticObject/types'
 import {
   applyShot,
+  endTurn,
+  getItemBlockReason,
+  getMoveTarget,
   getShotTargets,
   movePlayer,
   selectItem,
@@ -28,6 +32,8 @@ import {
 import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
+import getNextMove from '../../lib/ai/getNextMove'
+import getStairsDestination from '../../lib/stairs/getStairsDestination'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
@@ -49,6 +55,7 @@ const FOLLOW_MARGIN = 0.25
 const TAP_DISTANCE = 6
 const LONG_PRESS_MS = 450
 const STAIRS_ANIMATION_PHASE_MS = 350
+const AI_ACTION_DELAY_MS = 350
 
 interface StairsAnimationState {
   id: number
@@ -94,6 +101,7 @@ export default function GameField() {
   const game = useSelector((state: RootState) => state.game)
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
+  const isAiTurn = currentPlayerSlot?.controller === 'ai'
   const activeItemData =
     currentPlayerSlot && game.activeItemIndex !== null
       ? currentPlayerSlot.data.inventory[game.activeItemIndex]
@@ -143,6 +151,7 @@ export default function GameField() {
       const sprite: Sprite = {
         src: item.image,
         position,
+        hostile: slot.controller === 'ai',
         highlighted:
           index === currentIndex &&
           stairsAnimation?.playerIndex !== index,
@@ -221,7 +230,7 @@ export default function GameField() {
 
   const handleTap = (clientX: number, clientY: number) => {
     const slot = game.players[currentIndex]
-    if (!slot || game.isBusy) return
+    if (!slot || game.isBusy || slot.controller === 'ai') return
 
     const cell = getCellAtClient(clientX, clientY)
     if (!cell) return
@@ -305,6 +314,8 @@ export default function GameField() {
 
   const gameRef = useRef(game)
   gameRef.current = game
+  const fireAtRef = useRef(fireAt)
+  fireAtRef.current = fireAt
 
   const startStairsTeleport = (
     delta: Point,
@@ -323,6 +334,96 @@ export default function GameField() {
     })
     dispatch(movePlayer({ delta, teleportDestination: destination }))
   }
+  const startStairsTeleportRef = useRef(startStairsTeleport)
+  startStairsTeleportRef.current = startStairsTeleport
+
+  useEffect(() => {
+    if (
+      game.isBusy ||
+      game.players[game.currentPlayerIndex]?.controller !== 'ai'
+    ) {
+      return undefined
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      const state = gameRef.current
+      const slot = state.players[state.currentPlayerIndex]
+      if (state.isBusy || slot?.controller !== 'ai') return
+      if (slot.data.lives <= 0) {
+        dispatch(endTurn())
+        return
+      }
+
+      const hasLivingHuman = state.players.some(
+        (candidate) =>
+          candidate.controller !== 'ai' && candidate.data.lives > 0,
+      )
+      if (!hasLivingHuman) return
+
+      const hasRangedAmmo = slot.data.inventory.some((itemData) => {
+        const item = createItemFromJSON(itemData)
+        return item instanceof RangedWeapon && item.canUse
+      })
+
+      if (hasRangedAmmo && state.activeItemIndex === null) {
+        const weaponIndex = slot.data.inventory.findIndex(
+          (item, index) =>
+            createItemFromJSON(item) instanceof Weapon &&
+            !getItemBlockReason(state, index),
+        )
+        if (weaponIndex !== -1) {
+          dispatch(selectItem(weaponIndex))
+          return
+        }
+      }
+
+      const target = hasRangedAmmo
+        ? getShotTargets(state)
+            .filter((shotTarget) => shotTarget.kind === 'player')
+            .sort((first, second) => {
+              const firstDistance =
+                Math.abs(first.position.x - slot.position.x) +
+                Math.abs(first.position.y - slot.position.y)
+              const secondDistance =
+                Math.abs(second.position.x - slot.position.x) +
+                Math.abs(second.position.y - slot.position.y)
+              return firstDistance - secondDistance
+            })[0]
+        : undefined
+      if (target) {
+        fireAtRef.current(target)
+        return
+      }
+
+      const delta = getNextMove(state, !hasRangedAmmo)
+      const destination = delta ? getMoveTarget(state, delta) : null
+      if (delta && destination) {
+        const entersStairs = state.statics.some(
+          ({ data, position }) =>
+            data.type === 'stairs' &&
+            position.x === destination.x &&
+            position.y === destination.y,
+        )
+        const stairsDestination = entersStairs
+          ? getStairsDestination(state, destination)
+          : null
+        if (stairsDestination) {
+          startStairsTeleportRef.current(
+            delta,
+            destination,
+            stairsDestination,
+          )
+        } else {
+          dispatch(movePlayer({ delta }))
+        }
+        return
+      }
+
+      dispatch(endTurn())
+    }, AI_ACTION_DELAY_MS)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [game, dispatch])
 
   useEffect(
     () => () => {
@@ -340,7 +441,11 @@ export default function GameField() {
     const slot = state.players[state.currentPlayerIndex]
     if (!config || !stage || !slot || state.activeItemIndex === null) return
 
-    const geometry = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
+    const geometry = getFieldGeometry(
+      config,
+      stage.clientWidth,
+      stage.clientHeight,
+    )
     revealPoints(
       [slot.position, ...getShotTargets(state).map(({ position }) => position)].map(
         (point) => ({
@@ -449,7 +554,18 @@ export default function GameField() {
             return new Map(loaded)
           }
 
-          const spawns = placements('playerSpawn')
+          const spawns = field.cells.flatMap((cell) =>
+            cell.objects
+              .filter(
+                ({ kind }) =>
+                  kind === 'playerSpawn' || kind === 'aiSpawn',
+              )
+              .map(({ name, kind }) => ({
+                name,
+                kind,
+                position: { x: cell.x, y: cell.y },
+              })),
+          )
           const staticPlacements = placements('static')
           const [playerDefs, staticDefs] = await Promise.all([
             loadUnique<PlayerApiData>(spawns, '/api/characters/players'),
@@ -472,16 +588,22 @@ export default function GameField() {
           )
           dispatch(
             setPlayers(
-              spawns.map(({ name, position }) => {
+              spawns.map(({ name, position, kind }) => {
                 const def = playerDefs.get(name)!
                 const startingItems = def.startingInventory.map(
                   (itemName) => itemDefs.get(itemName)!,
                 )
+                const controller = kind === 'aiSpawn' ? 'ai' : 'human'
 
                 return {
-                  data: Player.fromApi(def, startingItems).toJSON(),
+                  data: Player.fromApi(
+                    def,
+                    startingItems,
+                    controller === 'ai' ? 1 : undefined,
+                  ).toJSON(),
                   position,
                   spawnPosition: { ...position },
+                  controller,
                 }
               }),
             ),
@@ -605,7 +727,7 @@ export default function GameField() {
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
         )}
       </div>
-      {config && player && (
+      {config && player && !isAiTurn && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           onShoot={fireAt}
@@ -634,7 +756,7 @@ export default function GameField() {
           onClose={() => dispatch(selectItem(null))}
         />
       )}
-      {config && player && <ItemWheel />}
+      {config && player && !isAiTurn && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
     </>
