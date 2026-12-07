@@ -8,7 +8,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
       'Молодший член екіпажу, озброєний пістолетом, особливо небезпечним лише на близькій відстані.',
     image: '/assets/Characters/Images/player/sailor.png',
     stats: {
-      movePoints: 10,
+      movePoints: 8,
     },
     startingInventory: ['pistol', 'medkit'],
   },
@@ -19,7 +19,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
       'Завжди носить із собою тесак і смажене м’ясо для перекусу, щоб відновити кілька очок руху.',
     image: '/assets/Characters/Images/player/cook.png',
     stats: {
-      movePoints: 8,
+      movePoints: 10,
     },
     startingInventory: ['rifle', 'cleaver', 'medkit'],
   },
