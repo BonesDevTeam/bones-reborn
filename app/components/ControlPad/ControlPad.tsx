@@ -9,7 +9,7 @@ import {
   getShotTargets,
   movePlayer,
 } from '../../store/gameSlice/gameSlice'
-import getStairsDestination from '../../lib/stairs/getStairsDestination'
+import Stairs from '../../model/Statics/Stairs/Stairs'
 import type { Point } from '../../shared/types'
 import type { MoveBlockReason } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
@@ -140,7 +140,7 @@ export default function ControlPad({
             slot.position.y === target.y,
         )
         const teleportDestination = entersStairs
-          ? getStairsDestination(state, target)
+          ? Stairs.getDestination(state, target)
           : null
         if (teleportDestination) {
           onTeleportRef.current(delta, target, teleportDestination)

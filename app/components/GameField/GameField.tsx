@@ -15,6 +15,7 @@ import {
   createStaticFromJSON,
 } from '../../model/Statics/StaticObject/createStatic'
 import type { StaticApiData } from '../../model/Statics/StaticObject/types'
+import Stairs from '../../model/Statics/Stairs/Stairs'
 import {
   applyShot,
   endTurn,
@@ -33,7 +34,6 @@ import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import getNextMove from '../../lib/ai/getNextMove'
-import getStairsDestination from '../../lib/stairs/getStairsDestination'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
@@ -405,7 +405,7 @@ export default function GameField() {
             position.y === destination.y,
         )
         const stairsDestination = entersStairs
-          ? getStairsDestination(state, destination)
+          ? Stairs.getDestination(state, destination)
           : null
         if (stairsDestination) {
           startStairsTeleportRef.current(

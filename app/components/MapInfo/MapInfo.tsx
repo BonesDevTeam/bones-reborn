@@ -91,7 +91,12 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
         onClose={onClose}
       >
         <header className="map-info-header">
-          <h2 id="map-info-title">{title}</h2>
+          <h2 id="map-info-title">
+            {playerInfo && (
+              <img src={playerInfo.data.image} alt="" draggable={false} />
+            )}
+            <span>{title}</span>
+          </h2>
           <p className="map-info-position">
             <img
               src="/assets/UI/Icons/Units/cell.png"
@@ -104,7 +109,12 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
         {description && (
           <details className="map-info-description">
             <summary>Опис</summary>
-            <p>{description}</p>
+            <div className="map-info-description-content">
+              {playerInfo && (
+                <img src={playerInfo.data.image} alt="" draggable={false} />
+              )}
+              <p>{description}</p>
+            </div>
           </details>
         )}
         {playerInfo ? (

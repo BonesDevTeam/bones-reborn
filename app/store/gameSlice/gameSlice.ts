@@ -6,7 +6,7 @@ import Player from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import type { StaticSlot } from '../../model/Statics/StaticObject/types'
-import isValidStairsDestination from '../../lib/stairs/isValidStairsDestination'
+import Stairs from '../../model/Statics/Stairs/Stairs'
 import type { Point } from '../../shared/types'
 import type { GameState, MoveBlockReason, ShotTarget } from './types'
 
@@ -200,7 +200,7 @@ const gameSlice = createSlice({
       slot.data = player.toJSON()
       const validTeleportDestination =
         teleportDestination &&
-        isValidStairsDestination(state, target, teleportDestination)
+        Stairs.isValidDestination(state, target, teleportDestination)
           ? teleportDestination
           : null
       slot.position = validTeleportDestination ?? target

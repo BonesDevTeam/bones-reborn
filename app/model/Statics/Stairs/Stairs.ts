@@ -1,7 +1,88 @@
 import StaticObject from '../StaticObject/StaticObject'
+import type { GameState } from '../../../store/gameSlice/types'
+import type { Point } from '../../../shared/types'
+import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
+import randomElement from '../../../lib/randomElement/randomElement'
 
 export default class Stairs extends StaticObject {
   readonly type = 'stairs'
+
+  static getDestination(state: GameState, entrance: Point): Point | null {
+    const fieldSize = state.fieldSize
+    if (!fieldSize) return null
+
+    const occupiedCells = [
+      ...state.statics.map((slot) => slot.position),
+      ...state.players.flatMap((slot, index) =>
+        index !== state.currentPlayerIndex &&
+        slot.data.lives > 0 &&
+        !slot.isRespawning
+          ? [slot.position]
+          : [],
+      ),
+    ]
+    const destinationOptions = state.statics
+      .filter(
+        (slot) =>
+          slot.data.type === 'stairs' &&
+          !Stairs.isSameCell(slot.position, entrance),
+      )
+      .map((slot) => ({
+        position: slot.position,
+        exits: getNeighboringCells(
+          slot.position,
+          fieldSize,
+          occupiedCells,
+          true,
+        ),
+      }))
+      .filter(({ exits }) => exits.length > 0)
+    const destination = randomElement(destinationOptions)
+    return destination ? randomElement(destination.exits) : null
+  }
+
+  static isValidDestination(
+    state: GameState,
+    entrance: Point,
+    destination: Point,
+  ): boolean {
+    const fieldSize = state.fieldSize
+    if (
+      !fieldSize ||
+      destination.x < 0 ||
+      destination.y < 0 ||
+      destination.x >= fieldSize.columns ||
+      destination.y >= fieldSize.rows
+    ) {
+      return false
+    }
+
+    const enteredStairs = state.statics.some(
+      (slot) =>
+        slot.data.type === 'stairs' &&
+        Stairs.isSameCell(slot.position, entrance),
+    )
+    const isNearDestinationStairs = state.statics.some(
+      (slot) =>
+        slot.data.type === 'stairs' &&
+        !Stairs.isSameCell(slot.position, entrance) &&
+        getNeighboringCells(slot.position, fieldSize).some((cell) =>
+          Stairs.isSameCell(cell, destination),
+        ),
+    )
+    const hasStatic = state.statics.some((slot) =>
+      Stairs.isSameCell(slot.position, destination),
+    )
+    const hasPlayer = state.players.some(
+      (slot, index) =>
+        index !== state.currentPlayerIndex &&
+        slot.data.lives > 0 &&
+        !slot.isRespawning &&
+        Stairs.isSameCell(slot.position, destination),
+    )
+
+    return enteredStairs && isNearDestinationStairs && !hasStatic && !hasPlayer
+  }
 
   get state(): string {
     return 'default'
@@ -9,5 +90,9 @@ export default class Stairs extends StaticObject {
 
   get isPassable(): boolean {
     return true
+  }
+
+  private static isSameCell(a: Point, b: Point): boolean {
+    return a.x === b.x && a.y === b.y
   }
 }
