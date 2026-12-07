@@ -16,12 +16,12 @@ const mockPlayers: Record<string, PlayerApiData> = {
     name: 'cook',
     displayName: 'Кухар',
     description:
-      'Завжди носить із собою тесак і смажене м’ясо для перекусу, щоб відновити кілька очок руху.',
+      'Завжди носить із собою тесак і смажену курку — найкращий кухарський аргумент у будь-якій суперечці.',
     image: '/assets/Characters/Images/player/cook.png',
     stats: {
       movePoints: 10,
     },
-    startingInventory: ['rifle', 'cleaver', 'medkit', 'mineInstaller'],
+    startingInventory: ['rifle', 'cleaver', 'medkit', 'mineInstaller', 'chicken'],
   },
 }
 

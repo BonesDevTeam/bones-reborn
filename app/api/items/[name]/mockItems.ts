@@ -2,6 +2,20 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  chicken: {
+    name: 'chicken',
+    displayName: 'Курка кухаря',
+    description:
+      'Смажена курка, приберегена для найважчої миті. Її аромат здатен примирити навіть найголодніший екіпаж.',
+    image: '/assets/Items/Images/Chicken/default.png',
+    type: 'chicken',
+    stats: {
+      maxCharges: 1,
+      useCost: 0,
+      chargesPerGame: 4,
+      restoreMovePoints: 5,
+    },
+  },
   medkit: {
     name: 'medkit',
     displayName: 'Аптечка',

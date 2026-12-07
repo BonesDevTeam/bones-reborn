@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import Player from '../../model/Characters/Player/Player'
@@ -581,6 +582,38 @@ const gameSlice = createSlice({
       }
       state.activeItemIndex = null
     },
+    useMovementRestorer(state, action: PayloadAction<number>) {
+      const slot = state.players[state.currentPlayerIndex]
+      const index = action.payload
+      const itemData = slot?.data.inventory[index]
+      if (!slot || !itemData || state.isBusy || getItemBlockReason(state, index)) {
+        return
+      }
+
+      const item = createItemFromJSON(itemData)
+      if (!(item instanceof MovementRestorer)) return
+
+      const player = Player.fromJSON(slot.data)
+      if (player.currentMovePoints >= player.maxMovePoints) return
+
+      const useCost = item.stats.useCost + player.itemUseWoundPenalty
+      if (!player.canMove(useCost)) return
+      player.spendMovePoints(useCost)
+      player.restoreMovePoints(item.stats.restoreMovePoints)
+      item.spendCharge()
+
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
+          : slot.data.inventory.map((data, itemIndex) =>
+              itemIndex === index ? item.toJSON() : data,
+            )
+      slot.data = {
+        ...player.toJSON(),
+        inventory,
+      }
+      state.activeItemIndex = null
+    },
     endTurn(state) {
       if (!state.players.length || state.isBusy) return
 
@@ -600,6 +633,7 @@ export const {
   installStatic,
   applyShot,
   useHealingItem,
+  useMovementRestorer,
   endTurn,
 } = gameSlice.actions
 export default gameSlice.reducer

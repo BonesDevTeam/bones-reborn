@@ -55,12 +55,14 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
   const hasDisplayedStats =
     isNonNegativeNumber(stats?.radius) ||
     isNonNegativeNumber(stats?.healValue) ||
+    isNonNegativeNumber(stats?.restoreMovePoints) ||
     isNumber(stats?.minDamage) ||
     isNumber(stats?.maxDamage) ||
     isNonNegativeNumber(stats?.playerDamage) ||
     isNonNegativeNumber(stats?.useCost) ||
     isNonNegativeNumber(item.currentCharges) ||
     isNonNegativeNumber(stats?.maxCharges) ||
+    isNonNegativeNumber(maxChargesPerGame) ||
     isNonNegativeNumber(stats?.accurateDistance) ||
     hasBodyPartChances ||
     hasMissChance
@@ -108,6 +110,15 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
             <dd>+{stats.healValue} HP</dd>
           </div>
         )}
+        {isNonNegativeNumber(stats?.restoreMovePoints) && (
+          <div>
+            <dt>Відновлення очок руху</dt>
+            <dd>
+              +{stats.restoreMovePoints}
+              <img src={ACTION_POINTS_ICON} alt="очок руху" />
+            </dd>
+          </div>
+        )}
         {isNumber(stats?.minDamage) && !hasDamageRange && (
           <div><dt>Мін. шкода об'єктам</dt><dd>{stats?.minDamage}</dd></div>
         )}
@@ -126,23 +137,23 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
             </dd>
           </div>
         )}
-        {isNonNegativeNumber(maxChargesPerGame) ? (
+        {(isNonNegativeNumber(item.currentCharges) ||
+          isNonNegativeNumber(stats?.maxCharges)) && (
           <div>
-            <dt>Заряди на гру</dt>
-            <dd>
-              {item.chargesPerGame ?? maxChargesPerGame}/
-              {maxChargesPerGame}
-            </dd>
-          </div>
-        ) : (isNonNegativeNumber(item.currentCharges) ||
-            isNonNegativeNumber(stats?.maxCharges)) && (
-          <div>
-            <dt>Заряди</dt>
+            <dt>Заряди на хід</dt>
             <dd>
               {isNonNegativeNumber(item.currentCharges) &&
               isNonNegativeNumber(stats?.maxCharges)
                 ? `${item.currentCharges}/${stats?.maxCharges}`
                 : item.currentCharges ?? stats?.maxCharges}
+            </dd>
+          </div>
+        )}
+        {isNonNegativeNumber(maxChargesPerGame) && (
+          <div>
+            <dt>Заряди на гру</dt>
+            <dd>
+              {item.chargesPerGame ?? maxChargesPerGame}/{maxChargesPerGame}
             </dd>
           </div>
         )}

@@ -1,4 +1,5 @@
 import Cleaver from '../Cleaver/Cleaver'
+import Chicken from '../Chicken/Chicken'
 import Medkit from '../Medkit/Medkit'
 import MineInstaller from '../MineInstaller/MineInstaller'
 import Pistol from '../Pistol/Pistol'
@@ -8,6 +9,8 @@ import type { ItemData } from './types'
 
 export function createItemFromJSON(data: ItemData): Item {
   switch (data.type) {
+    case 'chicken':
+      return new Chicken(data)
     case 'medkit':
       return new Medkit(data)
     case 'mineInstaller':

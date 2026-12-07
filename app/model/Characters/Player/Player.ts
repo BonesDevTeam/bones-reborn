@@ -115,6 +115,13 @@ export default class Player {
     this.currentMovePoints = this.maxMovePoints
   }
 
+  restoreMovePoints(amount: number): void {
+    this.currentMovePoints = Math.min(
+      this.maxMovePoints,
+      this.currentMovePoints + amount,
+    )
+  }
+
   takeDamage(bodyPart: BodyPart, amount: number): boolean {
     const targetPart =
       (bodyPart === 'arms' || bodyPart === 'legs') &&

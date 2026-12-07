@@ -128,7 +128,6 @@
 
 .item-charges {
   position: absolute;
-  right: 0;
   bottom: 0;
   min-width: 1.6rem;
   color: #fff;
@@ -143,6 +142,14 @@
     rgb(191 205 242 / 0%) 70%
   );
   pointer-events: none;
+}
+
+.item-charges-per-turn {
+  left: 0;
+}
+
+.item-charges-per-game {
+  right: 0;
 }
 
 .item-cancel {

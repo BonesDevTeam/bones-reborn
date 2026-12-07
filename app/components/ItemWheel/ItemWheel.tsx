@@ -7,6 +7,7 @@ import type { Point } from '../../shared/types'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
+import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Player from '../../model/Characters/Player/Player'
 import {
@@ -14,6 +15,7 @@ import {
   getShotTargets,
   getStaticInstallerPlacementTargets,
   selectItem,
+  useMovementRestorer,
 } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
 import type { AppDispatch, RootState } from '../../store/store'
@@ -21,12 +23,14 @@ import type { ItemSlotLayout } from './types'
 import ItemInfo from '../ItemInfo/ItemInfo'
 import './ItemWheel.css'
 
-const MAX_SLOTS = 4
-const FIRST_ANGLE = 10
-const ANGLE_STEP = 32
+const MAX_SLOTS = 5
 const COMPACT_QUERY = '(max-height: 520px), (max-width: 640px)'
 const ITEM_LONG_PRESS_MS = 450
 const ITEM_MOVE_THRESHOLD = 8
+const SLOT_ANGLES = {
+  default: { first: -12.14, step: 31.31 },
+  compact: { first: -19.01, step: 34.54 },
+}
 
 const BLOCK_MESSAGES = {
   noCharges: 'Немає зарядів',
@@ -35,8 +39,13 @@ const BLOCK_MESSAGES = {
 }
 
 // Slots lie on an arc around the wheel center; the angle is counted from the left axis upwards.
-function getSlotLayout(index: number, isActive: boolean): ItemSlotLayout {
-  const angle = ((FIRST_ANGLE + index * ANGLE_STEP) * Math.PI) / 180
+function getSlotLayout(
+  index: number,
+  isActive: boolean,
+  isCompact: boolean,
+): ItemSlotLayout {
+  const { first, step } = isCompact ? SLOT_ANGLES.compact : SLOT_ANGLES.default
+  const angle = ((first + index * step) * Math.PI) / 180
   const radiusFactor = isActive ? 0.8 : 1
   return {
     right: `calc(var(--wheel-center-x) + var(--wheel-radius) * ${(Math.cos(angle) * radiusFactor).toFixed(4)} - var(--slot-size) / 2)`,
@@ -57,14 +66,22 @@ export default function ItemWheel() {
   const items = (inventory ?? []).slice(0, MAX_SLOTS)
   const activeItem = activeIndex === null ? undefined : items[activeIndex]
   const [isOpen, setIsOpen] = useState(true)
+  const [isCompact, setIsCompact] = useState(false)
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
   const holdTimerRef = useRef<number | null>(null)
   const holdOriginRef = useRef<Point | null>(null)
   const longPressTriggeredRef = useRef(false)
 
-  // Start collapsed on small screens to leave room for the field.
   useEffect(() => {
-    if (window.matchMedia(COMPACT_QUERY).matches) setIsOpen(false)
+    const mediaQuery = window.matchMedia(COMPACT_QUERY)
+    const updateLayout = () => {
+      setIsCompact(mediaQuery.matches)
+      if (mediaQuery.matches) setIsOpen(false)
+    }
+
+    updateLayout()
+    mediaQuery.addEventListener('change', updateLayout)
+    return () => mediaQuery.removeEventListener('change', updateLayout)
   }, [])
 
   const clearHoldTimer = () => {
@@ -125,6 +142,15 @@ export default function ItemWheel() {
       const itemData = slot?.data.inventory[index]
       if (!slot || !itemData) return
       const item = createItemFromJSON(itemData)
+      if (item instanceof MovementRestorer) {
+        const player = Player.fromJSON(slot.data)
+        if (player.currentMovePoints >= player.maxMovePoints) {
+          showMessage('Очки руху вже відновлені', { type: 'error' })
+          return
+        }
+        dispatch(useMovementRestorer(index))
+        return
+      }
       if (item instanceof HealingItem) {
         if (!Player.fromJSON(slot.data).woundedBodyParts.length) {
           showMessage('Немає поранень для лікування', { type: 'error' })
@@ -186,6 +212,9 @@ export default function ItemWheel() {
           {items.map((item, index) => {
             const isActive = index === activeIndex
             const isDimmed = activeIndex !== null && !isActive
+            const chargesPerTurn =
+              item.currentCharges ?? item.stats.maxCharges
+            const chargesPerGame = item.chargesPerGame
 
             return (
               <button
@@ -195,10 +224,14 @@ export default function ItemWheel() {
                   isDimmed ? ' is-dimmed' : ''
                 }`}
                 style={{
-                  ...getSlotLayout(index, isActive),
+                  ...getSlotLayout(index, isActive, isCompact),
                   backgroundImage: `url(${item.image})`,
                 }}
-                aria-label={item.displayName}
+                aria-label={`${item.displayName}; заряди на хід: ${chargesPerTurn}${
+                  chargesPerGame === undefined
+                    ? ''
+                    : `; заряди на гру: ${chargesPerGame}`
+                }`}
                 aria-pressed={isActive}
                 onContextMenu={(event) => event.preventDefault()}
                 onPointerDown={(event) => startItemHold(event, item)}
@@ -223,9 +256,14 @@ export default function ItemWheel() {
                   trySelect(index)
                 }}
               >
-                <span className="item-charges">
-                  {item.currentCharges ?? item.stats.maxCharges}
+                <span className="item-charges item-charges-per-turn">
+                  {chargesPerTurn}
                 </span>
+                {chargesPerGame !== undefined && (
+                  <span className="item-charges item-charges-per-game">
+                    {chargesPerGame}
+                  </span>
+                )}
               </button>
             )
           })}

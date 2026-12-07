@@ -2,9 +2,19 @@ import type { BulletConfig, ReactionConfig } from '../../Animation/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
-export type ItemType = 'cleaver' | 'medkit' | 'mineInstaller' | 'pistol' | 'rifle'
+export type ItemType =
+  | 'chicken'
+  | 'cleaver'
+  | 'medkit'
+  | 'mineInstaller'
+  | 'pistol'
+  | 'rifle'
 export type StaticInstallerItemType = 'mineInstaller'
-export type WeaponItemType = Exclude<ItemType, 'medkit' | StaticInstallerItemType>
+export type MovementRestorerItemType = 'chicken'
+export type WeaponItemType = Exclude<
+  ItemType,
+  'medkit' | StaticInstallerItemType | MovementRestorerItemType
+>
 
 export interface ItemStats {
   maxCharges: number
@@ -13,6 +23,7 @@ export interface ItemStats {
   // Maximum charges for the whole game, when limited.
   chargesPerGame?: number
   healValue?: number
+  restoreMovePoints?: number
   radius?: number
   minDamage?: number
   maxDamage?: number
@@ -33,6 +44,10 @@ export interface WeaponStats extends ItemStats {
 export interface HealingItemStats extends ItemStats {
   healValue: number
   chargesPerGame: number
+}
+
+export interface MovementRestorerStats extends ItemStats {
+  restoreMovePoints: number
 }
 
 // Reaction depends on what the shot hits.
@@ -89,6 +104,11 @@ export interface HealingItemData extends Omit<ItemDataBase, 'stats'> {
   stats: HealingItemStats
 }
 
+export interface MovementRestorerItemData extends Omit<ItemDataBase, 'stats'> {
+  type: MovementRestorerItemType
+  stats: MovementRestorerStats
+}
+
 export interface StaticInstallerItemData extends ItemDataBase {
   type: StaticInstallerItemType
 }
@@ -96,4 +116,5 @@ export interface StaticInstallerItemData extends ItemDataBase {
 export type ItemData =
   | WeaponItemData
   | HealingItemData
+  | MovementRestorerItemData
   | StaticInstallerItemData
