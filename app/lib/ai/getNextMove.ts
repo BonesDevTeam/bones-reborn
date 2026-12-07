@@ -1,3 +1,6 @@
+import { createItemFromJSON } from '../../model/Items/Item/createItem'
+import Player from '../../model/Characters/Player/Player'
+import Weapon from '../../model/Items/Weapon/Weapon'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import type { GameState } from '../../store/gameSlice/types'
 import type { Point } from '../../shared/types'
@@ -9,17 +12,92 @@ const DIRECTIONS: Point[] = [
   { x: -1, y: 0 },
 ]
 
+interface ReachableCell {
+  position: Point
+  firstStep: Point | null
+  distance: number
+}
+
+type MoveMode = 'approach' | 'escape' | 'stairs'
+
+export interface AiMovePlan {
+  delta: Point | null
+  stairsTarget?: Point
+}
+
 function getCellKey({ x, y }: Point): string {
   return `${x},${y}`
 }
 
+function getDistance(first: Point, second: Point): number {
+  return Math.abs(first.x - second.x) + Math.abs(first.y - second.y)
+}
+
+function getFleeStep(
+  reachableCells: ReachableCell[],
+  opponents: GameState['players'],
+): Point | null {
+  let safestNode = reachableCells[0]
+  let safestDistance = Math.min(
+    ...opponents.map((opponent) =>
+      getDistance(reachableCells[0].position, opponent.position),
+    ),
+  )
+
+  for (const node of reachableCells.slice(1)) {
+    const distance = Math.min(
+      ...opponents.map((opponent) =>
+        getDistance(node.position, opponent.position),
+      ),
+    )
+    if (distance > safestDistance) {
+      safestNode = node
+      safestDistance = distance
+    }
+  }
+
+  return safestNode.firstStep
+}
+
+function canHitOpponentFrom(
+  state: GameState,
+  origin: Point,
+  weapon: Weapon,
+  blockedCells: Set<string>,
+): boolean {
+  const shooterIndex = state.currentPlayerIndex
+  const shooter = state.players[shooterIndex]
+  if (!state.fieldSize || !shooter) return false
+
+  const targets = weapon.getTargets({
+    origin,
+    fieldSize: state.fieldSize,
+    players: state.players.map((slot, index) => ({
+      position: index === shooterIndex ? origin : slot.position,
+      lives: slot.data.lives,
+      isRespawning: slot.isRespawning,
+      isCurrentPlayer: index === shooterIndex,
+      isOpponent:
+        index !== shooterIndex &&
+        (shooter.controller !== 'ai' || slot.controller !== 'ai'),
+    })),
+    statics: state.statics.map((slot) => ({
+      position: slot.position,
+      isPassable: !blockedCells.has(getCellKey(slot.position)),
+    })),
+  })
+
+  return targets.some((target) => target.kind === 'player')
+}
+
 export default function getNextMove(
   state: GameState,
-  shouldFlee = false,
-): Point | null {
+  mode: MoveMode = 'approach',
+  stairsTarget?: Point,
+): AiMovePlan {
   const { fieldSize, currentPlayerIndex, players, statics } = state
   const currentPlayer = players[currentPlayerIndex]
-  if (!fieldSize || currentPlayer?.controller !== 'ai') return null
+  if (!fieldSize || currentPlayer?.controller !== 'ai') return { delta: null }
 
   const opponents = players.filter(
     (slot) =>
@@ -27,7 +105,7 @@ export default function getNextMove(
       slot.data.lives > 0 &&
       !slot.isRespawning,
   )
-  if (!opponents.length) return null
+  if (!opponents.length) return { delta: null }
 
   const blockedCells = new Set(
     statics
@@ -51,47 +129,28 @@ export default function getNextMove(
     !blockedCells.has(getCellKey({ x, y })) &&
     !occupiedCells.has(getCellKey({ x, y }))
   const origin = currentPlayer.position
-  const queue: { position: Point; firstStep: Point | null }[] = [
-    { position: origin, firstStep: null },
+  const queue: ReachableCell[] = [
+    { position: origin, firstStep: null, distance: 0 },
   ]
   const visited = new Set([getCellKey(origin)])
 
-  if (shouldFlee) {
-    const distanceToNearestOpponent = (position: Point) =>
-      Math.min(
-        ...opponents.map(
-          ({ position: opponentPosition }) =>
-            Math.abs(position.x - opponentPosition.x) +
-            Math.abs(position.y - opponentPosition.y),
-        ),
-      )
-    let safestNode = queue[0]
-    let safestDistance = distanceToNearestOpponent(origin)
-
-    for (let index = 0; index < queue.length; index += 1) {
-      const node = queue[index]
-      for (const direction of DIRECTIONS) {
-        const position = {
-          x: node.position.x + direction.x,
-          y: node.position.y + direction.y,
-        }
-        const key = getCellKey(position)
-        if (visited.has(key) || !isWalkable(position)) continue
-
-        const firstStep = node.firstStep ?? direction
-        const nextNode = { position, firstStep }
-        const distance = distanceToNearestOpponent(position)
-        if (distance > safestDistance) {
-          safestNode = nextNode
-          safestDistance = distance
-        }
-
-        visited.add(key)
-        queue.push(nextNode)
+  for (let index = 0; index < queue.length; index += 1) {
+    const node = queue[index]
+    for (const direction of DIRECTIONS) {
+      const position = {
+        x: node.position.x + direction.x,
+        y: node.position.y + direction.y,
       }
-    }
+      const key = getCellKey(position)
+      if (visited.has(key) || !isWalkable(position)) continue
 
-    return safestNode.firstStep
+      queue.push({
+        position,
+        firstStep: node.firstStep ?? direction,
+        distance: node.distance + 1,
+      })
+      visited.add(key)
+    }
   }
 
   const goalCells = new Set(
@@ -105,25 +164,72 @@ export default function getNextMove(
         .map(getCellKey),
     ),
   )
-  if (!goalCells.size || goalCells.has(getCellKey(origin))) return null
 
-  for (let index = 0; index < queue.length; index += 1) {
-    const node = queue[index]
-    for (const direction of DIRECTIONS) {
-      const position = {
-        x: node.position.x + direction.x,
-        y: node.position.y + direction.y,
-      }
-      const key = getCellKey(position)
-      if (visited.has(key) || !isWalkable(position)) continue
-
-      const firstStep = node.firstStep ?? direction
-      if (goalCells.has(key)) return firstStep
-
-      visited.add(key)
-      queue.push({ position, firstStep })
+  if (mode === 'stairs') {
+    if (!stairsTarget) return { delta: null }
+    return {
+      delta:
+        queue.find(
+          (node) => getCellKey(node.position) === getCellKey(stairsTarget),
+        )?.firstStep ?? null,
     }
   }
 
-  return null
+  if (mode === 'approach') {
+    const activeItemIndex = state.activeItemIndex
+    const activeItem =
+      activeItemIndex === null
+        ? undefined
+        : currentPlayer.data.inventory[activeItemIndex]
+    const item = activeItem ? createItemFromJSON(activeItem) : null
+    const player = Player.fromJSON(currentPlayer.data)
+    const weapon =
+      item instanceof Weapon &&
+      item.canUse &&
+      (currentPlayer.data.currentMovePoints ?? 0) >=
+        item.stats.useCost + player.itemUseWoundPenalty
+        ? item
+        : null
+    if (!weapon) return { delta: null }
+
+    const shootingCells = new Set(
+      queue
+        .filter((node) =>
+          canHitOpponentFrom(state, node.position, weapon, blockedCells),
+        )
+        .map((node) => getCellKey(node.position)),
+    )
+    return {
+      delta:
+        queue.find((node) => shootingCells.has(getCellKey(node.position)))
+          ?.firstStep ?? null,
+    }
+  }
+
+  const nearestPlayerCell = queue.find((node) =>
+    goalCells.has(getCellKey(node.position)),
+  )
+  const nearestPlayerDistance = nearestPlayerCell
+    ? nearestPlayerCell.distance + 1
+    : Infinity
+  const stairsCells = new Set(
+    statics
+      .filter((slot) => slot.data.type === 'stairs')
+      .map((slot) => getCellKey(slot.position)),
+  )
+  const nearestStairsCell = queue.find((node) =>
+    stairsCells.has(getCellKey(node.position)),
+  )
+
+  if (
+    nearestStairsCell &&
+    nearestPlayerDistance < nearestStairsCell.distance
+  ) {
+    return {
+      delta: nearestStairsCell.firstStep,
+      stairsTarget: nearestStairsCell.position,
+    }
+  }
+
+  return { delta: getFleeStep(queue, opponents) }
 }

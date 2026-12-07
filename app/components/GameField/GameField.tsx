@@ -115,6 +115,7 @@ export default function GameField() {
   const [stairsAnimation, setStairsAnimation] =
     useState<StairsAnimationState | null>(null)
   const stairsAnimationIdRef = useRef(0)
+  const aiEscapeStairsTargetRef = useRef<Point | null>(null)
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
 
@@ -322,6 +323,9 @@ export default function GameField() {
     entrance: Point,
     destination: Point,
   ) => {
+    if (game.players[currentIndex]?.controller === 'ai') {
+      aiEscapeStairsTargetRef.current = null
+    }
     const id = stairsAnimationIdRef.current + 1
     stairsAnimationIdRef.current = id
     setStairsAnimation({
@@ -364,6 +368,7 @@ export default function GameField() {
         const item = createItemFromJSON(itemData)
         return item instanceof RangedWeapon && item.canUse
       })
+      if (hasRangedAmmo) aiEscapeStairsTargetRef.current = null
 
       if (hasRangedAmmo && state.activeItemIndex === null) {
         const weaponIndex = slot.data.inventory.findIndex(
@@ -395,7 +400,27 @@ export default function GameField() {
         return
       }
 
-      const delta = getNextMove(state, !hasRangedAmmo)
+      let movePlan: ReturnType<typeof getNextMove>
+      if (hasRangedAmmo) {
+        movePlan = getNextMove(state, 'approach')
+      } else if (aiEscapeStairsTargetRef.current) {
+        movePlan = getNextMove(
+          state,
+          'stairs',
+          aiEscapeStairsTargetRef.current,
+        )
+        if (!movePlan.delta) {
+          aiEscapeStairsTargetRef.current = null
+          movePlan = getNextMove(state, 'escape')
+        }
+      } else {
+        movePlan = getNextMove(state, 'escape')
+        if (movePlan.stairsTarget) {
+          aiEscapeStairsTargetRef.current = movePlan.stairsTarget
+        }
+      }
+
+      const delta = movePlan.delta
       const destination = delta ? getMoveTarget(state, delta) : null
       if (delta && destination) {
         const entersStairs = state.statics.some(
