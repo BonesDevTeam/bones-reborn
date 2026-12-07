@@ -32,4 +32,11 @@ export const mockReactions: Record<string, ReactionConfig> = {
     timeForFrame: 90,
     splashRange: 0.36,
   },
+  eating: {
+    name: 'eating',
+    image: '/assets/Animation/Reactions/Images/eating.png',
+    frames: 11,
+    timeForFrame: 80,
+    splashRange: 0.12,
+  },
 }

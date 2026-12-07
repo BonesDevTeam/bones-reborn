@@ -28,6 +28,7 @@ const initialState: GameState = {
   isBusy: false,
   fieldSize: null,
   explosionEffect: null,
+  movementRestorationEffect: null,
 }
 
 const BASE_MOVE_COST = 1
@@ -487,6 +488,11 @@ const gameSlice = createSlice({
       state.isBusy = false
       endTurnIfCurrentPlayerUnavailable(state)
     },
+    clearMovementRestorationEffect(state) {
+      state.movementRestorationEffect = null
+      state.isBusy = false
+      endTurnIfCurrentPlayerUnavailable(state)
+    },
     // Applied on impact, including misses, so every shot spends its cost and charge.
     applyShot(
       state,
@@ -613,6 +619,8 @@ const gameSlice = createSlice({
         inventory,
       }
       state.activeItemIndex = null
+      state.isBusy = true
+      state.movementRestorationEffect = { ...slot.position }
     },
     endTurn(state) {
       if (!state.players.length || state.isBusy) return
@@ -630,6 +638,7 @@ export const {
   selectItem,
   setBusy,
   clearExplosionEffect,
+  clearMovementRestorationEffect,
   installStatic,
   applyShot,
   useHealingItem,

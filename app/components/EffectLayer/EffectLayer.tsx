@@ -144,7 +144,7 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
           }
 
           if (hitIconImage && impactElapsed < hitIconDuration) {
-            const appear = Math.min(impactElapsed / 80, 1)
+            const appear = Math.max(0, Math.min(impactElapsed / 80, 1))
             const fade = Math.min(
               (hitIconDuration - impactElapsed) / HIT_ICON_FADE_DURATION,
               1,

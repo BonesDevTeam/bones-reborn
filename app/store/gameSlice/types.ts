@@ -28,4 +28,5 @@ export interface GameState {
   isBusy: boolean
   fieldSize: { columns: number; rows: number } | null
   explosionEffect: ExplosionEvent | null
+  movementRestorationEffect: Point | null
 }

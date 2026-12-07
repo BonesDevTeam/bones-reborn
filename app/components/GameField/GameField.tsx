@@ -24,6 +24,7 @@ import Stairs from '../../model/Statics/Stairs/Stairs'
 import {
   applyShot,
   clearExplosionEffect,
+  clearMovementRestorationEffect,
   endTurn,
   getItemBlockReason,
   getMoveTarget,
@@ -38,6 +39,7 @@ import {
   setStatics,
   useHealingItem,
 } from '../../store/gameSlice/gameSlice'
+import { mockReactions } from '../../api/animations/mockAnimations'
 import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
@@ -369,6 +371,22 @@ export default function GameField() {
       },
     })
   }, [config, game.explosionEffect, dispatch])
+
+  useEffect(() => {
+    const position = game.movementRestorationEffect
+    if (!config || !position) return
+
+    setEffect({
+      from: position,
+      to: position,
+      reaction: mockReactions.eating,
+      onImpact: () => {},
+      onDone: () => {
+        setEffect(null)
+        dispatch(clearMovementRestorationEffect())
+      },
+    })
+  }, [config, game.movementRestorationEffect, dispatch])
 
   const startStairsTeleport = (
     delta: Point,
@@ -822,7 +840,6 @@ export default function GameField() {
                 label="Інші гравці"
               />
             )}
-            <EffectLayer config={config} view={view} effect={effect} />
             {currentPlayerSprites.length > 0 && (
               <SpriteLayer
                 config={config}
@@ -832,6 +849,7 @@ export default function GameField() {
                 label={`Поточний гравець: ${player?.displayName ?? ''}`}
               />
             )}
+            <EffectLayer config={config} view={view} effect={effect} />
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
