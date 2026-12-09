@@ -27,6 +27,7 @@ export interface SpriteLayerProps {
   config: FieldConfig
   sprites: Sprite[]
   view: View
+  isRotated?: boolean
   className: string
   label: string
 }

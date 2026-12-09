@@ -9,6 +9,7 @@ export default function SpriteLayer({
   config,
   sprites,
   view,
+  isRotated = false,
   className,
   label,
 }: SpriteLayerProps) {
@@ -19,9 +20,11 @@ export default function SpriteLayer({
   const completedAnimationRef = useRef<number | null>(null)
   const viewRef = useRef(view)
   const spritesRef = useRef(sprites)
+  const isRotatedRef = useRef(isRotated)
   const [error, setError] = useState('')
   viewRef.current = view
   spritesRef.current = sprites
+  isRotatedRef.current = isRotated
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -33,6 +36,11 @@ export default function SpriteLayer({
     }
 
     const images = new Map<string, HTMLImageElement>()
+    const hostileImages = new Map<
+      string,
+      { canvas: HTMLCanvasElement; padding: number }
+    >()
+    let hostileImageScale = 0
     let isDisposed = false
 
     const getImage = (src: string) => {
@@ -47,6 +55,39 @@ export default function SpriteLayer({
         images.set(src, image)
       }
       return image
+    }
+
+    const getHostileImage = (
+      image: HTMLImageElement,
+      spriteSize: number,
+      renderScale: number,
+    ) => {
+      if (hostileImageScale !== renderScale) {
+        hostileImages.clear()
+        hostileImageScale = renderScale
+      }
+
+      const key = `${image.src}:${spriteSize}`
+      const cached = hostileImages.get(key)
+      if (cached) return cached
+
+      const pixelSize = spriteSize * renderScale
+      const outlineSize = Math.max(1, spriteSize * 0.035) * renderScale
+      const padding = Math.ceil(outlineSize * 6)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(pixelSize) + padding * 2
+      canvas.height = Math.ceil(pixelSize) + padding * 2
+      const imageContext = canvas.getContext('2d')
+      if (!imageContext) {
+        setError('Не вдалося створити зображення персонажа.')
+        return null
+      }
+
+      imageContext.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
+      imageContext.drawImage(image, padding, padding, pixelSize, pixelSize)
+      const result = { canvas, padding: padding / renderScale }
+      hostileImages.set(key, result)
+      return result
     }
 
     function render() {
@@ -127,20 +168,54 @@ export default function SpriteLayer({
         }
 
         if (sprite.src) {
+          const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
+          const spriteX = cellX + (geometry.cellSize - spriteSize) / 2
+          const spriteY = cellY + (geometry.cellSize - spriteSize) / 2
+          const outlinePadding = sprite.hostile
+            ? Math.max(1, spriteSize * 0.035) * 6
+            : 0
+          const left = (spriteX - outlinePadding) * camera.scale + camera.x
+          const top = (spriteY - outlinePadding) * camera.scale + camera.y
+          const right =
+            (spriteX + spriteSize + outlinePadding) * camera.scale + camera.x
+          const bottom =
+            (spriteY + spriteSize + outlinePadding) * camera.scale + camera.y
+          if (right < 0 || bottom < 0 || left > width || top > height) return
+
           const image = getImage(sprite.src)
-          if (image.complete && image.naturalWidth) {
-            const spriteSize = geometry.cellSize * (sprite.size ?? 1) * spriteScale
-            const spriteX = cellX + (geometry.cellSize - spriteSize) / 2
-            const spriteY = cellY + (geometry.cellSize - spriteSize) / 2
+          if (image.complete && image.naturalWidth && spriteSize > 0) {
+            context.save()
+            if (isRotatedRef.current) {
+              const centerX = cellX + geometry.cellSize / 2
+              const centerY = cellY + geometry.cellSize / 2
+              context.translate(centerX, centerY)
+              context.rotate(-Math.PI / 2)
+              context.translate(-centerX, -centerY)
+            }
             if (sprite.hostile) {
-              context.save()
-              const outlineSize = Math.max(1, spriteSize * 0.035)
-              context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
-              context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
-              context.restore()
+              const renderScale = pixelRatio * camera.scale
+              const cached = teleport
+                ? null
+                : getHostileImage(image, spriteSize, renderScale)
+              if (cached) {
+                context.drawImage(
+                  cached.canvas,
+                  spriteX - cached.padding,
+                  spriteY - cached.padding,
+                  cached.canvas.width / renderScale,
+                  cached.canvas.height / renderScale,
+                )
+              } else {
+                context.save()
+                const outlineSize = Math.max(1, spriteSize * 0.035)
+                context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
+                context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
+                context.restore()
+              }
             } else {
               context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
             }
+            context.restore()
           }
         }
       })
@@ -197,9 +272,11 @@ export default function SpriteLayer({
       ctx.textBaseline = 'bottom'
       ctx.lineWidth = size * 0.08
       ctx.strokeStyle = 'rgb(0 0 0 / 70%)'
-      ctx.strokeText(label, x + size / 2, y - size * 0.05)
+      ctx.translate(x + size / 2, y + size / 2)
+      if (isRotatedRef.current) ctx.rotate(-Math.PI / 2)
+      ctx.strokeText(label, 0, -size * 0.55)
       ctx.fillStyle = '#fff'
-      ctx.fillText(label, x + size / 2, y - size * 0.05)
+      ctx.fillText(label, 0, -size * 0.55)
       ctx.restore()
     }
 
@@ -221,7 +298,7 @@ export default function SpriteLayer({
 
   useEffect(() => {
     renderRef.current()
-  }, [view, sprites])
+  }, [view, sprites, isRotated])
 
   return (
     <>

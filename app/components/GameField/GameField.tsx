@@ -18,6 +18,7 @@ import {
 import type {
   StaticApiData,
   StaticData,
+  StaticSlot,
   StaticType,
 } from '../../model/Statics/StaticObject/types'
 import Stairs from '../../model/Statics/Stairs/Stairs'
@@ -44,6 +45,8 @@ import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import getNextMove from '../../lib/ai/getNextMove'
+import fetchJson from '../../lib/fetchJson/fetchJson'
+import randomElement from '../../lib/randomElement/randomElement'
 import { showMessage } from '../../lib/messages/messages'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
@@ -61,12 +64,72 @@ import getFieldGeometry from '../../lib/fieldGeometry/fieldGeometry'
 import useCanvasViewport from '../../hooks/useCanvasViewport/useCanvasViewport'
 import './GameField.css'
 
-const FIELD_ID = 'ship'
 const FOLLOW_MARGIN = 0.25
 const TAP_DISTANCE = 6
 const LONG_PRESS_MS = 450
 const STAIRS_ANIMATION_PHASE_MS = 350
 const AI_ACTION_DELAY_MS = 350
+const BOARDING_BOT_NAME = 'sailor'
+
+type SpawnStrategy = 'random' | 'map'
+
+interface Spawn {
+  name: string
+  kind: CellObject['kind']
+  position: Point
+}
+
+function getSpawnStrategy(mode: string): SpawnStrategy {
+  if (mode === 'boarding') return 'random'
+  throw new Error(`Невідомий режим гри: "${mode}".`)
+}
+
+function getBotSpawns(
+  strategy: SpawnStrategy,
+  field: FieldConfig,
+  mapSpawns: Spawn[],
+  statics: StaticSlot[],
+  botCount: number,
+): Spawn[] {
+  if (!Number.isInteger(botCount) || botCount < 1) {
+    throw new Error('Кількість ботів має бути додатним цілим числом.')
+  }
+
+  if (strategy === 'map') {
+    const bots = mapSpawns.filter(({ kind }) => kind === 'aiSpawn')
+    if (bots.length < botCount) {
+      throw new Error('На карті недостатньо точок появи ботів.')
+    }
+    return bots.slice(0, botCount)
+  }
+
+  const occupied = new Set(
+    [
+      ...mapSpawns
+        .filter(({ kind }) => kind === 'playerSpawn')
+        .map(({ position }) => position),
+      ...statics
+        .filter(({ data }) => !createStaticFromJSON(data).isPassable)
+        .map(({ position }) => position),
+    ].map(({ x, y }) => `${x},${y}`),
+  )
+  const freeCells: Point[] = []
+  for (let y = 0; y < field.grid.rows; y += 1) {
+    for (let x = 0; x < field.grid.columns; x += 1) {
+      if (!occupied.has(`${x},${y}`)) freeCells.push({ x, y })
+    }
+  }
+  if (freeCells.length < botCount) {
+    throw new Error('На карті недостатньо вільних клітинок для ботів.')
+  }
+
+  return Array.from({ length: botCount }, (): Spawn => {
+    const position = randomElement(freeCells)
+    if (!position) throw new Error('Не вдалося вибрати клітинку для бота.')
+    freeCells.splice(freeCells.indexOf(position), 1)
+    return { name: BOARDING_BOT_NAME, kind: 'aiSpawn', position }
+  })
+}
 
 interface StairsAnimationState {
   id: number
@@ -77,15 +140,6 @@ interface StairsAnimationState {
   isRising: boolean
 }
 
-async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) {
-    throw new Error(`Сервер повернув помилку ${response.status}.`)
-  }
-
-  return response.json() as Promise<T>
-}
-
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
@@ -94,7 +148,15 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-export default function GameField() {
+export default function GameField({
+  mode,
+  fieldId,
+  botCount,
+}: {
+  mode: string
+  fieldId: string
+  botCount: number
+}) {
   const [config, setConfig] = useState<FieldConfig | null>(null)
   const dispatch = useDispatch<AppDispatch>()
   const slots = useSelector((state: RootState) => state.game.players)
@@ -130,6 +192,7 @@ export default function GameField() {
     useState<StairsAnimationState | null>(null)
   const stairsAnimationIdRef = useRef(0)
   const aiEscapeStairsTargetRef = useRef<Point | null>(null)
+  const [isRotated, setIsRotated] = useState(false)
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = getShotTargets(game)
 
@@ -217,8 +280,15 @@ export default function GameField() {
   }, [slots, players, currentIndex, game, stairsAnimation, dispatch])
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
-  const { stageRef, view, isDragging, centerOn, revealPoints, handlers } =
-    useCanvasViewport()
+  const {
+    stageRef,
+    view,
+    isDragging,
+    centerOn,
+    revealPoints,
+    getStagePoint,
+    handlers,
+  } = useCanvasViewport(isRotated)
   const playersRef = useRef(players)
   playersRef.current = players
   const [effect, setEffect] = useState<ShotEffect | null>(null)
@@ -238,15 +308,16 @@ export default function GameField() {
     const stage = stageRef.current
     if (!config || !stage) return null
 
-    const rect = stage.getBoundingClientRect()
+    const point = getStagePoint(clientX, clientY)
+    if (!point) return null
     const geometry = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
     return {
       x: Math.floor(
-        ((clientX - rect.left - view.x) / view.scale - geometry.gridX) /
+        ((point.x - view.x) / view.scale - geometry.gridX) /
           geometry.cellSize,
       ),
       y: Math.floor(
-        ((clientY - rect.top - view.y) / view.scale - geometry.gridY) /
+        ((point.y - view.y) / view.scale - geometry.gridY) /
           geometry.cellSize,
       ),
     }
@@ -549,12 +620,12 @@ export default function GameField() {
         }),
       ),
     )
-  }, [config, game.activeItemIndex, revealPoints, stageRef])
+  }, [config, game.activeItemIndex, isRotated, revealPoints, stageRef])
 
   useEffect(() => {
     const stage = stageRef.current
     const entry = playersRef.current[currentIndex]
-    if (!config || !stage || !entry) return
+    if (!config || !stage || !entry || gameRef.current.activeItemIndex !== null) return
 
     const geometry = getFieldGeometry(
       config,
@@ -565,9 +636,9 @@ export default function GameField() {
       x: geometry.gridX + (entry.position.x + 0.5) * geometry.cellSize,
       y: geometry.gridY + (entry.position.y + 0.5) * geometry.cellSize,
     })
-    // Center only when the active player changes, not on every step.
+    // Center when the active player or map orientation changes, not on every step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex])
+  }, [currentIndex, isRotated])
 
   const currentPosition = stairsAnimation
     ? stairsAnimation.isRising
@@ -613,7 +684,7 @@ export default function GameField() {
     async function loadConfig() {
       try {
         const field = await fetchJson<FieldConfig>(
-          `/api/fields/${encodeURIComponent(FIELD_ID)}`,
+          `/api/fields/${encodeURIComponent(fieldId)}`,
           controller.signal,
         )
         setConfig(field)
@@ -649,7 +720,7 @@ export default function GameField() {
             return new Map(loaded)
           }
 
-          const spawns = field.cells.flatMap((cell) =>
+          const allSpawns: Spawn[] = field.cells.flatMap((cell) =>
             cell.objects
               .filter(
                 ({ kind }) =>
@@ -661,9 +732,15 @@ export default function GameField() {
                 position: { x: cell.x, y: cell.y },
               })),
           )
+          const strategy = getSpawnStrategy(mode)
+          const humanSpawns = allSpawns.filter(
+            ({ kind }) => kind === 'playerSpawn',
+          )
           const staticPlacements = placements('static')
           const playerDefs = await loadUnique<PlayerApiData>(
-            spawns,
+            strategy === 'random'
+              ? [...humanSpawns, { name: BOARDING_BOT_NAME }]
+              : allSpawns,
             '/api/characters/players',
           )
           const itemDefs = await loadUnique<ItemData>(
@@ -706,14 +783,23 @@ export default function GameField() {
             loadedStaticTemplates[installer.staticType] = data
           })
           setStaticTemplates(loadedStaticTemplates)
-          dispatch(
-            setStatics(
-              staticPlacements.map(({ name, position }) => ({
-                data: createStaticFromApi(staticDefs.get(name)!).toJSON(),
-                position,
-              })),
-            ),
+          const statics = staticPlacements.map(({ name, position }) => ({
+            data: createStaticFromApi(staticDefs.get(name)!).toJSON(),
+            position,
+          }))
+          const botSpawns = getBotSpawns(
+            strategy,
+            field,
+            allSpawns,
+            statics,
+            botCount,
           )
+          const spawns = strategy === 'random'
+            ? [...humanSpawns, ...botSpawns]
+            : allSpawns.filter(
+                (spawn) => spawn.kind === 'playerSpawn' || botSpawns.includes(spawn),
+              )
+          dispatch(setStatics(statics))
           dispatch(
             setPlayers(
               spawns.map(({ name, position, kind }) => {
@@ -758,7 +844,7 @@ export default function GameField() {
     loadConfig()
 
     return () => controller.abort()
-  }, [dispatch])
+  }, [dispatch, mode, fieldId, botCount])
 
   if (error) {
     return <p className="game-error" role="alert">{error}</p>
@@ -768,7 +854,7 @@ export default function GameField() {
     <>
       <div
         ref={stageRef}
-        className={`game-stage${isDragging ? ' is-dragging' : ''}`}
+        className={`game-stage${isDragging ? ' is-dragging' : ''}${isRotated ? ' is-rotated' : ''}`}
         {...handlers}
         onPointerDown={(event) => {
           const isPrimaryPress = event.isPrimary && event.button === 0
@@ -828,6 +914,7 @@ export default function GameField() {
               config={config}
               sprites={staticSprites}
               view={view}
+              isRotated={isRotated}
               className="statics-canvas"
               label="Статичні об'єкти"
             />
@@ -836,6 +923,7 @@ export default function GameField() {
                 config={config}
                 sprites={otherPlayerSprites}
                 view={view}
+                isRotated={isRotated}
                 className="player-canvas"
                 label="Інші гравці"
               />
@@ -845,19 +933,37 @@ export default function GameField() {
                 config={config}
                 sprites={currentPlayerSprites}
                 view={view}
+                isRotated={isRotated}
                 className="current-player-canvas"
                 label={`Поточний гравець: ${player?.displayName ?? ''}`}
               />
             )}
-            <EffectLayer config={config} view={view} effect={effect} />
+            <EffectLayer
+              config={config}
+              view={view}
+              effect={effect}
+              isRotated={isRotated}
+            />
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
         )}
       </div>
+      {config && (
+        <button
+          type="button"
+          className="game-rotate"
+          aria-label={isRotated ? 'Повернути карту назад' : 'Повернути карту'}
+          aria-pressed={isRotated}
+          onClick={() => setIsRotated((current) => !current)}
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+      )}
       {config && player && !isAiTurn && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
+          isRotated={isRotated}
           onShoot={fireAt}
           onInstallStatic={installStaticAt}
           onTeleport={startStairsTeleport}

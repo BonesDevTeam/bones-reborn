@@ -26,10 +26,17 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-export default function EffectLayer({ config, view, effect }: EffectLayerProps) {
+export default function EffectLayer({
+  config,
+  view,
+  effect,
+  isRotated = false,
+}: EffectLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef(view)
+  const isRotatedRef = useRef(isRotated)
   viewRef.current = view
+  isRotatedRef.current = isRotated
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -129,17 +136,21 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
             const frameWidth = reactionImage.naturalWidth / reaction.frames
             const size = geometry.cellSize * (1 + 2 * reaction.splashRange)
             reactionFinishes.forEach((reactionFinish) => {
+              context.save()
+              context.translate(reactionFinish.x, reactionFinish.y)
+              if (isRotatedRef.current) context.rotate(-Math.PI / 2)
               context.drawImage(
                 reactionImage,
                 frame * frameWidth,
                 0,
                 frameWidth,
                 reactionImage.naturalHeight,
-                reactionFinish.x - size / 2,
-                reactionFinish.y - size / 2,
+                -size / 2,
+                -size / 2,
                 size,
                 size,
               )
+              context.restore()
             })
           }
 
@@ -154,24 +165,27 @@ export default function EffectLayer({ config, view, effect }: EffectLayerProps) 
             const camera = viewRef.current
             const screenX = finish.x * camera.scale + camera.x
             const screenY = finish.y * camera.scale + camera.y
-            const badgeX = screenX + HIT_BADGE_SIZE * 0.3
+            const badgeX =
+              screenX + HIT_BADGE_SIZE * (isRotatedRef.current ? -0.3 : 0.3)
             const badgeY = screenY - HIT_BADGE_SIZE * 0.3
             const pixelRatio = window.devicePixelRatio || 1
 
             context.save()
             context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+            context.translate(badgeX, badgeY)
+            if (isRotatedRef.current) context.rotate(-Math.PI / 2)
             context.globalAlpha = Math.max(0, Math.min(appear, fade)) * 0.8
             context.fillStyle = 'rgb(24 20 20 / 75%)'
             context.strokeStyle = '#fff'
             context.lineWidth = 2
             context.beginPath()
-            context.arc(badgeX, badgeY, badgeSize / 2, 0, Math.PI * 2)
+            context.arc(0, 0, badgeSize / 2, 0, Math.PI * 2)
             context.fill()
             context.stroke()
             context.drawImage(
               hitIconImage,
-              badgeX - iconSize / 2,
-              badgeY - iconSize / 2,
+              -iconSize / 2,
+              -iconSize / 2,
               iconSize,
               iconSize,
             )

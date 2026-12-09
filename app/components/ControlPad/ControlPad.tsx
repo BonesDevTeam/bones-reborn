@@ -59,6 +59,7 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 
 export default function ControlPad({
   movePoints,
+  isRotated,
   onShoot,
   onInstallStatic,
   onTeleport,
@@ -118,7 +119,10 @@ export default function ControlPad({
 
   const tryMove = useCallback(
     (direction: Direction) => {
-      const { delta } = DIRECTIONS[direction]
+      const screenDelta = DIRECTIONS[direction].delta
+      const delta = isRotated
+        ? { x: screenDelta.y, y: -screenDelta.x }
+        : screenDelta
       const state = gameRef.current
 
       // With an active item the arrows aim instead of move.
@@ -179,7 +183,7 @@ export default function ControlPad({
         }
       }
     },
-    [dispatch],
+    [dispatch, isRotated],
   )
 
   const setDirectionPressed = useCallback(
@@ -226,7 +230,10 @@ export default function ControlPad({
   return (
     <div className="control-pad" role="group" aria-label="Керування рухом">
       {(Object.keys(DIRECTIONS) as Direction[]).map((direction) => {
-        const delta = DIRECTIONS[direction].delta
+        const screenDelta = DIRECTIONS[direction].delta
+        const delta = isRotated
+          ? { x: screenDelta.y, y: -screenDelta.x }
+          : screenDelta
         const selectedItem =
           game.activeItemIndex === null
             ? undefined

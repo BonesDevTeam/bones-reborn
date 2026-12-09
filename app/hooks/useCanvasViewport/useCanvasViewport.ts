@@ -26,7 +26,7 @@ function getCenter(first: Point, second: Point): Point {
   }
 }
 
-export default function useCanvasViewport(): CanvasViewport {
+export default function useCanvasViewport(isRotated = false): CanvasViewport {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<View>(INITIAL_VIEW)
   const pointersRef = useRef(new Map<number, Point>())
@@ -39,13 +39,22 @@ export default function useCanvasViewport(): CanvasViewport {
     const stage = stageRef.current
     if (!stage) return
 
-    const { width, height } = stage.getBoundingClientRect()
+    const { clientWidth: width, clientHeight: height } = stage
     const minX = width * (1 - nextView.scale)
     const minY = height * (1 - nextView.scale)
     const boundedView: View = {
       scale: nextView.scale,
       x: clamp(nextView.x, minX, 0),
       y: clamp(nextView.y, minY, 0),
+    }
+
+    const currentView = viewRef.current
+    if (
+      boundedView.scale === currentView.scale &&
+      boundedView.x === currentView.x &&
+      boundedView.y === currentView.y
+    ) {
+      return
     }
 
     viewRef.current = boundedView
@@ -58,6 +67,26 @@ export default function useCanvasViewport(): CanvasViewport {
       animationRef.current = null
     }
   }, [])
+
+  const getStagePoint = useCallback(
+    (clientX: number, clientY: number): Point | null => {
+      const stage = stageRef.current
+      if (!stage) return null
+      const rect = stage.getBoundingClientRect()
+      return isRotated
+        ? { x: clientY - rect.top, y: rect.right - clientX }
+        : { x: clientX - rect.left, y: clientY - rect.top }
+    },
+    [isRotated],
+  )
+
+  useEffect(() => {
+    cancelAnimation()
+    pointersRef.current.clear()
+    gestureRef.current = { mode: 'idle' }
+    setIsDragging(false)
+    updateView(viewRef.current)
+  }, [isRotated, cancelAnimation, updateView])
 
   const animateTo = useCallback(
     (to: View) => {
@@ -153,11 +182,8 @@ export default function useCanvasViewport(): CanvasViewport {
       cancelAnimation()
 
       const currentView = viewRef.current
-      const rect = stage!.getBoundingClientRect()
-      const point = {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
-      }
+      const point = getStagePoint(event.clientX, event.clientY)
+      if (!point) return
       const scale = clamp(
         currentView.scale * Math.exp(-event.deltaY * 0.001),
         MIN_ZOOM,
@@ -175,15 +201,7 @@ export default function useCanvasViewport(): CanvasViewport {
 
     stage.addEventListener('wheel', handleWheel, { passive: false })
     return () => stage.removeEventListener('wheel', handleWheel)
-  }, [updateView, cancelAnimation])
-
-  function getStagePoint(event: ReactPointerEvent<HTMLDivElement>): Point {
-    const rect = stageRef.current!.getBoundingClientRect()
-    return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-    }
-  }
+  }, [updateView, cancelAnimation, getStagePoint])
 
   function startPan(point: Point) {
     gestureRef.current = {
@@ -211,7 +229,8 @@ export default function useCanvasViewport(): CanvasViewport {
     cancelAnimation()
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    const point = getStagePoint(event)
+    const point = getStagePoint(event.clientX, event.clientY)
+    if (!point) return
     pointersRef.current.set(event.pointerId, point)
 
     if (pointersRef.current.size >= 2) {
@@ -225,7 +244,8 @@ export default function useCanvasViewport(): CanvasViewport {
     if (!pointersRef.current.has(event.pointerId)) return
 
     event.preventDefault()
-    const point = getStagePoint(event)
+    const point = getStagePoint(event.clientX, event.clientY)
+    if (!point) return
     pointersRef.current.set(event.pointerId, point)
 
     const gesture = gestureRef.current
@@ -283,6 +303,7 @@ export default function useCanvasViewport(): CanvasViewport {
     isDragging,
     centerOn,
     revealPoints,
+    getStagePoint,
     handlers: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,

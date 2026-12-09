@@ -19,4 +19,5 @@ export interface EffectLayerProps {
   config: FieldConfig
   view: View
   effect: ShotEffect | null
+  isRotated?: boolean
 }

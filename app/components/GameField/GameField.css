@@ -12,6 +12,41 @@
   cursor: grabbing;
 }
 
+.game-stage.is-rotated {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: top left;
+  transform: rotate(90deg);
+}
+
+.game-rotate {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 0.5rem;
+  background: rgb(12 18 39 / 82%);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-rotate:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .game-world {
   position: absolute;
   inset: 0;

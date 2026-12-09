@@ -142,6 +142,13 @@ export default function ItemWheel() {
       const itemData = slot?.data.inventory[index]
       if (!slot || !itemData) return
       const item = createItemFromJSON(itemData)
+      const selectAndCollapse = () => {
+        dispatch(selectItem(index))
+        if (store.getState().game.activeItemIndex === index) {
+          setIsOpen(false)
+        }
+      }
+
       if (item instanceof MovementRestorer) {
         const player = Player.fromJSON(slot.data)
         if (player.currentMovePoints >= player.maxMovePoints) {
@@ -149,6 +156,7 @@ export default function ItemWheel() {
           return
         }
         dispatch(useMovementRestorer(index))
+        if (store.getState().game.isBusy) setIsOpen(false)
         return
       }
       if (item instanceof HealingItem) {
@@ -156,7 +164,7 @@ export default function ItemWheel() {
           showMessage('Немає поранень для лікування', { type: 'error' })
           return
         }
-        dispatch(selectItem(index))
+        selectAndCollapse()
         return
       }
       if (item instanceof StaticInstaller) {
@@ -166,7 +174,7 @@ export default function ItemWheel() {
           })
           return
         }
-        dispatch(selectItem(index))
+        selectAndCollapse()
         return
       }
 
@@ -174,7 +182,7 @@ export default function ItemWheel() {
         showMessage('Немає цілей', { type: 'error' })
         return
       }
-      dispatch(selectItem(index))
+      selectAndCollapse()
     },
     [dispatch, store],
   )
