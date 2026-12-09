@@ -112,14 +112,30 @@ export default function EffectLayer({
         if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
           const width = geometry.cellSize * bullet.size
-          const height = (width * bulletImage.naturalHeight) / bulletImage.naturalWidth
+          const frameWidth =
+            bulletImage.naturalWidth / (bullet.animation?.frames ?? 1)
+          const height = (width * bulletImage.naturalHeight) / frameWidth
+          const frame = bullet.animation
+            ? Math.floor(elapsed / bullet.animation.timeForFrame) %
+              bullet.animation.frames
+            : 0
           context.save()
           context.translate(
             start.x + (finish.x - start.x) * progress,
             start.y + (finish.y - start.y) * progress,
           )
           context.rotate(Math.atan2(finish.y - start.y, finish.x - start.x))
-          context.drawImage(bulletImage, -width / 2, -height / 2, width, height)
+          context.drawImage(
+            bulletImage,
+            frame * frameWidth,
+            0,
+            frameWidth,
+            bulletImage.naturalHeight,
+            -width / 2,
+            -height / 2,
+            width,
+            height,
+          )
           context.restore()
         } else {
           if (!hasImpacted) {

@@ -5,6 +5,7 @@ export interface BulletConfig {
   timePerCell: number
   // Image width in cells.
   size: number
+  animation?: { frames: number; timeForFrame: number }
 }
 
 export interface ReactionConfig {

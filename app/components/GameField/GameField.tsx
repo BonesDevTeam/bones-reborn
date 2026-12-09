@@ -8,6 +8,7 @@ import type { ItemData } from '../../model/Items/Item/types'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
+import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Player from '../../model/Characters/Player/Player'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
 import type { CellObject, FieldConfig } from '../../model/Field/types'
@@ -454,6 +455,10 @@ export default function GameField({
       target.kind === 'player' ? item.rollBodyPart(distance) : undefined
     const damage =
       target.kind === 'player' ? item.stats.playerDamage : item.rollDamage()
+    const healedBodyPart =
+      item instanceof RumBottle
+        ? randomElement(Player.fromJSON(slot.data).woundedBodyParts)
+        : null
     const reaction =
       target.kind === 'player' && !bodyPart
         ? item.reactions.miss
@@ -472,6 +477,7 @@ export default function GameField({
             kind: target.kind,
             damage,
             bodyPart,
+            healedBodyPart,
           }),
         ),
       onDone: () => {

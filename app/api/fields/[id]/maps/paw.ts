@@ -5,7 +5,7 @@ const chest = {
   name: 'chest',
   chest: {
     itemCount: 3,
-    possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken'],
+    possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken', 'rumBottle'],
     canInspect: true,
   },
 }

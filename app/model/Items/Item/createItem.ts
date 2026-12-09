@@ -4,6 +4,7 @@ import Medkit from '../Medkit/Medkit'
 import MineInstaller from '../MineInstaller/MineInstaller'
 import Pistol from '../Pistol/Pistol'
 import Rifle from '../Rifle/Rifle'
+import RumBottle from '../RumBottle/RumBottle'
 import type Item from './Item'
 import type { ItemData } from './types'
 
@@ -21,6 +22,8 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Pistol(data)
     case 'rifle':
       return new Rifle(data)
+    case 'rumBottle':
+      return new RumBottle(data)
     default: {
       const unknownItem: never = data
       throw new Error(`Unknown item type: ${String(unknownItem)}`)

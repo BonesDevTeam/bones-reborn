@@ -4,6 +4,7 @@ import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
+import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -551,6 +552,7 @@ const gameSlice = createSlice({
         damage: number
         kind: 'static' | 'player'
         bodyPart?: BodyPart | null
+        healedBodyPart?: BodyPart | null
       }>,
     ) {
       const slot = state.players[state.currentPlayerIndex]
@@ -564,6 +566,9 @@ const gameSlice = createSlice({
       player.spendMovePoints(
         item.stats.useCost + player.itemUseWoundPenalty,
       )
+      if (item instanceof RumBottle && action.payload.healedBodyPart) {
+        player.healBodyPart(action.payload.healedBodyPart, item.healValue)
+      }
       const inventory =
         item.chargesPerGame === 0
           ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)

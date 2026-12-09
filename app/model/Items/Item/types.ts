@@ -9,6 +9,7 @@ export type ItemType =
   | 'mineInstaller'
   | 'pistol'
   | 'rifle'
+  | 'rumBottle'
 export type StaticInstallerItemType = 'mineInstaller'
 export type MovementRestorerItemType = 'chicken'
 export type WeaponItemType = Exclude<

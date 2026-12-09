@@ -2,6 +2,33 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  rumBottle: {
+    name: 'rumBottle',
+    displayName: 'Пляшка рому',
+    description:
+      'Добрий ром лікує рани, а порожня пляшка стане переконливим аргументом у суперечці.',
+    image: '/assets/Items/Images/RumBottle/default.png',
+    type: 'rumBottle',
+    stats: {
+      radius: 4,
+      minDamage: 19,
+      maxDamage: 25,
+      playerDamage: 1,
+      bodyPartWeights: { head: 1, body: 2, arms: 4, legs: 1 },
+      maxCharges: 1,
+      chargesPerGame: 2,
+      useCost: 3,
+      healValue: 1,
+      missesPerCell: 0.5,
+      accurateDistance: 1,
+    },
+    bullet: mockBullets.rumFlip,
+    reactions: {
+      static: { ...mockReactions.airPoof, splashRange: 0.19 },
+      player: { ...mockReactions.airPoof, splashRange: 0.19 },
+      miss: { ...mockReactions.airPoof, splashRange: 0.19 },
+    },
+  },
   chicken: {
     name: 'chicken',
     displayName: 'Курка кухаря',
