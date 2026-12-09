@@ -1,7 +1,17 @@
 import type { Point } from '../../../shared/types'
 
-export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes' | 'mine'
+export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes' | 'mine' | 'chest'
 export type DamagedStaticState = 'full' | 'half' | 'zero'
+
+export interface ChestConfig {
+  itemCount: number
+  possibleItems: string[]
+  canInspect: boolean
+}
+
+export interface ChestData extends ChestConfig {
+  remainingItems: string[]
+}
 
 export interface StaticApiData {
   name: string
@@ -23,6 +33,7 @@ export interface StaticData {
   maxHp?: number
   movementPenalty: number
   currentHp?: number
+  chest?: ChestData
 }
 
 export interface StaticSlot {

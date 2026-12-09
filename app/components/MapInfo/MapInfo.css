@@ -316,6 +316,26 @@
   color: rgb(255 255 255 / 70%);
 }
 
+.map-info-chest-items {
+  margin-top: 0.4rem;
+}
+
+.map-info-inventory-items .map-info-chest-item {
+  position: relative;
+}
+
+.map-info-chest-item span {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.2rem;
+  min-width: 1rem;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #39445b;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
 .map-info-static-list {
   display: flex;
   flex-direction: column;

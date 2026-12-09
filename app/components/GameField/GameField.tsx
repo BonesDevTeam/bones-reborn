@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -28,11 +28,13 @@ import {
   clearMovementRestorationEffect,
   endTurn,
   getItemBlockReason,
+  getChestBlockReason,
   getMoveTarget,
   getShotTargets,
   getStaticInstallerPlacementTargets,
   installStatic,
   movePlayer,
+  openChest,
   selectItem,
   setBusy,
   setFieldSize,
@@ -159,6 +161,7 @@ export default function GameField({
 }) {
   const [config, setConfig] = useState<FieldConfig | null>(null)
   const dispatch = useDispatch<AppDispatch>()
+  const store = useStore<RootState>()
   const slots = useSelector((state: RootState) => state.game.players)
   const currentIndex = useSelector(
     (state: RootState) => state.game.currentPlayerIndex,
@@ -188,6 +191,7 @@ export default function GameField({
   const [staticTemplates, setStaticTemplates] = useState<
     Partial<Record<StaticType, StaticData>>
   >({})
+  const [itemTemplates, setItemTemplates] = useState<Map<string, ItemData>>(new Map())
   const [stairsAnimation, setStairsAnimation] =
     useState<StairsAnimationState | null>(null)
   const stairsAnimationIdRef = useRef(0)
@@ -207,6 +211,16 @@ export default function GameField({
         src: staticObject.image,
         position: slot.position,
         size: staticObject.size,
+        interactable:
+          slot.data.type === 'chest' &&
+          game.activeItemIndex === null &&
+          !!currentPlayerSlot &&
+          currentPlayerSlot.controller !== 'ai' &&
+          Math.abs(currentPlayerSlot.position.x - slot.position.x) +
+            Math.abs(currentPlayerSlot.position.y - slot.position.y) === 1 &&
+          !getChestBlockReason(game, slot.position) &&
+          !!slot.data.chest?.remainingItems[0] &&
+          itemTemplates.has(slot.data.chest.remainingItems[0]),
         target: target && {
           label: `${target.minDamage}–${target.maxDamage}`,
         },
@@ -221,7 +235,7 @@ export default function GameField({
         placementMarker: true,
       })),
     ]
-  }, [staticSlots, game, activeItem])
+  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
     const targets = getShotTargets(game)
     const otherPlayerSprites: Sprite[] = []
@@ -345,7 +359,53 @@ export default function GameField({
     const target = getShotTargets(game).find(
       ({ position }) => position.x === cell.x && position.y === cell.y,
     )
-    if (target) fireAt(target)
+    if (target) {
+      fireAt(target)
+      return
+    }
+    if (game.activeItemIndex !== null) return
+
+    const state = store.getState().game
+    const chest = state.statics.find(
+      (candidate) =>
+        candidate.data.type === 'chest' &&
+        candidate.position.x === cell.x &&
+        candidate.position.y === cell.y,
+    )
+    if (!chest) return
+    const reason = getChestBlockReason(state, cell)
+    if (reason) {
+      const messages = {
+        busy: 'Зачекайте…',
+        dead: 'Персонаж вибув з гри',
+        tooFar: 'Підійдіть до скрині',
+        empty: 'Скриня порожня',
+        inventoryFull: 'Інвентар заповнений',
+        noPoints: 'Недостатньо очок дій',
+        notChest: 'Скриню не знайдено',
+      }
+      showMessage(messages[reason], { type: 'error' })
+      return
+    }
+    const name = chest.data.chest?.remainingItems[0]
+    const item = name ? itemTemplates.get(name) : undefined
+    if (!item) {
+      showMessage('Не вдалося завантажити предмет зі скрині', { type: 'error' })
+      return
+    }
+    dispatch(openChest({ position: cell, item }))
+    if (
+      store.getState().game.players[state.currentPlayerIndex]?.data.inventory.length ===
+      state.players[state.currentPlayerIndex].data.inventory.length + 1
+    ) {
+      showMessage('Отримано:', {
+        image: { src: item.image, alt: item.displayName },
+      })
+    } else {
+      showMessage('Не вдалося відкрити скриню. Спробуйте оновити сторінку.', {
+        type: 'error',
+      })
+    }
   }
 
   const handleLongPress = (clientX: number, clientY: number) => {
@@ -691,15 +751,6 @@ export default function GameField({
 
         dispatch(setFieldSize(field.grid))
         try {
-          const placements = (kind: CellObject['kind']) =>
-            field.cells.flatMap((cell) =>
-              cell.objects
-                .filter((object) => object.kind === kind)
-                .map((object) => ({
-                  name: object.name,
-                  position: { x: cell.x, y: cell.y },
-                })),
-            )
           const loadUnique = async <T,>(
             items: { name: string }[],
             url: string,
@@ -736,19 +787,35 @@ export default function GameField({
           const humanSpawns = allSpawns.filter(
             ({ kind }) => kind === 'playerSpawn',
           )
-          const staticPlacements = placements('static')
+          const staticPlacements = field.cells.flatMap((cell) =>
+            cell.objects.flatMap((object) =>
+              object.kind === 'static'
+                ? [{ ...object, position: { x: cell.x, y: cell.y } }]
+                : [],
+            ),
+          )
           const playerDefs = await loadUnique<PlayerApiData>(
             strategy === 'random'
               ? [...humanSpawns, { name: BOARDING_BOT_NAME }]
               : allSpawns,
             '/api/characters/players',
           )
+          const staticDefs = await loadUnique<StaticApiData>(
+            staticPlacements,
+            '/api/statics',
+          )
           const itemDefs = await loadUnique<ItemData>(
-            [...playerDefs.values()].flatMap((def) =>
-              def.startingInventory.map((name) => ({ name })),
-            ),
+            [
+              ...[...playerDefs.values()].flatMap((def) =>
+                def.startingInventory.map((name) => ({ name })),
+              ),
+              ...staticPlacements.flatMap((placement) =>
+                (placement.chest?.possibleItems ?? []).map((name) => ({ name })),
+              ),
+            ],
             '/api/items',
           )
+          setItemTemplates(itemDefs)
 
           const installers = [...itemDefs.values()]
             .map((itemData) => createItemFromJSON(itemData))
@@ -756,18 +823,15 @@ export default function GameField({
               (item): item is StaticInstaller =>
                 item instanceof StaticInstaller,
             )
-          const staticDefs = await loadUnique<StaticApiData>(
-            [
-              ...staticPlacements,
-              ...installers.map(({ staticName }) => ({ name: staticName })),
-            ],
+          const installerStaticDefs = await loadUnique<StaticApiData>(
+            installers.map(({ staticName }) => ({ name: staticName })),
             '/api/statics',
           )
           const loadedStaticTemplates: Partial<
             Record<StaticType, StaticData>
           > = {}
           installers.forEach((installer) => {
-            const definition = staticDefs.get(installer.staticName)
+            const definition = installerStaticDefs.get(installer.staticName)
             if (!definition) {
               throw new Error(
                 `Не знайдено статик "${installer.staticName}" для предмета "${installer.name}".`,
@@ -783,8 +847,8 @@ export default function GameField({
             loadedStaticTemplates[installer.staticType] = data
           })
           setStaticTemplates(loadedStaticTemplates)
-          const statics = staticPlacements.map(({ name, position }) => ({
-            data: createStaticFromApi(staticDefs.get(name)!).toJSON(),
+          const statics = staticPlacements.map(({ name, position, chest }) => ({
+            data: createStaticFromApi(staticDefs.get(name)!, chest).toJSON(),
             position,
           }))
           const botSpawns = getBotSpawns(
@@ -983,7 +1047,11 @@ export default function GameField({
           }
         />
       )}
-      <MapInfo info={mapInspection} onClose={() => setMapInspection(null)} />
+      <MapInfo
+        info={mapInspection}
+        itemTemplates={itemTemplates}
+        onClose={() => setMapInspection(null)}
+      />
       {healingItem && player && (
         <HealTargetDialog
           bodyPartHp={player.bodyPartHp}

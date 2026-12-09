@@ -3,8 +3,10 @@ import Barrel from '../Barrel/Barrel'
 import Boxes from '../Boxes/Boxes'
 import Mine from '../Mine/Mine'
 import Stairs from '../Stairs/Stairs'
+import Chest from '../Chest/Chest'
+import randomElement from '../../../lib/randomElement/randomElement'
 import type StaticObject from './StaticObject'
-import type { StaticApiData, StaticData } from './types'
+import type { ChestConfig, StaticApiData, StaticData } from './types'
 
 export function createStaticFromJSON(data: StaticData): StaticObject {
   switch (data.type) {
@@ -18,12 +20,29 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Mine(data)
     case 'stairs':
       return new Stairs(data)
+    case 'chest':
+      return new Chest(data)
     default:
       throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
   }
 }
 
-export function createStaticFromApi(data: StaticApiData): StaticObject {
+export function createStaticFromApi(
+  data: StaticApiData,
+  chest?: ChestConfig,
+): StaticObject {
+  if (data.type !== 'chest' && chest) {
+    throw new Error(`Static object "${data.name}" cannot have chest contents.`)
+  }
+  if (data.type === 'chest' && (
+    !chest ||
+    !Number.isInteger(chest.itemCount) ||
+    chest.itemCount < 0 ||
+    (chest.itemCount > 0 && !chest.possibleItems.length)
+  )) {
+    throw new Error(`Invalid contents for chest "${data.name}".`)
+  }
+
   return createStaticFromJSON({
     name: data.name,
     displayName: data.displayName,
@@ -33,5 +52,17 @@ export function createStaticFromApi(data: StaticApiData): StaticObject {
     size: data.size,
     movementPenalty: data.stats.movementPenalty,
     ...(data.stats.hp === undefined ? {} : { maxHp: data.stats.hp }),
+    ...(chest && data.type === 'chest'
+      ? {
+          chest: {
+            ...chest,
+            remainingItems: Array.from({ length: chest.itemCount }, () => {
+              const name = randomElement(chest.possibleItems)
+              if (!name) throw new Error(`Chest "${data.name}" has no possible items.`)
+              return name
+            }),
+          },
+        }
+      : {}),
   })
 }

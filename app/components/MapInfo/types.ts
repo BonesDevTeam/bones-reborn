@@ -1,6 +1,7 @@
 import type { Point } from '../../shared/types'
 import type { PlayerData } from '../../model/Characters/Player/types'
 import type { StaticData } from '../../model/Statics/StaticObject/types'
+import type { ItemData } from '../../model/Items/Item/types'
 
 export type MapInspection =
   | {
@@ -18,5 +19,6 @@ export type MapInfoObject =
 
 export interface MapInfoProps {
   info: MapInspection | null
+  itemTemplates: ReadonlyMap<string, ItemData>
   onClose: () => void
 }

@@ -54,9 +54,10 @@ export default function getTargetsInRange(
       const target = statics.find(
         (object) =>
           object.position.x === position.x &&
-          object.position.y === position.y,
+          object.position.y === position.y &&
+          object.blocksShots,
       )
-      if (target && !target.isPassable) {
+      if (target) {
         targets.push({ position, kind: 'static', minDamage, maxDamage })
         break
       }

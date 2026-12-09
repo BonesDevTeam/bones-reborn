@@ -66,4 +66,8 @@ export default class Mine extends StaticObject {
   get isPassable(): boolean {
     return true
   }
+
+  get blocksShots(): boolean {
+    return false
+  }
 }

@@ -11,6 +11,7 @@ export const MAX_BODY_PART_HP: BodyPartHp = {
 }
 
 const STARTING_LIVES = 3
+export const MAX_INVENTORY_SLOTS = 5
 
 export default class Player {
   name: string

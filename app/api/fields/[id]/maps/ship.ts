@@ -4,9 +4,23 @@ const box = { kind: 'static', name: 'box' } as const
 const boxes = { kind: 'static', name: 'boxes' } as const
 const barrel = { kind: 'static', name: 'barrel' } as const
 const stairs = { kind: 'static', name: 'stairs' } as const
+const chest = {
+  kind: 'static' as const,
+  name: 'chest',
+  chest: {
+    itemCount: 3,
+    possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken'],
+    canInspect: true,
+  },
+}
 
 const cells: FieldCell[] = [
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
+  { x: 5, y: 2, objects: [chest] },
+  { x: 24, y: 2, objects: [chest] },
+  { x: 7, y: 9, objects: [chest] },
+  { x: 14, y: 10, objects: [chest] },
+  { x: 22, y: 10, objects: [chest] },
   { x: 1, y: 2, objects: [stairs] },
   { x: 28, y: 1, objects: [{ kind: 'playerSpawn', name: 'cook' }] },
   { x: 6, y: 10, objects: [stairs] },

@@ -1,6 +1,17 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  chest: {
+    name: 'chest',
+    displayName: 'Скриня',
+    type: 'chest',
+    description: 'Скриня з корисними або не дуже речами.',
+    images: {
+      full: '/assets/Statics/Images/chWeapon/full.png',
+      empty: '/assets/Statics/Images/chWeapon/empty.png',
+    },
+    stats: { movementPenalty: 0 },
+  },
   box: {
     name: 'box',
     displayName: 'Ящик',

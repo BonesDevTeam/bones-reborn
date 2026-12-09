@@ -37,6 +37,8 @@ export default abstract class StaticObject {
 
   abstract get isPassable(): boolean
 
+  abstract get blocksShots(): boolean
+
   abstract get state(): string
 
   get image(): string {

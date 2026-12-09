@@ -9,7 +9,7 @@ import type { ItemData } from '../../model/Items/Item/types'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
-import Player from '../../model/Characters/Player/Player'
+import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import {
   getItemBlockReason,
   getShotTargets,
@@ -23,7 +23,6 @@ import type { ItemSlotLayout } from './types'
 import ItemInfo from '../ItemInfo/ItemInfo'
 import './ItemWheel.css'
 
-const MAX_SLOTS = 5
 const COMPACT_QUERY = '(max-height: 520px), (max-width: 640px)'
 const ITEM_LONG_PRESS_MS = 450
 const ITEM_MOVE_THRESHOLD = 8
@@ -63,7 +62,7 @@ export default function ItemWheel() {
   const activeIndex = useSelector(
     (state: RootState) => state.game.activeItemIndex,
   )
-  const items = (inventory ?? []).slice(0, MAX_SLOTS)
+  const items = (inventory ?? []).slice(0, MAX_INVENTORY_SLOTS)
   const activeItem = activeIndex === null ? undefined : items[activeIndex]
   const [isOpen, setIsOpen] = useState(true)
   const [isCompact, setIsCompact] = useState(false)

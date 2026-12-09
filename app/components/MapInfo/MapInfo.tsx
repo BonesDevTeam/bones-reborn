@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
+import Chest from '../../model/Statics/Chest/Chest'
 import Player from '../../model/Characters/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
 import Dialog from '../Dialog/Dialog'
@@ -22,7 +23,7 @@ const BODY_PARTS = [
 const PARAM_ICON_PATH = '/assets/UI/Icons/Params/'
 const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
 
-export default function MapInfo({ info, onClose }: MapInfoProps) {
+export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) {
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
   const [selectedObject, setSelectedObject] = useState<MapInfoObject | null>(
     null,
@@ -330,7 +331,45 @@ export default function MapInfo({ info, onClose }: MapInfoProps) {
                         ? 'Прохід вільний'
                         : 'Непрохідна перешкода'}
                     </p>
-                    <p>Штраф руху: {staticObject.movementPenalty}</p>
+                    {staticObject.isPassable && (
+                      <p>Штраф руху: {staticObject.movementPenalty}</p>
+                    )}
+                    {staticObject instanceof Chest &&
+                      (staticObject.chest.canInspect ? (
+                        <div>
+                          <strong>Вміст скрині</strong>
+                          {staticObject.chest.remainingItems.length ? (
+                            <div className="map-info-inventory-items map-info-chest-items">
+                              {[...new Set(staticObject.chest.remainingItems)].map((name) => {
+                                const item = itemTemplates.get(name)
+                                const count = staticObject.chest.remainingItems.filter(
+                                  (itemName) => itemName === name,
+                                ).length
+                                if (!item) {
+                                  return <p key={name} role="alert">Не вдалося завантажити предмет</p>
+                                }
+                                return (
+                                  <button
+                                    className="map-info-chest-item"
+                                    key={name}
+                                    type="button"
+                                    aria-label={`${item.displayName}, кількість: ${count}. Переглянути предмет`}
+                                    title={item.displayName}
+                                    onClick={() => setInfoItem(item)}
+                                  >
+                                    <img src={item.image} alt="" draggable={false} />
+                                    <span aria-hidden="true">{count}</span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <p>Порожньо</p>
+                          )}
+                        </div>
+                      ) : (
+                        <p>Вміст скрині прихований</p>
+                      ))}
                   </div>
                 </div>
               </section>

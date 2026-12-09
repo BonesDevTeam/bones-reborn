@@ -92,6 +92,10 @@ export default class Stairs extends StaticObject {
     return true
   }
 
+  get blocksShots(): boolean {
+    return false
+  }
+
   private static isSameCell(a: Point, b: Point): boolean {
     return a.x === b.x && a.y === b.y
   }

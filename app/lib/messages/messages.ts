@@ -28,12 +28,20 @@ function hideMessage(id: number) {
 // Shows a temporary message; can be called from anywhere.
 export function showMessage(
   text: string,
-  { type = 'info', duration = DEFAULT_DURATION }: ShowMessageOptions = {},
+  { type = 'info', duration = DEFAULT_DURATION, image }: ShowMessageOptions = {},
 ) {
-  if (messages.some((item) => item.text === text && !item.isHiding)) return
+  if (
+    messages.some(
+      (item) =>
+        item.text === text &&
+        item.image?.src === image?.src &&
+        item.image?.alt === image?.alt &&
+        !item.isHiding,
+    )
+  ) return
 
   const id = nextId++
-  setMessages([...messages, { id, text, type, isHiding: false }].slice(-MAX_MESSAGES))
+  setMessages([...messages, { id, text, type, isHiding: false, image }].slice(-MAX_MESSAGES))
   setTimeout(() => hideMessage(id), duration)
 }
 

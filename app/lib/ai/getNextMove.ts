@@ -4,6 +4,7 @@ import Weapon from '../../model/Items/Weapon/Weapon'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import type { GameState } from '../../store/gameSlice/types'
 import type { Point } from '../../shared/types'
+import type { ItemTargetingContext } from '../../model/Items/Item/types'
 
 const DIRECTIONS: Point[] = [
   { x: 0, y: -1 },
@@ -63,7 +64,7 @@ function canHitOpponentFrom(
   state: GameState,
   origin: Point,
   weapon: Weapon,
-  blockedCells: Set<string>,
+  shotObstacles: ItemTargetingContext['statics'],
 ): boolean {
   const shooterIndex = state.currentPlayerIndex
   const shooter = state.players[shooterIndex]
@@ -81,10 +82,7 @@ function canHitOpponentFrom(
         index !== shooterIndex &&
         (shooter.controller !== 'ai' || slot.controller !== 'ai'),
     })),
-    statics: state.statics.map((slot) => ({
-      position: slot.position,
-      isPassable: !blockedCells.has(getCellKey(slot.position)),
-    })),
+    statics: shotObstacles,
   })
 
   return targets.some((target) => target.kind === 'player')
@@ -112,6 +110,10 @@ export default function getNextMove(
       .filter((slot) => !createStaticFromJSON(slot.data).isPassable)
       .map((slot) => getCellKey(slot.position)),
   )
+  const shotObstacles = statics.map((slot) => ({
+    position: slot.position,
+    blocksShots: createStaticFromJSON(slot.data).blocksShots,
+  }))
   const occupiedCells = new Set(
     players.flatMap((slot, index) =>
       index !== currentPlayerIndex &&
@@ -195,7 +197,7 @@ export default function getNextMove(
     const shootingCells = new Set(
       queue
         .filter((node) =>
-          canHitOpponentFrom(state, node.position, weapon, blockedCells),
+          canHitOpponentFrom(state, node.position, weapon, shotObstacles),
         )
         .map((node) => getCellKey(node.position)),
     )

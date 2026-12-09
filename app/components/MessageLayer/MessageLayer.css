@@ -27,6 +27,14 @@
   color: #ff8c8c;
 }
 
+.message-image {
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.3em;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
 .message.is-hiding {
   animation: message-hide 0.5s ease-in forwards;
 }

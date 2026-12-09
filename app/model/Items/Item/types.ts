@@ -76,7 +76,7 @@ export interface ItemTargetingContext {
   }[]
   statics: readonly {
     position: Point
-    isPassable: boolean
+    blocksShots: boolean
   }[]
 }
 

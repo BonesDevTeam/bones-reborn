@@ -18,4 +18,8 @@ export default abstract class DamagedStaticObject extends StaticObject {
   get isPassable(): boolean {
     return this.state === 'zero'
   }
+
+  get blocksShots(): boolean {
+    return this.state !== 'zero'
+  }
 }

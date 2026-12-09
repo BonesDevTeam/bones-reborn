@@ -35,12 +35,11 @@ export default function MapPreview({ fieldId }: { fieldId: string }) {
           controller.signal,
         )
         const placements = config.cells.flatMap((cell) =>
-          cell.objects
-            .filter(({ kind }) => kind === 'static')
-            .map(({ name }) => ({
-              name,
-              position: { x: cell.x, y: cell.y },
-            })),
+          cell.objects.flatMap((object) =>
+            object.kind === 'static'
+              ? [{ ...object, position: { x: cell.x, y: cell.y } }]
+              : [],
+          ),
         )
         const names = [...new Set(placements.map(({ name }) => name))]
         const definitions = await Promise.all(
@@ -49,13 +48,14 @@ export default function MapPreview({ fieldId }: { fieldId: string }) {
               `/api/statics/${encodeURIComponent(name)}`,
               controller.signal,
             )
-            return [name, createStaticFromApi(data)] as const
+            return [name, data] as const
           }),
         )
         const objects = new Map(definitions)
-        const sprites = placements.map(({ name, position }) => {
-          const object = objects.get(name)
-          if (!object) throw new Error(`Не знайдено об'єкт "${name}".`)
+        const sprites = placements.map(({ name, position, chest }) => {
+          const definition = objects.get(name)
+          if (!definition) throw new Error(`Не знайдено об'єкт "${name}".`)
+          const object = createStaticFromApi(definition, chest)
           return { src: object.image, size: object.size, position }
         })
 

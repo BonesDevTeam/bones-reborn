@@ -25,6 +25,9 @@ export default function MessageLayer() {
           }`}
         >
           {message.text}
+          {message.image && (
+            <img className="message-image" src={message.image.src} alt={message.image.alt} />
+          )}
         </p>
       ))}
     </div>

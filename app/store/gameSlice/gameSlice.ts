@@ -4,8 +4,9 @@ import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
-import Player from '../../model/Characters/Player/Player'
+import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
+import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import type {
   StaticData,
@@ -14,6 +15,7 @@ import type {
 } from '../../model/Statics/StaticObject/types'
 import Mine from '../../model/Statics/Mine/Mine'
 import Stairs from '../../model/Statics/Stairs/Stairs'
+import Chest from '../../model/Statics/Chest/Chest'
 import type { Point } from '../../shared/types'
 import type { GameState, MoveBlockReason, ShotTarget } from './types'
 
@@ -32,6 +34,7 @@ const initialState: GameState = {
 }
 
 const BASE_MOVE_COST = 1
+const CHEST_OPEN_COST = 1
 
 function createSeededRandom(seed: number): () => number {
   let state = Math.floor(seed * 0x100000000)
@@ -43,6 +46,28 @@ function createSeededRandom(seed: number): () => number {
 
 function isSameCell(first: Point, second: Point): boolean {
   return first.x === second.x && first.y === second.y
+}
+
+export function getChestBlockReason(
+  state: GameState,
+  position: Point,
+): 'busy' | 'dead' | 'tooFar' | 'empty' | 'inventoryFull' | 'noPoints' | 'notChest' | null {
+  const slot = state.players[state.currentPlayerIndex]
+  if (state.isBusy) return 'busy'
+  if (!slot || slot.data.lives <= 0 || slot.isRespawning) return 'dead'
+  const object = state.statics.find(
+    (candidate) => candidate.data.type === 'chest' && isSameCell(candidate.position, position),
+  )
+  if (!object) return 'notChest'
+  if (Math.abs(slot.position.x - position.x) + Math.abs(slot.position.y - position.y) !== 1) {
+    return 'tooFar'
+  }
+  const chest = createStaticFromJSON(object.data)
+  if (!(chest instanceof Chest) || !chest.chest.remainingItems.length) return 'empty'
+  if (slot.data.inventory.length >= MAX_INVENTORY_SLOTS) return 'inventoryFull'
+  const player = Player.fromJSON(slot.data)
+  if (!player.canMove(CHEST_OPEN_COST + player.itemUseWoundPenalty)) return 'noPoints'
+  return null
 }
 
 function getMoveCost(
@@ -286,7 +311,7 @@ function detonateMineAt(
   endTurnIfCurrentPlayerUnavailable(state)
 }
 
-// The first player or solid static in each of 4 firing directions is a target.
+// The first player or shot-blocking static in each firing direction is a target.
 export function getShotTargets(
   state: GameState,
   itemIndex: number | null = state.activeItemIndex,
@@ -315,13 +340,19 @@ export function getShotTargets(
     })),
     statics: state.statics.map((object) => ({
       position: object.position,
-      isPassable: createStaticFromJSON(object.data).isPassable,
+      blocksShots: createStaticFromJSON(object.data).blocksShots,
     })),
   })
 
-  return slot.controller === 'ai'
-    ? targets.filter(({ kind }) => kind === 'player')
-    : targets
+  return targets.filter((target) => {
+    if (target.kind === 'player') return true
+    if (slot.controller === 'ai') return false
+    return state.statics.some(
+      (object) =>
+        isSameCell(object.position, target.position) &&
+        object.data.currentHp !== undefined,
+    )
+  })
 }
 
 function advanceTurn(state: GameState): void {
@@ -426,6 +457,25 @@ const gameSlice = createSlice({
           },
         }
       },
+    },
+    openChest(state, action: PayloadAction<{ position: Point; item: ItemData }>) {
+      const { position, item } = action.payload
+      if (getChestBlockReason(state, position)) return
+
+      const chestSlot = state.statics.find(
+        (candidate) => candidate.data.type === 'chest' && isSameCell(candidate.position, position),
+      )
+      if (!chestSlot) return
+      const chest = createStaticFromJSON(chestSlot.data)
+      if (!(chest instanceof Chest) || chest.chest.remainingItems[0] !== item.name) return
+
+      const playerSlot = state.players[state.currentPlayerIndex]
+      const player = Player.fromJSON(playerSlot.data)
+      player.spendMovePoints(CHEST_OPEN_COST + player.itemUseWoundPenalty)
+      player.inventory = [...player.inventory, createItemFromJSON(item).toJSON()]
+      chest.chest.remainingItems.shift()
+      playerSlot.data = player.toJSON()
+      chestSlot.data = chest.toJSON()
     },
     installStatic(
       state,
@@ -550,7 +600,11 @@ const gameSlice = createSlice({
       }
 
       const targetSlot = state.statics.find(
-        ({ position }) => position.x === target.x && position.y === target.y,
+        ({ data, position }) =>
+          position.x === target.x &&
+          position.y === target.y &&
+          data.currentHp !== undefined &&
+          createStaticFromJSON(data).blocksShots,
       )
       if (targetSlot) {
         const object = createStaticFromJSON(targetSlot.data)
@@ -640,6 +694,7 @@ export const {
   clearExplosionEffect,
   clearMovementRestorationEffect,
   installStatic,
+  openChest,
   applyShot,
   useHealingItem,
   useMovementRestorer,

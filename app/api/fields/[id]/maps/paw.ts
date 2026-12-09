@@ -1,6 +1,32 @@
 import type { FieldCell, FieldConfig } from '../../../../model/Field/types'
 
+const chest = {
+  kind: 'static' as const,
+  name: 'chest',
+  chest: {
+    itemCount: 3,
+    possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken'],
+    canInspect: true,
+  },
+}
+
 const cells: FieldCell[] = [
+  { x: 2, y: 1, objects: [chest] },
+  { x: 8, y: 1, objects: [chest] },
+  { x: 16, y: 1, objects: [chest] },
+  { x: 27, y: 1, objects: [chest] },
+  { x: 1, y: 2, objects: [chest] },
+  { x: 28, y: 2, objects: [chest] },
+  { x: 20, y: 6, objects: [chest] },
+  { x: 7, y: 10, objects: [chest] },
+  { x: 11, y: 10, objects: [chest] },
+  { x: 18, y: 10, objects: [chest] },
+  { x: 14, y: 13, objects: [chest] },
+  { x: 2, y: 14, objects: [chest] },
+  { x: 27, y: 14, objects: [chest] },
+  { x: 20, y: 15, objects: [chest] },
+  { x: 2, y: 16, objects: [chest] },
+  { x: 27, y: 16, objects: [chest] },
   { x: 0, y: 0, objects: [{ kind: 'static', name: 'box' }] },
   { x: 5, y: 0, objects: [{ kind: 'static', name: 'box' }] },
   { x: 11, y: 0, objects: [{ kind: 'static', name: 'box' }] },

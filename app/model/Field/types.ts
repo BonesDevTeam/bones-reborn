@@ -1,12 +1,12 @@
 import type { Point } from '../../shared/types'
+import type { ChestConfig } from '../Statics/StaticObject/types'
 
 export type CellObjectKind = 'static' | 'playerSpawn' | 'aiSpawn'
 
 // A player spawn is a "pseudo-object" in a cell, not a separate field entity.
-export interface CellObject {
-  kind: CellObjectKind
-  name: string
-}
+export type CellObject =
+  | { kind: 'static'; name: string; chest?: ChestConfig }
+  | { kind: 'playerSpawn' | 'aiSpawn'; name: string }
 
 export interface FieldCell extends Point {
   objects: CellObject[]
