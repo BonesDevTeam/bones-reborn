@@ -25,11 +25,19 @@ const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
 
 export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) {
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
+  const [infoArmorDurability, setInfoArmorDurability] = useState<
+    number | undefined
+  >(undefined)
   const [selectedObject, setSelectedObject] = useState<MapInfoObject | null>(
     null,
   )
   const itemHoldTimerRef = useRef<number | null>(null)
   const itemHoldOriginRef = useRef<{ x: number; y: number } | null>(null)
+
+  const openItemInfo = (item: ItemData, durability?: number) => {
+    setInfoItem(item)
+    setInfoArmorDurability(durability)
+  }
 
   const clearItemHold = useCallback(() => {
     if (itemHoldTimerRef.current !== null) {
@@ -59,6 +67,7 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
     if (!info) {
       clearItemHold()
       setInfoItem(null)
+      setInfoArmorDurability(undefined)
     }
   }, [info, clearItemHold])
 
@@ -263,7 +272,7 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                             itemHoldTimerRef.current = window.setTimeout(() => {
                               itemHoldTimerRef.current = null
                               itemHoldOriginRef.current = null
-                              setInfoItem(item)
+                              openItemInfo(item)
                             }, ITEM_LONG_PRESS_MS)
                           }}
                           onPointerMove={(event) => {
@@ -282,13 +291,59 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                           onPointerLeave={clearItemHold}
                           onPointerCancel={clearItemHold}
                           onClick={(event) => {
-                            if (event.detail === 0) setInfoItem(item)
+                            if (event.detail === 0) openItemInfo(item)
                           }}
                         >
                           <img src={item.image} alt="" draggable={false} />
                         </button>
                       ))
                     : <span aria-label="Предметів немає">—</span>}
+                </div>
+              </div>
+              <div className="map-info-armor" role="group" aria-label="Броня">
+                <img
+                  className="map-info-inventory-icon"
+                  src="/assets/UI/Icons/Params/shield.png"
+                  alt="Броня"
+                  draggable={false}
+                />
+                <div className="map-info-inventory-items map-info-armor-items">
+                  {playerData.armor?.length ? (
+                    playerData.armor.map((equippedArmor, index) => {
+                      const item = itemTemplates.get(equippedArmor.name)
+                      if (!item || item.type !== 'armor') {
+                        return (
+                          <span
+                            key={`${equippedArmor.name}-${index}`}
+                            role="alert"
+                          >
+                            Броню не завантажено
+                          </span>
+                        )
+                      }
+
+                      return (
+                        <button
+                          key={`${equippedArmor.name}-${index}`}
+                          className={
+                            equippedArmor.durability > 0
+                              ? ''
+                              : 'map-info-armor-spent'
+                          }
+                          type="button"
+                          aria-label={`${item.displayName}: міцність ${equippedArmor.durability}`}
+                          title={`${item.displayName}: міцність ${equippedArmor.durability}`}
+                          onClick={() =>
+                            openItemInfo(item, equippedArmor.durability)
+                          }
+                        >
+                          <img src={item.image} alt="" draggable={false} />
+                        </button>
+                      )
+                    })
+                  ) : (
+                    <span aria-label="Броні немає">—</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -337,7 +392,11 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                     {staticObject instanceof Chest &&
                       (staticObject.chest.canInspect ? (
                         <div>
-                          <strong>Вміст скрині</strong>
+                          <strong>
+                            {staticObject.name === 'chArmor'
+                              ? 'Одяг на стійці'
+                              : 'Вміст скрині'}
+                          </strong>
                           {staticObject.chest.remainingItems.length ? (
                             <div className="map-info-inventory-items map-info-chest-items">
                               {[...new Set(staticObject.chest.remainingItems)].map((name) => {
@@ -355,7 +414,7 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                                     type="button"
                                     aria-label={`${item.displayName}, кількість: ${count}. Переглянути предмет`}
                                     title={item.displayName}
-                                    onClick={() => setInfoItem(item)}
+                                    onClick={() => openItemInfo(item)}
                                   >
                                     <img src={item.image} alt="" draggable={false} />
                                     <span aria-hidden="true">{count}</span>
@@ -368,7 +427,11 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                           )}
                         </div>
                       ) : (
-                        <p>Вміст скрині прихований</p>
+                        <p>
+                          {staticObject.name === 'chArmor'
+                            ? 'Одяг на стійці прихований'
+                            : 'Вміст скрині прихований'}
+                        </p>
                       ))}
                   </div>
                 </div>
@@ -377,7 +440,14 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
           </div>
         )}
       </Dialog>
-      <ItemInfo item={infoItem} onClose={() => setInfoItem(null)} />
+      <ItemInfo
+        item={infoItem}
+        armorDurability={infoArmorDurability}
+        onClose={() => {
+          setInfoItem(null)
+          setInfoArmorDurability(undefined)
+        }}
+      />
     </>
   )
 }

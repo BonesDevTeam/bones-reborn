@@ -9,11 +9,13 @@ import type { ItemData } from '../../model/Items/Item/types'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
+import Armor from '../../model/Items/Armor/Armor'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import {
   getItemBlockReason,
   getShotTargets,
   getStaticInstallerPlacementTargets,
+  equipArmor,
   selectItem,
   useMovementRestorer,
 } from '../../store/gameSlice/gameSlice'
@@ -156,6 +158,17 @@ export default function ItemWheel() {
         }
         dispatch(useMovementRestorer(index))
         if (store.getState().game.isBusy) setIsOpen(false)
+        return
+      }
+      if (item instanceof Armor) {
+        dispatch(equipArmor(index))
+        if (
+          store.getState().game.players[state.currentPlayerIndex]?.data.inventory
+            .length ===
+          slot.data.inventory.length - 1
+        ) {
+          setIsOpen(false)
+        }
         return
       }
       if (item instanceof HealingItem) {

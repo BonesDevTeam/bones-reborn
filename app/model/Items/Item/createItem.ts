@@ -5,11 +5,14 @@ import MineInstaller from '../MineInstaller/MineInstaller'
 import Pistol from '../Pistol/Pistol'
 import Rifle from '../Rifle/Rifle'
 import RumBottle from '../RumBottle/RumBottle'
+import Armor from '../Armor/Armor'
 import type Item from './Item'
 import type { ItemData } from './types'
 
 export function createItemFromJSON(data: ItemData): Item {
   switch (data.type) {
+    case 'armor':
+      return new Armor(data)
     case 'chicken':
       return new Chicken(data)
     case 'medkit':

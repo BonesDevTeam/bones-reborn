@@ -23,7 +23,13 @@ export default function SpriteLayer({
   const isRotatedRef = useRef(isRotated)
   const [error, setError] = useState('')
   viewRef.current = view
-  spritesRef.current = sprites
+  spritesRef.current = [...sprites].sort((first, second) =>
+    isRotated
+      ? first.position.x - second.position.x ||
+        second.position.y - first.position.y
+      : first.position.y - second.position.y ||
+        first.position.x - second.position.x,
+  )
   isRotatedRef.current = isRotated
 
   useEffect(() => {

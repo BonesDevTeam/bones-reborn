@@ -1,7 +1,13 @@
 import { createItemFromJSON } from '../../Items/Item/createItem'
 import type Item from '../../Items/Item/Item'
 import type { ItemData } from '../../Items/Item/types'
-import type { BodyPart, BodyPartHp, PlayerApiData, PlayerData } from './types'
+import type {
+  BodyPart,
+  BodyPartHp,
+  EquippedArmorData,
+  PlayerApiData,
+  PlayerData,
+} from './types'
 
 export const MAX_BODY_PART_HP: BodyPartHp = {
   head: 1,
@@ -22,6 +28,7 @@ export default class Player {
   currentMovePoints: number
   inventory: ItemData[]
   bodyPartHp: BodyPartHp
+  armor: EquippedArmorData[]
   lives: number
 
   constructor({
@@ -33,6 +40,7 @@ export default class Player {
     currentMovePoints,
     inventory,
     bodyPartHp = MAX_BODY_PART_HP,
+    armor = [],
     lives = STARTING_LIVES,
   }: PlayerData) {
     this.name = name
@@ -46,6 +54,10 @@ export default class Player {
     )
     this.inventory = inventory
     this.bodyPartHp = { ...bodyPartHp }
+    this.armor = armor.map((item) => ({
+      ...item,
+      bodyParts: [...item.bodyParts],
+    }))
     this.lives = lives
   }
 
@@ -129,6 +141,14 @@ export default class Player {
       this.bodyPartHp[bodyPart] <= 0
         ? 'body'
         : bodyPart
+    const armor = this.armor.find(
+      (item) => item.durability > 0 && item.bodyParts.includes(targetPart),
+    )
+    if (armor) {
+      armor.durability -= 1
+      return false
+    }
+
     this.bodyPartHp[targetPart] = Math.max(
       0,
       this.bodyPartHp[targetPart] - amount,
@@ -155,6 +175,10 @@ export default class Player {
       currentMovePoints: this.currentMovePoints,
       inventory: this.inventory,
       bodyPartHp: this.bodyPartHp,
+      armor: this.armor.map((item) => ({
+        ...item,
+        bodyParts: [...item.bodyParts],
+      })),
       lives: this.lives,
     }
   }

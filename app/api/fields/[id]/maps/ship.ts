@@ -8,14 +8,28 @@ const chest = {
   kind: 'static' as const,
   name: 'chest',
   chest: {
+    mode: 'random' as const,
     itemCount: 3,
     possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken', 'rumBottle'],
+    canInspect: true,
+  },
+}
+const armorChest = {
+  kind: 'static' as const,
+  name: 'chArmor',
+  chest: {
+    mode: 'fixed' as const,
+    items: ['LegsArmorT1', 'BodyArmorT1', 'ArmsArmorT1', 'HeadArmorT1'],
     canInspect: true,
   },
 }
 
 const cells: FieldCell[] = [
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
+  { x: 7, y: 1, objects: [armorChest] },
+  { x: 22, y: 1, objects: [armorChest] },
+  { x: 2, y: 14, objects: [armorChest] },
+  { x: 27, y: 14, objects: [armorChest] },
   { x: 5, y: 2, objects: [chest] },
   { x: 24, y: 2, objects: [chest] },
   { x: 7, y: 9, objects: [chest] },

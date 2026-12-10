@@ -1,20 +1,7 @@
-import type { BodyPart } from '../../model/Characters/Player/types'
-import type { ItemStats } from '../../model/Items/Item/types'
-
-type ItemInfoStats = Omit<Partial<ItemStats>, 'bodyPartWeights'> & {
-  bodyPartWeights?: Partial<Record<BodyPart, number>>
-}
-
-export interface ItemInfoItem {
-  displayName: string
-  description?: string
-  image: string
-  currentCharges?: number
-  chargesPerGame?: number
-  stats?: ItemInfoStats
-}
+import type { ItemData } from '../../model/Items/Item/types'
 
 export interface ItemInfoProps {
-  item: ItemInfoItem | null
+  item: ItemData | null
   onClose: () => void
+  armorDurability?: number
 }

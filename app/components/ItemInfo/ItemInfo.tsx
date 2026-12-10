@@ -23,10 +23,28 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-export default function ItemInfo({ item, onClose }: ItemInfoProps) {
+export default function ItemInfo({
+  item,
+  onClose,
+  armorDurability,
+}: ItemInfoProps) {
   if (!item) return null
 
   const stats = item.stats
+  const wornArmor =
+    item.type === 'armor' && armorDurability !== undefined
+      ? { current: armorDurability, maximum: item.stats.durability }
+      : null
+  const armorCoverage =
+    item.type === 'armor'
+      ? item.bodyParts.map((part) => (
+          <img
+            key={part}
+            src={BODY_PARTS[part].image}
+            alt={BODY_PARTS[part].label}
+          />
+        ))
+      : null
   const accurateDistance = stats?.accurateDistance
   const missesPerCell = stats?.missesPerCell
   const maxChargesPerGame = stats?.chargesPerGame
@@ -53,6 +71,7 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
   const hasDamageRange =
     isNumber(stats?.minDamage) && isNumber(stats?.maxDamage)
   const hasDisplayedStats =
+    wornArmor !== null ||
     isNonNegativeNumber(stats?.radius) ||
     isNonNegativeNumber(stats?.healValue) ||
     isNonNegativeNumber(stats?.restoreMovePoints) ||
@@ -60,6 +79,7 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
     isNumber(stats?.maxDamage) ||
     isNonNegativeNumber(stats?.playerDamage) ||
     isNonNegativeNumber(stats?.useCost) ||
+    isNonNegativeNumber(stats?.durability) ||
     isNonNegativeNumber(item.currentCharges) ||
     isNonNegativeNumber(stats?.maxCharges) ||
     isNonNegativeNumber(maxChargesPerGame) ||
@@ -89,6 +109,19 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
         </details>
       )}
       <dl className="item-info-stats">
+        {wornArmor ? (
+          <>
+            <div>
+              <dt>Міцність</dt>
+              <dd>{wornArmor.current}/{wornArmor.maximum}</dd>
+            </div>
+            <div>
+              <dt>Захищає</dt>
+              <dd>{armorCoverage}</dd>
+            </div>
+          </>
+        ) : (
+          <>
         {isNonNegativeNumber(stats?.radius) && (
           <div>
             <dt>Радіус дії</dt>
@@ -137,6 +170,18 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
             </dd>
           </div>
         )}
+        {isNonNegativeNumber(stats?.durability) && (
+          <div>
+            <dt>Міцність</dt>
+            <dd>{stats.durability}</dd>
+          </div>
+        )}
+        {item.type === 'armor' && (
+          <div>
+            <dt>Захищає</dt>
+            <dd>{armorCoverage}</dd>
+          </div>
+        )}
         {(isNonNegativeNumber(item.currentCharges) ||
           isNonNegativeNumber(stats?.maxCharges)) && (
           <div>
@@ -165,6 +210,8 @@ export default function ItemInfo({ item, onClose }: ItemInfoProps) {
               <img src={CELL_ICON} alt="клітин" />
             </dd>
           </div>
+        )}
+          </>
         )}
       </dl>
       {(hasBodyPartChances || hasMissChance) && (

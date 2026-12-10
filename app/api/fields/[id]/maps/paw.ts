@@ -4,26 +4,36 @@ const chest = {
   kind: 'static' as const,
   name: 'chest',
   chest: {
+    mode: 'random' as const,
     itemCount: 3,
     possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken', 'rumBottle'],
     canInspect: true,
   },
 }
+const armorChest = {
+  kind: 'static' as const,
+  name: 'chArmor',
+  chest: {
+    mode: 'fixed' as const,
+    items: ['LegsArmorT1', 'BodyArmorT1', 'ArmsArmorT1', 'HeadArmorT1'],
+    canInspect: true,
+  },
+}
 
 const cells: FieldCell[] = [
-  { x: 2, y: 1, objects: [chest] },
+  { x: 2, y: 1, objects: [armorChest] },
   { x: 8, y: 1, objects: [chest] },
   { x: 16, y: 1, objects: [chest] },
   { x: 27, y: 1, objects: [chest] },
   { x: 1, y: 2, objects: [chest] },
-  { x: 28, y: 2, objects: [chest] },
+  { x: 28, y: 2, objects: [armorChest] },
   { x: 20, y: 6, objects: [chest] },
   { x: 7, y: 10, objects: [chest] },
   { x: 11, y: 10, objects: [chest] },
   { x: 18, y: 10, objects: [chest] },
   { x: 14, y: 13, objects: [chest] },
-  { x: 2, y: 14, objects: [chest] },
-  { x: 27, y: 14, objects: [chest] },
+  { x: 2, y: 14, objects: [armorChest] },
+  { x: 27, y: 14, objects: [armorChest] },
   { x: 20, y: 15, objects: [chest] },
   { x: 2, y: 16, objects: [chest] },
   { x: 27, y: 16, objects: [chest] },

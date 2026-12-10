@@ -5,6 +5,7 @@ import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestore
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
+import Armor from '../../model/Items/Armor/Armor'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -478,6 +479,38 @@ const gameSlice = createSlice({
       playerSlot.data = player.toJSON()
       chestSlot.data = chest.toJSON()
     },
+    equipArmor(state, action: PayloadAction<number>) {
+      const slot = state.players[state.currentPlayerIndex]
+      const index = action.payload
+      const itemData = slot?.data.inventory[index]
+      if (
+        !slot ||
+        !itemData ||
+        state.isBusy ||
+        getItemBlockReason(state, index)
+      ) {
+        return
+      }
+
+      const item = createItemFromJSON(itemData)
+      if (!(item instanceof Armor)) return
+
+      const player = Player.fromJSON(slot.data)
+      const useCost = item.stats.useCost + player.itemUseWoundPenalty
+      if (!player.canMove(useCost)) return
+
+      player.spendMovePoints(useCost)
+      player.armor.push({
+        name: item.name,
+        bodyParts: [...item.bodyParts],
+        durability: item.stats.durability,
+      })
+      slot.data = {
+        ...player.toJSON(),
+        inventory: slot.data.inventory.filter((_, itemIndex) => itemIndex !== index),
+      }
+      state.activeItemIndex = null
+    },
     installStatic(
       state,
       action: PayloadAction<{ position: Point; data: StaticData }>,
@@ -700,6 +733,7 @@ export const {
   clearMovementRestorationEffect,
   installStatic,
   openChest,
+  equipArmor,
   applyShot,
   useHealingItem,
   useMovementRestorer,

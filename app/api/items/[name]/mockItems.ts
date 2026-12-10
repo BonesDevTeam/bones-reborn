@@ -2,6 +2,42 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  HeadArmorT1: {
+    name: 'HeadArmorT1',
+    displayName: 'Шапка',
+    description: 'Тепла шапка із захистом вух від нічного вітру.',
+    image: '/assets/Items/Images/HeadArmorT1/default.png',
+    type: 'armor',
+    bodyParts: ['head'],
+    stats: { maxCharges: 1, useCost: 0, chargesPerGame: 1, durability: 1 },
+  },
+  BodyArmorT1: {
+    name: 'BodyArmorT1',
+    displayName: 'Шкіряний нагрудник',
+    description: 'З чиєї він шкіри і де пес Бобік?',
+    image: '/assets/Items/Images/BodyArmorT1/default.png',
+    type: 'armor',
+    bodyParts: ['body'],
+    stats: { maxCharges: 1, useCost: 0, chargesPerGame: 1, durability: 1 },
+  },
+  ArmsArmorT1: {
+    name: 'ArmsArmorT1',
+    displayName: 'Рукавиці',
+    description: 'Щоб не порізати пальці, коли чистиш рибу.',
+    image: '/assets/Items/Images/ArmsArmorT1/default.png',
+    type: 'armor',
+    bodyParts: ['arms'],
+    stats: { maxCharges: 1, useCost: 0, chargesPerGame: 1, durability: 1 },
+  },
+  LegsArmorT1: {
+    name: 'LegsArmorT1',
+    displayName: 'Диряві чоботи',
+    description: 'Краще, ніж ходити босим.',
+    image: '/assets/Items/Images/LegsArmorT1/default.png',
+    type: 'armor',
+    bodyParts: ['legs'],
+    stats: { maxCharges: 1, useCost: 0, chargesPerGame: 1, durability: 1 },
+  },
   rumBottle: {
     name: 'rumBottle',
     displayName: 'Пляшка рому',

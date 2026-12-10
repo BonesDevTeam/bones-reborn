@@ -312,6 +312,32 @@
   outline-offset: 2px;
 }
 
+.map-info-armor {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.map-info-armor button {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.map-info-armor-items img {
+  width: 1.75rem;
+  height: 1.75rem;
+  object-fit: contain;
+}
+
+.map-info-armor .map-info-armor-spent {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
 .map-info-inventory-items span {
   color: rgb(255 255 255 / 70%);
 }

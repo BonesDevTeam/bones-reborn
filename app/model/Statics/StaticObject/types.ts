@@ -3,13 +3,20 @@ import type { Point } from '../../../shared/types'
 export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes' | 'mine' | 'chest'
 export type DamagedStaticState = 'full' | 'half' | 'zero'
 
-export interface ChestConfig {
-  itemCount: number
-  possibleItems: string[]
-  canInspect: boolean
-}
+export type ChestConfig =
+  | {
+      mode: 'random'
+      itemCount: number
+      possibleItems: string[]
+      canInspect: boolean
+    }
+  | {
+      mode: 'fixed'
+      items: string[]
+      canInspect: boolean
+    }
 
-export interface ChestData extends ChestConfig {
+export type ChestData = ChestConfig & {
   remainingItems: string[]
 }
 

@@ -3,6 +3,7 @@ import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
 export type ItemType =
+  | 'armor'
   | 'chicken'
   | 'cleaver'
   | 'medkit'
@@ -12,9 +13,10 @@ export type ItemType =
   | 'rumBottle'
 export type StaticInstallerItemType = 'mineInstaller'
 export type MovementRestorerItemType = 'chicken'
+export type ArmorItemType = 'armor'
 export type WeaponItemType = Exclude<
   ItemType,
-  'medkit' | StaticInstallerItemType | MovementRestorerItemType
+  'armor' | 'medkit' | StaticInstallerItemType | MovementRestorerItemType
 >
 
 export interface ItemStats {
@@ -32,6 +34,11 @@ export interface ItemStats {
   bodyPartWeights?: Record<BodyPart, number>
   missesPerCell?: number
   accurateDistance?: number
+  durability?: number
+}
+
+export interface ArmorItemStats extends ItemStats {
+  durability: number
 }
 
 export interface WeaponStats extends ItemStats {
@@ -110,6 +117,12 @@ export interface MovementRestorerItemData extends Omit<ItemDataBase, 'stats'> {
   stats: MovementRestorerStats
 }
 
+export interface ArmorItemData extends Omit<ItemDataBase, 'stats'> {
+  type: ArmorItemType
+  bodyParts: BodyPart[]
+  stats: ArmorItemStats
+}
+
 export interface StaticInstallerItemData extends ItemDataBase {
   type: StaticInstallerItemType
 }
@@ -118,4 +131,5 @@ export type ItemData =
   | WeaponItemData
   | HealingItemData
   | MovementRestorerItemData
+  | ArmorItemData
   | StaticInstallerItemData

@@ -207,7 +207,6 @@ export default function GameField({
           position.x === slot.position.x && position.y === slot.position.y,
       )
       const staticObject = createStaticFromJSON(slot.data)
-
       return {
         src: staticObject.image,
         position: slot.position,
@@ -219,8 +218,8 @@ export default function GameField({
           currentPlayerSlot.controller !== 'ai' &&
           Math.abs(currentPlayerSlot.position.x - slot.position.x) +
             Math.abs(currentPlayerSlot.position.y - slot.position.y) === 1 &&
-          !getChestBlockReason(game, slot.position) &&
           !!slot.data.chest?.remainingItems[0] &&
+          !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target: target && {
           label: `${target.minDamage}–${target.maxDamage}`,
@@ -293,6 +292,10 @@ export default function GameField({
 
     return { otherPlayerSprites, currentPlayerSprites }
   }, [slots, players, currentIndex, game, stairsAnimation, dispatch])
+  const worldSprites = useMemo(
+    () => [...staticSprites, ...otherPlayerSprites, ...currentPlayerSprites],
+    [staticSprites, otherPlayerSprites, currentPlayerSprites],
+  )
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
   const {
@@ -374,30 +377,42 @@ export default function GameField({
         candidate.position.y === cell.y,
     )
     if (!chest) return
-    const reason = getChestBlockReason(state, cell)
-    if (reason) {
-      const messages = {
-        busy: 'Зачекайте…',
-        dead: 'Персонаж вибув з гри',
-        tooFar: 'Підійдіть до скрині',
-        empty: 'Скриня порожня',
-        inventoryFull: 'Інвентар заповнений',
-        noPoints: 'Недостатньо очок дій',
-        notChest: 'Скриню не знайдено',
-      }
-      showMessage(messages[reason], { type: 'error' })
-      return
-    }
     const name = chest.data.chest?.remainingItems[0]
     const item = name ? itemTemplates.get(name) : undefined
     if (!item) {
       showMessage('Не вдалося завантажити предмет зі скрині', { type: 'error' })
       return
     }
+    const reason = getChestBlockReason(state, cell)
+    if (reason) {
+      const objectName =
+        chest.data.name === 'chArmor' ? 'стійки з одягом' : 'скрині'
+      const messages = {
+        busy: 'Зачекайте…',
+        dead: 'Персонаж вибув з гри',
+        tooFar: `Підійдіть до ${objectName}`,
+        empty: chest.data.name === 'chArmor' ? 'Стійка порожня' : 'Скриня порожня',
+        inventoryFull: 'Інвентар заповнений',
+        noPoints: 'Недостатньо очок дій',
+        notChest:
+          chest.data.name === 'chArmor'
+            ? 'Стійку не знайдено'
+            : 'Скриню не знайдено',
+      }
+      showMessage(messages[reason], { type: 'error' })
+      return
+    }
+    const remainingBefore = chest.data.chest?.remainingItems.length ?? 0
     dispatch(openChest({ position: cell, item }))
+    const chestAfter = store.getState().game.statics.find(
+      (candidate) =>
+        candidate.data.type === 'chest' &&
+        candidate.position.x === cell.x &&
+        candidate.position.y === cell.y,
+    )
     if (
-      store.getState().game.players[state.currentPlayerIndex]?.data.inventory.length ===
-      state.players[state.currentPlayerIndex].data.inventory.length + 1
+      (chestAfter?.data.chest?.remainingItems.length ?? remainingBefore) <
+      remainingBefore
     ) {
       showMessage('Отримано:', {
         image: { src: item.image, alt: item.displayName },
@@ -816,7 +831,11 @@ export default function GameField({
                 def.startingInventory.map((name) => ({ name })),
               ),
               ...staticPlacements.flatMap((placement) =>
-                (placement.chest?.possibleItems ?? []).map((name) => ({ name })),
+                (
+                  placement.chest?.mode === 'fixed'
+                    ? placement.chest.items
+                    : placement.chest?.possibleItems ?? []
+                ).map((name) => ({ name })),
               ),
             ],
             '/api/items',
@@ -982,32 +1001,12 @@ export default function GameField({
             <GameCanvas config={config} view={view} />
             <SpriteLayer
               config={config}
-              sprites={staticSprites}
+              sprites={worldSprites}
               view={view}
               isRotated={isRotated}
               className="statics-canvas"
-              label="Статичні об'єкти"
+              label="Ігрові об’єкти"
             />
-            {otherPlayerSprites.length > 0 && (
-              <SpriteLayer
-                config={config}
-                sprites={otherPlayerSprites}
-                view={view}
-                isRotated={isRotated}
-                className="player-canvas"
-                label="Інші гравці"
-              />
-            )}
-            {currentPlayerSprites.length > 0 && (
-              <SpriteLayer
-                config={config}
-                sprites={currentPlayerSprites}
-                view={view}
-                isRotated={isRotated}
-                className="current-player-canvas"
-                label={`Поточний гравець: ${player?.displayName ?? ''}`}
-              />
-            )}
             <EffectLayer
               config={config}
               view={view}

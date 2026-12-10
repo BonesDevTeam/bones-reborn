@@ -34,12 +34,15 @@ export function createStaticFromApi(
   if (data.type !== 'chest' && chest) {
     throw new Error(`Static object "${data.name}" cannot have chest contents.`)
   }
-  if (data.type === 'chest' && (
-    !chest ||
-    !Number.isInteger(chest.itemCount) ||
-    chest.itemCount < 0 ||
-    (chest.itemCount > 0 && !chest.possibleItems.length)
-  )) {
+  if (
+    data.type === 'chest' &&
+    (!chest ||
+      (chest.mode === 'random' &&
+        (!Number.isInteger(chest.itemCount) ||
+          chest.itemCount < 0 ||
+          (chest.itemCount > 0 && !chest.possibleItems.length))) ||
+      (chest.mode === 'fixed' && !chest.items.length))
+  ) {
     throw new Error(`Invalid contents for chest "${data.name}".`)
   }
 
@@ -56,11 +59,14 @@ export function createStaticFromApi(
       ? {
           chest: {
             ...chest,
-            remainingItems: Array.from({ length: chest.itemCount }, () => {
-              const name = randomElement(chest.possibleItems)
-              if (!name) throw new Error(`Chest "${data.name}" has no possible items.`)
-              return name
-            }),
+            remainingItems:
+              chest.mode === 'fixed'
+                ? [...chest.items]
+                : Array.from({ length: chest.itemCount }, () => {
+                    const name = randomElement(chest.possibleItems)
+                    if (!name) throw new Error(`Chest "${data.name}" has no possible items.`)
+                    return name
+                  }),
           },
         }
       : {}),

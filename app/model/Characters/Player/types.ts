@@ -5,6 +5,12 @@ export type BodyPart = 'head' | 'body' | 'arms' | 'legs'
 
 export type BodyPartHp = Record<BodyPart, number>
 
+export interface EquippedArmorData {
+  name: string
+  bodyParts: BodyPart[]
+  durability: number
+}
+
 export interface PlayerApiData {
   name: string
   displayName: string
@@ -24,6 +30,7 @@ export interface PlayerData {
   currentMovePoints?: number
   inventory: ItemData[]
   bodyPartHp: BodyPartHp
+  armor?: EquippedArmorData[]
   lives: number
 }
 

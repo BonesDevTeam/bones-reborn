@@ -10,8 +10,10 @@ export default class Chest extends StaticObject {
     if (!data.chest) throw new Error(`Chest "${data.name}" has no contents.`)
     this.chest = {
       ...data.chest,
-      possibleItems: [...data.chest.possibleItems],
       remainingItems: [...data.chest.remainingItems],
+      ...(data.chest.mode === 'random'
+        ? { possibleItems: [...data.chest.possibleItems] }
+        : { items: [...data.chest.items] }),
     }
   }
 
