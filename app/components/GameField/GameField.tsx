@@ -221,9 +221,10 @@ export default function GameField({
           !!slot.data.chest?.remainingItems[0] &&
           !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
-        target: target && {
-          label: `${target.minDamage}–${target.maxDamage}`,
-        },
+        target:
+          target?.kind === 'static'
+            ? { label: `${target.minDamage}–${target.maxDamage}` }
+            : undefined,
       }
     })
     if (!(activeItem instanceof StaticInstaller)) return sprites
