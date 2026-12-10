@@ -98,8 +98,24 @@ function getBotSpawns(
     throw new Error('Кількість ботів має бути додатним цілим числом.')
   }
 
+  const staticCells = new Set(
+    statics.map(({ position }) => `${position.x},${position.y}`),
+  )
+
   if (strategy === 'map') {
-    const bots = mapSpawns.filter(({ kind }) => kind === 'aiSpawn')
+    const occupied = new Set([
+      ...staticCells,
+      ...mapSpawns
+        .filter(({ kind }) => kind === 'playerSpawn')
+        .map(({ position }) => `${position.x},${position.y}`),
+    ])
+    const bots = mapSpawns.filter(({ kind, position }) => {
+      if (kind !== 'aiSpawn') return false
+      const key = `${position.x},${position.y}`
+      if (occupied.has(key)) return false
+      occupied.add(key)
+      return true
+    })
     if (bots.length < botCount) {
       throw new Error('На карті недостатньо точок появи ботів.')
     }
@@ -108,13 +124,9 @@ function getBotSpawns(
 
   const occupied = new Set(
     [
-      ...mapSpawns
-        .filter(({ kind }) => kind === 'playerSpawn')
-        .map(({ position }) => position),
-      ...statics
-        .filter(({ data }) => !createStaticFromJSON(data).isPassable)
-        .map(({ position }) => position),
-    ].map(({ x, y }) => `${x},${y}`),
+      ...mapSpawns.map(({ position }) => `${position.x},${position.y}`),
+      ...staticCells,
+    ],
   )
   const freeCells: Point[] = []
   for (let y = 0; y < field.grid.rows; y += 1) {

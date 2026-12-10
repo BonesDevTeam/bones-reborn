@@ -161,6 +161,19 @@ export default function ItemWheel() {
         return
       }
       if (item instanceof Armor) {
+        const duplicateArmor = slot.data.armor?.some(
+          (equippedArmor) =>
+            equippedArmor.name === item.name &&
+            item.bodyParts.some((part) =>
+              equippedArmor.bodyParts.includes(part),
+            ),
+        )
+        if (duplicateArmor) {
+          showMessage('Така броня вже одягнена на цю частину тіла', {
+            type: 'error',
+          })
+          return
+        }
         dispatch(equipArmor(index))
         if (
           store.getState().game.players[state.currentPlayerIndex]?.data.inventory

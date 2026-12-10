@@ -494,6 +494,17 @@ const gameSlice = createSlice({
 
       const item = createItemFromJSON(itemData)
       if (!(item instanceof Armor)) return
+      if (
+        slot.data.armor?.some(
+          (equippedArmor) =>
+            equippedArmor.name === item.name &&
+            item.bodyParts.some((part) =>
+              equippedArmor.bodyParts.includes(part),
+            ),
+        )
+      ) {
+        return
+      }
 
       const player = Player.fromJSON(slot.data)
       const useCost = item.stats.useCost + player.itemUseWoundPenalty

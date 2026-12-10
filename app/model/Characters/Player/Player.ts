@@ -141,11 +141,14 @@ export default class Player {
       this.bodyPartHp[bodyPart] <= 0
         ? 'body'
         : bodyPart
-    const armor = this.armor.find(
+    const armorIndex = this.armor.findIndex(
       (item) => item.durability > 0 && item.bodyParts.includes(targetPart),
     )
-    if (armor) {
-      armor.durability -= 1
+    if (armorIndex !== -1) {
+      this.armor[armorIndex].durability -= 1
+      if (this.armor[armorIndex].durability <= 0) {
+        this.armor.splice(armorIndex, 1)
+      }
       return false
     }
 
