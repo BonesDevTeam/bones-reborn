@@ -25,7 +25,7 @@ const mockItems: Record<string, ItemData> = {
     bullet: mockBullets.rumFlip,
     reactions: {
       static: { ...mockReactions.airPoof, splashRange: 0.19 },
-      player: { ...mockReactions.airPoof, splashRange: 0.19 },
+      player: { ...mockReactions.blood, splashRange: 0.19 },
       miss: { ...mockReactions.airPoof, splashRange: 0.19 },
     },
   },
