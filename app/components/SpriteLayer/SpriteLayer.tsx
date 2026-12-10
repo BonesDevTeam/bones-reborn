@@ -100,8 +100,8 @@ export default function SpriteLayer({
             const angle = (step * Math.PI) / 8
             imageContext.drawImage(
               image,
-              padding + Math.cos(angle) * outlineSize * ring,
-              padding + Math.sin(angle) * outlineSize * ring,
+              padding + Math.cos(angle) * outlineSize * ring * 0.45,
+              padding + Math.sin(angle) * outlineSize * ring * 0.45,
               pixelSize,
               pixelSize,
             )
