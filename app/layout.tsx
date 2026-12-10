@@ -13,6 +13,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="uk">
       <body>
         <StoreProvider>{children}</StoreProvider>
+        <span
+          className="game-version"
+          aria-label={`Версія гри ${process.env.NEXT_PUBLIC_GAME_VERSION}`}
+        >
+          {process.env.NEXT_PUBLIC_GAME_VERSION}
+        </span>
       </body>
     </html>
   )

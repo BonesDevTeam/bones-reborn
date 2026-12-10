@@ -74,6 +74,17 @@ const mockStatics: Record<string, StaticApiData> = {
       movementPenalty: 0,
     },
   },
+  core: {
+    name: 'core',
+    displayName: 'Ядро',
+    type: 'core',
+    description: 'Важке ядро, на якому тліє запал, ось-ось воно вибухне!',
+    images: {
+      full: '/assets/Statics/Images/dynamite/full.png',
+    },
+    size: 0.75,
+    stats: { movementPenalty: 0 },
+  },
   barrel: {
     name: 'barrel',
     displayName: 'Бочка',

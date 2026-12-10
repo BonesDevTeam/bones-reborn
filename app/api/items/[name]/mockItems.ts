@@ -79,6 +79,20 @@ const mockItems: Record<string, ItemData> = {
       restoreMovePoints: 5,
     },
   },
+  core: {
+    name: 'core',
+    displayName: 'Ядро',
+    description:
+      'Важке ядро - важко кинути точно і вгадати, коли воно розірветься.',
+    image: '/assets/Items/Images/DynamiteGun/default.png',
+    type: 'coreThrower',
+    stats: {
+      maxCharges: 2,
+      chargesPerGame: 3,
+      useCost: 3,
+      radius: 3,
+    },
+  },
   medkit: {
     name: 'medkit',
     displayName: 'Аптечка',

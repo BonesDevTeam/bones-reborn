@@ -76,7 +76,14 @@ export default function EffectLayer({
     }
 
     const { from, to, reactionCenters, bullet, reaction, hitBodyPart } = effect
-    const distance = Math.hypot(to.x - from.x, to.y - from.y)
+    const flightPath = effect.flightPath ?? [from, to]
+    const flightDistances = flightPath.slice(1).map((point, index) =>
+      Math.hypot(
+        point.x - flightPath[index].x,
+        point.y - flightPath[index].y,
+      ),
+    )
+    const distance = flightDistances.reduce((total, segment) => total + segment, 0)
     const bulletTime = bullet
       ? Math.max(distance * bullet.timePerCell, 1)
       : 0
@@ -105,26 +112,54 @@ export default function EffectLayer({
           x: geometry.gridX + (point.x + 0.5) * geometry.cellSize,
           y: geometry.gridY + (point.y + 0.5) * geometry.cellSize,
         })
-        const start = center(from)
         const finish = center(to)
         const reactionFinishes = reactionPoints.map(center)
 
         if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
+          let distanceAlongPath = progress * distance
+          let segmentIndex = 0
+          while (
+            segmentIndex < flightDistances.length - 1 &&
+            distanceAlongPath > flightDistances[segmentIndex]
+          ) {
+            distanceAlongPath -= flightDistances[segmentIndex]
+            segmentIndex += 1
+          }
+          const segmentLength = flightDistances[segmentIndex] ?? 0
+          const segmentStart = center(flightPath[segmentIndex] ?? from)
+          const segmentEnd = center(flightPath[segmentIndex + 1] ?? to)
+          const segmentProgress =
+            segmentLength > 0 ? distanceAlongPath / segmentLength : 1
+          const bounceHeight =
+            effect.bounce && segmentIndex === flightDistances.length - 1
+              ? Math.sin(segmentProgress * Math.PI) * geometry.cellSize * 0.3
+              : 0
+          const bulletX =
+            segmentStart.x +
+            (segmentEnd.x - segmentStart.x) * segmentProgress -
+            (isRotatedRef.current ? bounceHeight : 0)
+          const bulletY =
+            segmentStart.y +
+            (segmentEnd.y - segmentStart.y) * segmentProgress -
+            (isRotatedRef.current ? 0 : bounceHeight)
           const width = geometry.cellSize * bullet.size
-          const frameWidth =
-            bulletImage.naturalWidth / (bullet.animation?.frames ?? 1)
+          const frameWidth = Math.floor(
+            bulletImage.naturalWidth / (bullet.animation?.frames ?? 1),
+          )
           const height = (width * bulletImage.naturalHeight) / frameWidth
           const frame = bullet.animation
             ? Math.floor(elapsed / bullet.animation.timeForFrame) %
               bullet.animation.frames
             : 0
           context.save()
-          context.translate(
-            start.x + (finish.x - start.x) * progress,
-            start.y + (finish.y - start.y) * progress,
+          context.translate(bulletX, bulletY)
+          context.rotate(
+            Math.atan2(
+              segmentEnd.y - segmentStart.y,
+              segmentEnd.x - segmentStart.x,
+            ),
           )
-          context.rotate(Math.atan2(finish.y - start.y, finish.x - start.x))
           context.drawImage(
             bulletImage,
             frame * frameWidth,

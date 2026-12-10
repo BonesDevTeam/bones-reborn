@@ -9,6 +9,13 @@ export const mockBullets: Record<string, BulletConfig> = {
     size: 1.2,
     animation: { frames: 7, timeForFrame: 70 },
   },
+  dynamiteFlip: {
+    name: 'dynamiteFlip',
+    image: '/assets/Animation/Bullets/Images/dynamiteFlip.png',
+    timePerCell: 130,
+    size: 1.2,
+    animation: { frames: 6, timeForFrame: 75 },
+  },
   pistolBullet: {
     name: 'pistolBullet',
     image: '/assets/Animation/Bullets/Images/pistolBullet.png',

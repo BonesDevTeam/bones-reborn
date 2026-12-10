@@ -44,6 +44,19 @@ body {
     linear-gradient(145deg, #14677e 0%, #0b4a67 55%, #06324a 100%);
 }
 
+.game-version {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  z-index: 60;
+  color: rgb(255 255 255 / 70%);
+  font-size: 0.65rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+  pointer-events: none;
+}
+
 .game-error {
   position: fixed;
   right: 1rem;

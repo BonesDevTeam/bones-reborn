@@ -6,7 +6,14 @@ const chest = {
   chest: {
     mode: 'random' as const,
     itemCount: 3,
-    possibleItems: ['mineInstaller', 'medkit', 'rifle', 'chicken', 'rumBottle'],
+    possibleItems: [
+      'mineInstaller',
+      'core',
+      'medkit',
+      'rifle',
+      'chicken',
+      'rumBottle',
+    ],
     canInspect: true,
   },
 }

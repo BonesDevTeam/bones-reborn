@@ -4,6 +4,7 @@ import Boxes from '../Boxes/Boxes'
 import Mine from '../Mine/Mine'
 import Stairs from '../Stairs/Stairs'
 import Chest from '../Chest/Chest'
+import Core from '../Core/Core'
 import randomElement from '../../../lib/randomElement/randomElement'
 import type StaticObject from './StaticObject'
 import type { ChestConfig, StaticApiData, StaticData } from './types'
@@ -22,6 +23,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Stairs(data)
     case 'chest':
       return new Chest(data)
+    case 'core':
+      return new Core(data)
     default:
       throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
   }

@@ -6,6 +6,8 @@ import type { Point, View } from '../../shared/types'
 export interface ShotEffect {
   from: Point
   to: Point
+  flightPath?: Point[]
+  bounce?: boolean
   reactionCenters?: Point[]
   bullet?: BulletConfig
   reaction: ReactionConfig

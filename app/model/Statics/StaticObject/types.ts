@@ -1,6 +1,13 @@
 import type { Point } from '../../../shared/types'
 
-export type StaticType = 'box' | 'stairs' | 'barrel' | 'boxes' | 'mine' | 'chest'
+export type StaticType =
+  | 'box'
+  | 'stairs'
+  | 'barrel'
+  | 'boxes'
+  | 'mine'
+  | 'chest'
+  | 'core'
 export type DamagedStaticState = 'full' | 'half' | 'zero'
 
 export type ChestConfig =
@@ -41,6 +48,7 @@ export interface StaticData {
   movementPenalty: number
   currentHp?: number
   chest?: ChestData
+  fuseTurnsRemaining?: number
 }
 
 export interface StaticSlot {

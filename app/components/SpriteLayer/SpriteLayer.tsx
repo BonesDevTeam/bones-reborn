@@ -68,6 +68,7 @@ export default function SpriteLayer({
       spriteSize: number,
       renderScale: number,
       kind: 'hostile' | 'interactable',
+      shouldCache = true,
     ) => {
       if (highlightedImageScale !== renderScale) {
         highlightedImages.clear()
@@ -75,8 +76,10 @@ export default function SpriteLayer({
       }
 
       const key = `${kind}:${image.src}:${spriteSize}`
-      const cached = highlightedImages.get(key)
-      if (cached) return cached
+      if (shouldCache) {
+        const cached = highlightedImages.get(key)
+        if (cached) return cached
+      }
 
       const pixelSize = spriteSize * renderScale
       const outlineSize = Math.max(1, spriteSize * 0.035) * renderScale
@@ -91,7 +94,24 @@ export default function SpriteLayer({
       }
 
       if (kind === 'hostile') {
-        imageContext.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
+        for (let ring = 1; ring <= 5; ring += 1) {
+          imageContext.globalAlpha = 0.55 / ring
+          for (let step = 0; step < 16; step += 1) {
+            const angle = (step * Math.PI) / 8
+            imageContext.drawImage(
+              image,
+              padding + Math.cos(angle) * outlineSize * ring,
+              padding + Math.sin(angle) * outlineSize * ring,
+              pixelSize,
+              pixelSize,
+            )
+          }
+        }
+        imageContext.globalAlpha = 1
+        imageContext.globalCompositeOperation = 'source-in'
+        imageContext.fillStyle = '#ff3030'
+        imageContext.fillRect(0, 0, canvas.width, canvas.height)
+        imageContext.globalCompositeOperation = 'source-over'
       } else {
         for (let step = 0; step < 16; step += 1) {
           const angle = (step * Math.PI) / 8
@@ -110,7 +130,7 @@ export default function SpriteLayer({
       }
       imageContext.drawImage(image, padding, padding, pixelSize, pixelSize)
       const result = { canvas, padding: padding / renderScale }
-      highlightedImages.set(key, result)
+      if (shouldCache) highlightedImages.set(key, result)
       return result
     }
 
@@ -223,9 +243,13 @@ export default function SpriteLayer({
                 : null
             if (highlight) {
               const renderScale = pixelRatio * camera.scale
-              const cached = teleport
-                ? null
-                : getHighlightedImage(image, spriteSize, renderScale, highlight)
+              const cached = getHighlightedImage(
+                image,
+                spriteSize,
+                renderScale,
+                highlight,
+                !teleport,
+              )
               if (cached) {
                 context.drawImage(
                   cached.canvas,
@@ -234,12 +258,6 @@ export default function SpriteLayer({
                   cached.canvas.width / renderScale,
                   cached.canvas.height / renderScale,
                 )
-              } else if (sprite.hostile) {
-                context.save()
-                const outlineSize = Math.max(1, spriteSize * 0.035)
-                context.filter = `drop-shadow(0 0 ${outlineSize}px #ff3030) drop-shadow(0 0 ${outlineSize}px #ff3030)`
-                context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
-                context.restore()
               } else {
                 context.drawImage(image, spriteX, spriteY, spriteSize, spriteSize)
               }

@@ -10,6 +10,7 @@ export default abstract class StaticObject {
   maxHp?: number
   movementPenalty: number
   currentHp?: number
+  fuseTurnsRemaining?: number
 
   constructor({
     name,
@@ -20,6 +21,7 @@ export default abstract class StaticObject {
     maxHp,
     movementPenalty,
     currentHp,
+    fuseTurnsRemaining,
   }: StaticData) {
     this.name = name
     this.displayName = displayName
@@ -28,6 +30,7 @@ export default abstract class StaticObject {
     this.size = size ?? 1
     this.maxHp = maxHp
     this.movementPenalty = movementPenalty
+    this.fuseTurnsRemaining = fuseTurnsRemaining
     if (maxHp === undefined && currentHp !== undefined) {
       throw new Error(`Static object "${name}" has current HP but no max HP.`)
     }
@@ -64,6 +67,9 @@ export default abstract class StaticObject {
       ...(this.maxHp === undefined
         ? {}
         : { maxHp: this.maxHp, currentHp: this.currentHp }),
+      ...(this.fuseTurnsRemaining === undefined
+        ? {}
+        : { fuseTurnsRemaining: this.fuseTurnsRemaining }),
     }
   }
 }

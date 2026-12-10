@@ -6,6 +6,7 @@ import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
+import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
@@ -30,6 +31,7 @@ import {
   endTurn,
   getItemBlockReason,
   getChestBlockReason,
+  getCoreBounceTargets,
   getMoveTarget,
   getShotTargets,
   getStaticInstallerPlacementTargets,
@@ -42,8 +44,12 @@ import {
   setPlayers,
   setStatics,
   useHealingItem,
+  throwCore,
 } from '../../store/gameSlice/gameSlice'
-import { mockReactions } from '../../api/animations/mockAnimations'
+import {
+  mockBullets,
+  mockReactions,
+} from '../../api/animations/mockAnimations'
 import type { AppDispatch, RootState } from '../../store/store'
 import type { Point } from '../../shared/types'
 import type { ShotTarget } from '../../store/gameSlice/gameSlice'
@@ -71,7 +77,7 @@ const FOLLOW_MARGIN = 0.25
 const TAP_DISTANCE = 6
 const LONG_PRESS_MS = 450
 const STAIRS_ANIMATION_PHASE_MS = 350
-const AI_ACTION_DELAY_MS = 350
+const AI_ACTION_DELAY_MS = 125
 const BOARDING_BOT_NAME = 'sailor'
 
 type SpawnStrategy = 'random' | 'map'
@@ -191,6 +197,9 @@ export default function GameField({
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
+  const livingBotCount = slots.filter(
+    (slot) => slot.controller === 'ai' && slot.data.lives > 0,
+  ).length
   const activeItemData =
     currentPlayerSlot && game.activeItemIndex !== null
       ? currentPlayerSlot.data.inventory[game.activeItemIndex]
@@ -211,7 +220,7 @@ export default function GameField({
   const aiEscapeStairsTargetRef = useRef<Point | null>(null)
   const [isRotated, setIsRotated] = useState(false)
   const staticSprites = useMemo<Sprite[]>(() => {
-    const targets = getShotTargets(game)
+    const targets = isAiTurn ? [] : getShotTargets(game)
 
     const sprites = staticSlots.map((slot) => {
       const target = targets.find(
@@ -248,9 +257,9 @@ export default function GameField({
         placementMarker: true,
       })),
     ]
-  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates])
+  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, isAiTurn])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
-    const targets = getShotTargets(game)
+    const targets = isAiTurn ? [] : getShotTargets(game)
     const otherPlayerSprites: Sprite[] = []
     const currentPlayerSprites: Sprite[] = []
 
@@ -268,6 +277,7 @@ export default function GameField({
         hostile: slot.controller === 'ai',
         highlighted:
           index === currentIndex &&
+          slot.controller !== 'ai' &&
           stairsAnimation?.playerIndex !== index,
         target: target
           ? target.kind === 'static'
@@ -304,7 +314,7 @@ export default function GameField({
     })
 
     return { otherPlayerSprites, currentPlayerSprites }
-  }, [slots, players, currentIndex, game, stairsAnimation, dispatch])
+  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, isAiTurn])
   const worldSprites = useMemo(
     () => [...staticSprites, ...otherPlayerSprites, ...currentPlayerSprites],
     [staticSprites, otherPlayerSprites, currentPlayerSprites],
@@ -354,6 +364,91 @@ export default function GameField({
     }
   }
 
+  const throwCoreAt = (target: Point) => {
+    const state = store.getState().game
+    const slot = state.players[state.currentPlayerIndex]
+    const itemIndex = state.activeItemIndex
+    const itemData =
+      itemIndex === null ? undefined : slot?.data.inventory[itemIndex]
+    if (!slot || itemIndex === null || !itemData) return
+
+    const item = createItemFromJSON(itemData)
+    if (!(item instanceof CoreThrower)) return
+
+    const isValidTarget = getStaticInstallerPlacementTargets(state, itemIndex).some(
+      (candidate) => candidate.x === target.x && candidate.y === target.y,
+    )
+    if (!isValidTarget) {
+      showMessage('Тут не можна встановити об’єкт', { type: 'error' })
+      return
+    }
+
+    const data = staticTemplates.core
+    if (!data) {
+      showMessage('Не вдалося завантажити дані ядра', { type: 'error' })
+      return
+    }
+
+    const fieldSize = state.fieldSize
+    if (!fieldSize) return
+    const occupied = new Set([
+      ...state.statics.map(
+        ({ position }) => `${position.x},${position.y}`,
+      ),
+      ...state.players
+        .filter((player) => player.data.lives > 0 && !player.isRespawning)
+        .map(({ position }) => `${position.x},${position.y}`),
+    ])
+    let landing = { ...target }
+    for (let scatter = 0; scatter < 3; scatter += 1) {
+      const direction = Math.floor(Math.random() * 9)
+      const candidate = {
+        x: landing.x + (direction % 3) - 1,
+        y: landing.y + Math.floor(direction / 3) - 1,
+      }
+      const isInside =
+        candidate.x >= 0 &&
+        candidate.y >= 0 &&
+        candidate.x < fieldSize.columns &&
+        candidate.y < fieldSize.rows
+      if (isInside && !occupied.has(`${candidate.x},${candidate.y}`)) {
+        landing = candidate
+      }
+    }
+
+    const bounce = randomElement(getCoreBounceTargets(state, landing))
+    const destination = bounce ?? landing
+    const livingPlayers = state.players.filter(
+      (player) => player.data.lives > 0,
+    ).length
+    const rounds = Math.floor(Math.random() * 3) + 1
+    dispatch(setBusy(true))
+    setEffect({
+      from: slot.position,
+      to: destination,
+      flightPath: bounce
+        ? [slot.position, landing, bounce]
+        : [slot.position, landing],
+      bounce: !!bounce,
+      bullet: mockBullets.dynamiteFlip,
+      reaction: mockReactions.airPoof,
+      onImpact: () =>
+        dispatch(
+          throwCore({
+            target,
+            landing,
+            position: destination,
+            data,
+            fuseTurnsRemaining: livingPlayers * rounds,
+          }),
+        ),
+      onDone: () => {
+        setEffect(null)
+        dispatch(setBusy(false))
+      },
+    })
+  }
+
   const handleTap = (clientX: number, clientY: number) => {
     const slot = game.players[currentIndex]
     if (!slot || game.isBusy || slot.controller === 'ai') return
@@ -366,7 +461,11 @@ export default function GameField({
           (target) => target.x === cell.x && target.y === cell.y,
         )
       ) {
-        installStaticAt(cell, activeItem.staticType)
+        if (activeItem instanceof CoreThrower) {
+          throwCoreAt(cell)
+        } else {
+          installStaticAt(cell, activeItem.staticType)
+        }
       } else {
         showMessage('Тут не можна встановити об’єкт', { type: 'error' })
       }
@@ -707,7 +806,11 @@ export default function GameField({
       stage.clientHeight,
     )
     revealPoints(
-      [slot.position, ...getShotTargets(state).map(({ position }) => position)].map(
+      [
+        slot.position,
+        ...getShotTargets(state).map(({ position }) => position),
+        ...getStaticInstallerPlacementTargets(state),
+      ].map(
         (point) => ({
           x: geometry.gridX + (point.x + 0.5) * geometry.cellSize,
           y: geometry.gridY + (point.y + 0.5) * geometry.cellSize,
@@ -1031,6 +1134,20 @@ export default function GameField({
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
         )}
       </div>
+      {config && slots.length > 0 && mode === 'boarding' && (
+        <div
+          className="game-bot-count"
+          role="status"
+          aria-label={`Живих ботів: ${livingBotCount}`}
+        >
+          <img
+            src="/assets/Modes/Icons/playersToLive.png"
+            alt=""
+            draggable={false}
+          />
+          <span>{livingBotCount}</span>
+        </div>
+      )}
       {config && (
         <button
           type="button"

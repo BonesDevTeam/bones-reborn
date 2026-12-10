@@ -22,9 +22,34 @@
   transform: rotate(90deg);
 }
 
-.game-rotate {
+.game-bot-count {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 3rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 0.5rem;
+  background: rgb(12 18 39 / 82%);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.game-bot-count img {
+  width: 2.4rem;
+  height: 2.4rem;
+  object-fit: contain;
+}
+
+.game-rotate {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 1rem);
   right: max(0.75rem, env(safe-area-inset-right));
   z-index: 20;
   display: grid;

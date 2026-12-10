@@ -6,6 +6,7 @@ import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Armor from '../../model/Items/Armor/Armor'
+import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -16,6 +17,7 @@ import type {
   StaticType,
 } from '../../model/Statics/StaticObject/types'
 import Mine from '../../model/Statics/Mine/Mine'
+import Core from '../../model/Statics/Core/Core'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import Chest from '../../model/Statics/Chest/Chest'
 import type { Point } from '../../shared/types'
@@ -225,12 +227,27 @@ export function getStaticInstallerPlacementTargets(
   )
 }
 
+export function getCoreBounceTargets(state: GameState, landing: Point): Point[] {
+  const offsets = [
+    { x: -1, y: -1 },
+    { x: 0, y: -1 },
+    { x: 1, y: -1 },
+    { x: -1, y: 0 },
+    { x: 1, y: 0 },
+    { x: -1, y: 1 },
+    { x: 0, y: 1 },
+    { x: 1, y: 1 },
+  ]
+  return getStaticPlacementTargets(state, landing, offsets)
+}
+
 function detonateMineAt(
   state: GameState,
   center: Point,
   random: () => number,
 ): void {
-  if (!state.fieldSize) return
+  const fieldSize = state.fieldSize
+  if (!fieldSize) return
 
   const pendingCenters = [center]
   const queuedCenters = new Set([`${center.x},${center.y}`])
@@ -259,7 +276,7 @@ function detonateMineAt(
     )
 
     const blastCells = new Set(
-      Mine.getBlastCells(blastCenter, state.fieldSize).map((cell) =>
+      Mine.getBlastCells(blastCenter, fieldSize).map((cell) =>
         `${cell.x},${cell.y}`,
       ),
     )
@@ -313,6 +330,83 @@ function detonateMineAt(
   endTurnIfCurrentPlayerUnavailable(state)
 }
 
+function detonateTimedCores(
+  state: GameState,
+  random: () => number,
+): void {
+  const fieldSize = state.fieldSize
+  if (!fieldSize) return
+
+  const expiredCores: Point[] = []
+  state.statics.forEach((slot) => {
+    if (slot.data.type !== 'core') return
+    const remaining = slot.data.fuseTurnsRemaining
+    if (remaining === undefined) {
+      throw new Error('A core static must have a fuse timer.')
+    }
+    if (remaining <= 1) {
+      expiredCores.push({ ...slot.position })
+      slot.data.fuseTurnsRemaining = 0
+      return
+    }
+    slot.data.fuseTurnsRemaining = remaining - 1
+  })
+
+  if (!expiredCores.length) return
+
+  state.statics = state.statics.filter(
+    (slot) =>
+      slot.data.type !== 'core' ||
+      slot.data.fuseTurnsRemaining !== 0,
+  )
+
+  expiredCores.forEach((center) => {
+    const blastCells = new Set(
+      Core.getBlastCells(center, fieldSize).map(({ x, y }) => `${x},${y}`),
+    )
+    const isInBlast = (position: Point) =>
+      blastCells.has(`${position.x},${position.y}`)
+
+    state.players.forEach((slot) => {
+      if (
+        slot.data.lives <= 0 ||
+        slot.isRespawning ||
+        !isInBlast(slot.position)
+      ) {
+        return
+      }
+
+      const player = Player.fromJSON(slot.data)
+      const bodyPart = Core.getPlayerDamageBodyPart(random)
+      const wasFatal = player.takeDamage(bodyPart, Core.PLAYER_DAMAGE)
+      if (wasFatal && player.lives > 0) slot.isRespawning = true
+      slot.data = player.toJSON()
+    })
+
+    state.statics.forEach((slot) => {
+      if (!isInBlast(slot.position)) return
+
+      const object = createStaticFromJSON(slot.data)
+      if (object.currentHp === undefined) return
+      const damage =
+        Core.MIN_STATIC_DAMAGE +
+        Math.floor(
+          random() *
+            (Core.MAX_STATIC_DAMAGE - Core.MIN_STATIC_DAMAGE + 1),
+        )
+      object.takeDamage(damage)
+      slot.data = object.toJSON()
+    })
+  })
+
+  state.explosionEffect = {
+    centers: expiredCores,
+    reaction: Core.BLAST_REACTION,
+  }
+  state.isBusy = true
+  endTurnIfCurrentPlayerUnavailable(state)
+}
+
 // The first player or shot-blocking static in each firing direction is a target.
 export function getShotTargets(
   state: GameState,
@@ -357,7 +451,7 @@ export function getShotTargets(
   })
 }
 
-function advanceTurn(state: GameState): void {
+function advanceTurn(state: GameState, random: () => number = Math.random): void {
   state.activeItemIndex = null
   let nextIndex: number | null = null
   for (let offset = 1; offset <= state.players.length; offset += 1) {
@@ -380,6 +474,7 @@ function advanceTurn(state: GameState): void {
   player.resetMovePoints()
   player.refillItems()
   slot.data = player.toJSON()
+  detonateTimedCores(state, random)
 }
 
 function endTurnIfCurrentPlayerUnavailable(state: GameState): void {
@@ -540,7 +635,9 @@ const gameSlice = createSlice({
       }
 
       const item = createItemFromJSON(slot.data.inventory[itemIndex])
-      if (!(item instanceof StaticInstaller)) return
+      if (!(item instanceof StaticInstaller) || item instanceof CoreThrower) {
+        return
+      }
       if (data.type !== item.staticType) {
         throw new Error(
           `Cannot install static "${data.type}" with item "${item.name}".`,
@@ -559,6 +656,83 @@ const gameSlice = createSlice({
       slot.data = { ...player.toJSON(), inventory }
       state.activeItemIndex = null
       state.statics.push({ data, position })
+    },
+    throwCore(
+      state,
+      action: PayloadAction<{
+        target: Point
+        landing: Point
+        position: Point
+        data: StaticData
+        fuseTurnsRemaining: number
+      }>,
+    ) {
+      const { target, landing, position, data, fuseTurnsRemaining } = action.payload
+      const slot = state.players[state.currentPlayerIndex]
+      const index = state.activeItemIndex
+      if (
+        !slot ||
+        index === null ||
+        !state.isBusy ||
+        data.type !== 'core' ||
+        fuseTurnsRemaining < 1
+      ) {
+        return
+      }
+
+      const item = createItemFromJSON(slot.data.inventory[index])
+      if (!(item instanceof CoreThrower) || getItemBlockReason(state, index)) {
+        return
+      }
+
+      const placementState = { ...state, isBusy: false }
+      if (
+        !getStaticInstallerPlacementTargets(placementState, index).some(
+          (candidate) => isSameCell(candidate, target),
+        )
+      ) {
+        return
+      }
+
+      const isAvailableCell = (candidate: Point) =>
+        !!state.fieldSize &&
+        candidate.x >= 0 &&
+        candidate.y >= 0 &&
+        candidate.x < state.fieldSize.columns &&
+        candidate.y < state.fieldSize.rows &&
+        !state.players.some(
+          (other) =>
+            other.data.lives > 0 &&
+            !other.isRespawning &&
+            isSameCell(other.position, candidate),
+        ) &&
+        !state.statics.some((other) => isSameCell(other.position, candidate))
+      if (!isAvailableCell(landing)) return
+
+      const bounceTargets = getCoreBounceTargets(placementState, landing)
+      if (
+        bounceTargets.length
+          ? !bounceTargets.some((candidate) => isSameCell(candidate, position))
+          : !isSameCell(landing, position)
+      ) {
+        return
+      }
+
+      const player = Player.fromJSON(slot.data)
+      player.spendMovePoints(item.stats.useCost + player.itemUseWoundPenalty)
+      item.spendCharge()
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
+          : slot.data.inventory.map((itemData, itemIndex) =>
+              itemIndex === index ? item.toJSON() : itemData,
+            )
+      slot.data = { ...player.toJSON(), inventory }
+      state.activeItemIndex = null
+      state.statics.push({
+        data: { ...data, fuseTurnsRemaining },
+        position,
+      })
     },
     selectItem(state, action: PayloadAction<number | null>) {
       if (state.isBusy) return
@@ -743,6 +917,7 @@ export const {
   clearExplosionEffect,
   clearMovementRestorationEffect,
   installStatic,
+  throwCore,
   openChest,
   equipArmor,
   applyShot,
