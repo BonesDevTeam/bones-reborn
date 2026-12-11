@@ -22,6 +22,7 @@ export interface GameState {
   players: PlayerSlot[]
   statics: StaticSlot[]
   currentPlayerIndex: number
+  turnNumber: number
   // Index into the current player's inventory; null when no item is selected.
   activeItemIndex: number | null
   // True while an animation plays; input is ignored.

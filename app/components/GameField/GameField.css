@@ -47,6 +47,12 @@
   object-fit: contain;
 }
 
+.game-turn-count {
+  padding-left: 0.6rem;
+  border-left: 1px solid rgb(255 255 255 / 35%);
+  white-space: nowrap;
+}
+
 .game-rotate {
   position: fixed;
   top: calc(max(0.75rem, env(safe-area-inset-top)) + 1rem);

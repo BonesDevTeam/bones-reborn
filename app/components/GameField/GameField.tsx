@@ -1182,7 +1182,7 @@ export default function GameField({
         <div
           className="game-bot-count"
           role="status"
-          aria-label={`Живих ботів: ${livingBotCount}`}
+          aria-label={`Живих ботів: ${livingBotCount}. Хід: ${game.turnNumber}`}
         >
           <img
             src="/assets/Modes/Icons/playersToLive.png"
@@ -1190,6 +1190,7 @@ export default function GameField({
             draggable={false}
           />
           <span>{livingBotCount}</span>
+          <span className="game-turn-count">Хід {game.turnNumber}</span>
         </div>
       )}
       {config && (

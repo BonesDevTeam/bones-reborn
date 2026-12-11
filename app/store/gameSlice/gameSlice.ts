@@ -31,6 +31,7 @@ const initialState: GameState = {
   players: [],
   statics: [],
   currentPlayerIndex: 0,
+  turnNumber: 1,
   activeItemIndex: null,
   isBusy: false,
   fieldSize: null,
@@ -519,6 +520,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   if (nextIndex === null) return
 
   state.currentPlayerIndex = nextIndex
+  state.turnNumber += 1
   const slot = state.players[state.currentPlayerIndex]
   if (slot.isRespawning) {
     slot.position = { ...slot.spawnPosition }
@@ -557,6 +559,7 @@ const gameSlice = createSlice({
         0,
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
+      state.turnNumber = 1
       state.activeItemIndex = null
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
