@@ -519,8 +519,8 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   }
   if (nextIndex === null) return
 
+  if (nextIndex <= state.currentPlayerIndex) state.turnNumber += 1
   state.currentPlayerIndex = nextIndex
-  state.turnNumber += 1
   const slot = state.players[state.currentPlayerIndex]
   if (slot.isRespawning) {
     slot.position = { ...slot.spawnPosition }
