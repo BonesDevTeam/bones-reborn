@@ -4,10 +4,14 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
 import fetchJson from '../../lib/fetchJson/fetchJson'
+import randomElement from '../../lib/randomElement/randomElement'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
 import './GameMenu.css'
 
 type CharacterOption = Pick<PlayerApiData, 'name' | 'displayName' | 'image'>
+
+const RANDOM_PLAYER = Symbol('random-player')
+type PlayerChoice = string | typeof RANDOM_PLAYER | null
 
 const MAP_OPTIONS = [
   { id: 'ship', label: 'Палуба корсара' },
@@ -32,7 +36,7 @@ export default function GameMenu({
   const [botCount, setBotCount] = useState('8')
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [characterError, setCharacterError] = useState<string | null>(null)
-  const [playerNames, setPlayerNames] = useState<(string | null)[]>([
+  const [playerNames, setPlayerNames] = useState<PlayerChoice[]>([
     'sailor',
     'cook',
     null,
@@ -76,8 +80,9 @@ export default function GameMenu({
   const adjustPlayer = (slotIndex: number, amount: number) => {
     if (!characters.length) return
 
-    const choices: (string | null)[] = [
+    const choices: PlayerChoice[] = [
       null,
+      RANDOM_PLAYER,
       ...characters.map(({ name }) => name),
     ]
     const currentIndex = choices.indexOf(playerNames[slotIndex] ?? null)
@@ -101,7 +106,12 @@ export default function GameMenu({
       mode,
       fieldId,
       botCount: Number(botCount),
-      playerNames: [...playerNames],
+      playerNames: playerNames.map((name) => {
+        if (name !== RANDOM_PLAYER) return name
+        const character = randomElement(characters)
+        if (!character) throw new Error('Немає персонажів для випадкового вибору.')
+        return character.name
+      }),
     })
   }
 
@@ -200,7 +210,9 @@ export default function GameMenu({
                       {character ? (
                         <img src={character.image} alt="" draggable={false} />
                       ) : (
-                        <span aria-hidden="true">—</span>
+                        <span aria-hidden="true">
+                          {playerName === RANDOM_PLAYER ? '?' : '—'}
+                        </span>
                       )}
                     </span>
                     <span className="game-menu-player-choice">
@@ -214,7 +226,9 @@ export default function GameMenu({
                         <span aria-hidden="true">←</span>
                       </button>
                       <span>
-                        {character?.displayName ?? 'Не грає'}
+                        {playerName === RANDOM_PLAYER
+                          ? 'Випадковий'
+                          : character?.displayName ?? 'Не грає'}
                       </span>
                       <button
                         type="button"
