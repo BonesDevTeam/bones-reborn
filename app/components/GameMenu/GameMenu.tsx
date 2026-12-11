@@ -1,14 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
+import fetchJson from '../../lib/fetchJson/fetchJson'
+import type { PlayerApiData } from '../../model/Characters/Player/types'
 import './GameMenu.css'
+
+type CharacterOption = Pick<PlayerApiData, 'name' | 'displayName' | 'image'>
+
+const MAP_OPTIONS = [
+  { id: 'ship', label: 'Палуба корсара' },
+  { id: 'paw', label: 'Лапа' },
+  { id: 'center', label: 'Центр' },
+]
 
 export interface GameSetup {
   mode: string
   fieldId: string
   botCount: number
+  playerNames: (string | null)[]
 }
 
 export default function GameMenu({
@@ -19,7 +30,32 @@ export default function GameMenu({
   const [fieldId, setFieldId] = useState('ship')
   const [mode, setMode] = useState<string | null>(null)
   const [botCount, setBotCount] = useState('8')
+  const [characters, setCharacters] = useState<CharacterOption[]>([])
+  const [characterError, setCharacterError] = useState<string | null>(null)
+  const [playerNames, setPlayerNames] = useState<(string | null)[]>([
+    'sailor',
+    'cook',
+    null,
+    null,
+  ])
   const numericBotCount = Number(botCount)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetchJson<CharacterOption[]>('/api/characters/players', controller.signal)
+      .then(setCharacters)
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'AbortError') return
+        setCharacterError(
+          error instanceof Error
+            ? error.message
+            : 'Не вдалося завантажити персонажів.',
+        )
+      })
+
+    return () => controller.abort()
+  }, [])
 
   const adjustBotCount = (amount: number) => {
     setBotCount((current) => {
@@ -29,10 +65,44 @@ export default function GameMenu({
     })
   }
 
+  const adjustMap = (amount: number) => {
+    const currentIndex = MAP_OPTIONS.findIndex(({ id }) => id === fieldId)
+    const nextIndex =
+      (currentIndex + amount + MAP_OPTIONS.length) % MAP_OPTIONS.length
+    setFieldId(MAP_OPTIONS[nextIndex].id)
+  }
+  const selectedMap = MAP_OPTIONS.find(({ id }) => id === fieldId)
+
+  const adjustPlayer = (slotIndex: number, amount: number) => {
+    if (!characters.length) return
+
+    const choices: (string | null)[] = [
+      null,
+      ...characters.map(({ name }) => name),
+    ]
+    const currentIndex = choices.indexOf(playerNames[slotIndex] ?? null)
+    const nextIndex =
+      (currentIndex + amount + choices.length) % choices.length
+    const nextName = choices[nextIndex]
+
+    setPlayerNames((current) =>
+      current.map((name, index) =>
+        index === slotIndex ? nextName ?? null : name,
+      ),
+    )
+  }
+
   const startGame = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (mode === null) return
-    onStart({ mode, fieldId, botCount: Number(botCount) })
+    if (mode === null || !playerNames.some(Boolean) || characters.length === 0) {
+      return
+    }
+    onStart({
+      mode,
+      fieldId,
+      botCount: Number(botCount),
+      playerNames: [...playerNames],
+    })
   }
 
   return (
@@ -54,21 +124,34 @@ export default function GameMenu({
         </div>
       ) : (
         <form className="game-menu-form" onSubmit={startGame}>
-          <MapPreview fieldId={fieldId} />
-          <div className="game-menu-settings">
-            <h2>Абордаж</h2>
-            <label>
-              <span>Карта</span>
-              <select
-                value={fieldId}
-                onChange={(event) => setFieldId(event.target.value)}
+          <div className="game-menu-map-section">
+            <h2 className="game-menu-mode-title">Абордаж</h2>
+            <MapPreview fieldId={fieldId} />
+            <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
+              <button
+                type="button"
+                className="game-menu-arrow-button"
+                aria-label="Попередня карта"
+                onClick={() => adjustMap(-1)}
               >
-                <option value="ship">Палуба корсара</option>
-                <option value="paw">Лапа</option>
-              </select>
-            </label>
+                <span aria-hidden="true">←</span>
+              </button>
+              <span className="game-menu-map-name" aria-live="polite">
+                {selectedMap?.label ?? MAP_OPTIONS[0].label}
+              </span>
+              <button
+                type="button"
+                className="game-menu-arrow-button"
+                aria-label="Наступна карта"
+                onClick={() => adjustMap(1)}
+              >
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+          <div className="game-menu-settings">
             <label>
-              <span>Кількість ботів</span>
+              <span>Ворожа команда</span>
               <div className="game-menu-number-control">
                 <button
                   type="button"
@@ -85,7 +168,7 @@ export default function GameMenu({
                   max="20"
                   step="1"
                   required
-                  aria-label="Кількість ботів, від 1 до 20"
+                  aria-label="Кількість ботів у ворожій команді, від 1 до 20"
                   value={botCount}
                   onChange={(event) => setBotCount(event.target.value)}
                 />
@@ -100,10 +183,77 @@ export default function GameMenu({
               </div>
               <span className="game-menu-field-hint">Від 1 до 20</span>
             </label>
-            <div className="game-menu-actions">
-              <button type="button" onClick={() => setMode(null)}>Назад</button>
-              <button type="submit">Почати гру</button>
+          </div>
+          <section className="game-menu-players" aria-labelledby="team-two-title">
+            <h2 id="team-two-title">Команда</h2>
+            <div className="game-menu-player-grid">
+              {playerNames.map((playerName, index) => {
+                const character = characters.find(
+                  ({ name }) => name === playerName,
+                )
+                return (
+                  <div className="game-menu-player-slot" key={index}>
+                    <span className="game-menu-player-name">
+                      Гравець {index + 1}
+                    </span>
+                    <span className="game-menu-player-image">
+                      {character ? (
+                        <img src={character.image} alt="" draggable={false} />
+                      ) : (
+                        <span aria-hidden="true">—</span>
+                      )}
+                    </span>
+                    <span className="game-menu-player-choice">
+                      <button
+                        type="button"
+                        className="game-menu-arrow-button"
+                        aria-label={`Попередній персонаж для гравця ${index + 1}`}
+                        disabled={characters.length === 0}
+                        onClick={() => adjustPlayer(index, -1)}
+                      >
+                        <span aria-hidden="true">←</span>
+                      </button>
+                      <span>
+                        {character?.displayName ?? 'Не грає'}
+                      </span>
+                      <button
+                        type="button"
+                        className="game-menu-arrow-button"
+                        aria-label={`Наступний персонаж для гравця ${index + 1}`}
+                        disabled={characters.length === 0}
+                        onClick={() => adjustPlayer(index, 1)}
+                      >
+                        <span aria-hidden="true">→</span>
+                      </button>
+                    </span>
+                  </div>
+                )
+              })}
             </div>
+            {characterError && (
+              <p className="game-menu-error" role="alert">
+                {characterError}
+              </p>
+            )}
+            {!characterError && characters.length === 0 && (
+              <p className="game-menu-field-hint">Завантаження персонажів…</p>
+            )}
+            {!playerNames.some(Boolean) && (
+              <p className="game-menu-field-hint">
+                Щоб почати гру, оберіть хоча б одного персонажа.
+              </p>
+            )}
+          </section>
+          <div className="game-menu-actions">
+            <button type="button" onClick={() => setMode(null)}>Назад</button>
+            <button
+              type="submit"
+              disabled={
+                characters.length === 0 || !playerNames.some(Boolean)
+              }
+            >
+              Почати гру
+            </button>
           </div>
         </form>
       )}

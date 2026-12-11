@@ -7,6 +7,7 @@ export type ItemType =
   | 'chicken'
   | 'cleaver'
   | 'coreThrower'
+  | 'map'
   | 'medkit'
   | 'mineInstaller'
   | 'pistol'
@@ -17,7 +18,7 @@ export type MovementRestorerItemType = 'chicken'
 export type ArmorItemType = 'armor'
 export type WeaponItemType = Exclude<
   ItemType,
-  'armor' | 'medkit' | StaticInstallerItemType | MovementRestorerItemType
+  'armor' | 'map' | 'medkit' | StaticInstallerItemType | MovementRestorerItemType
 >
 
 export interface ItemStats {
@@ -124,6 +125,10 @@ export interface ArmorItemData extends Omit<ItemDataBase, 'stats'> {
   stats: ArmorItemStats
 }
 
+export interface MapItemData extends ItemDataBase {
+  type: 'map'
+}
+
 export interface StaticInstallerItemData extends ItemDataBase {
   type: StaticInstallerItemType
 }
@@ -133,4 +138,5 @@ export type ItemData =
   | HealingItemData
   | MovementRestorerItemData
   | ArmorItemData
+  | MapItemData
   | StaticInstallerItemData

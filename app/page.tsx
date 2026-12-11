@@ -15,6 +15,7 @@ export default function Home() {
           mode={setup.mode}
           fieldId={setup.fieldId}
           botCount={setup.botCount}
+          playerNames={setup.playerNames}
         />
       ) : (
         <GameMenu onStart={setSetup} />

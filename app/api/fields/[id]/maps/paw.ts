@@ -254,6 +254,8 @@ const cells: FieldCell[] = [
   { x: 15, y: 19, objects: [{ kind: 'static', name: 'box' }] },
   { x: 16, y: 19, objects: [{ kind: 'static', name: 'box' }] },
   { x: 19, y: 19, objects: [{ kind: 'static', name: 'box' }] },
+  { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
+  { x: 28, y: 1, objects: [{ kind: 'playerSpawn', name: 'cook' }] },
 ]
 
 const paw: FieldConfig = {

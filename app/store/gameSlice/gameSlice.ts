@@ -7,6 +7,7 @@ import Weapon from '../../model/Items/Weapon/Weapon'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Armor from '../../model/Items/Armor/Armor'
 import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
+import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -225,6 +226,59 @@ export function getStaticInstallerPlacementTargets(
     item.placementOffsets,
     item.blockedStaticTypes,
   )
+}
+
+export function getMapTeleportTargets(
+  state: GameState,
+  itemIndex: number | null = state.activeItemIndex,
+): Point[] {
+  const fieldSize = state.fieldSize
+  if (itemIndex === null || state.isBusy || !fieldSize) return []
+
+  const slot = state.players[state.currentPlayerIndex]
+  const itemData = slot?.data.inventory[itemIndex]
+  if (
+    !slot ||
+    slot.isRespawning ||
+    !itemData ||
+    getItemBlockReason(state, itemIndex)
+  ) {
+    return []
+  }
+
+  const item = createItemFromJSON(itemData)
+  if (!(item instanceof MapTeleport)) return []
+
+  const directions = [
+    { x: 0, y: -1 },
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+    { x: -1, y: 0 },
+  ]
+
+  return directions
+    .map(({ x, y }) => ({
+      x: slot.position.x + x * 3,
+      y: slot.position.y + y * 3,
+    }))
+    .filter(
+      (position) =>
+        position.x >= 0 &&
+        position.y >= 0 &&
+        position.x < fieldSize.columns &&
+        position.y < fieldSize.rows &&
+        !state.players.some(
+          (other) =>
+            other.data.lives > 0 &&
+            !other.isRespawning &&
+            isSameCell(other.position, position),
+        ) &&
+        !state.statics.some(
+          (object) =>
+            object.data.type !== 'stairs' &&
+            isSameCell(object.position, position),
+        ),
+    )
 }
 
 export function getCoreBounceTargets(state: GameState, landing: Point): Point[] {
@@ -519,11 +573,10 @@ const gameSlice = createSlice({
         state,
         action: PayloadAction<{
           delta: Point
-          teleportDestination?: Point
           explosionSeed: number
         }>,
       ) {
-        const { delta, teleportDestination } = action.payload
+        const { delta } = action.payload
         const target = getMoveTarget(state, delta)
         if (!target) return
 
@@ -533,20 +586,14 @@ const gameSlice = createSlice({
         const player = Player.fromJSON(slot.data)
         player.spendMovePoints(getMoveCost(state, target, player))
         slot.data = player.toJSON()
-        const validTeleportDestination =
-          teleportDestination &&
-          Stairs.isValidDestination(state, target, teleportDestination)
-            ? teleportDestination
-            : null
-        slot.position = validTeleportDestination ?? target
-        if (validTeleportDestination) state.isBusy = true
+        slot.position = target
         detonateMineAt(
           state,
           slot.position,
           createSeededRandom(action.payload.explosionSeed),
         )
       },
-      prepare(payload: { delta: Point; teleportDestination?: Point }) {
+      prepare(payload: { delta: Point }) {
         return {
           payload: {
             ...payload,
@@ -734,6 +781,60 @@ const gameSlice = createSlice({
         position,
       })
     },
+    useMapTeleport(
+      state,
+      action: PayloadAction<{ delta: Point }>,
+    ) {
+      const slot = state.players[state.currentPlayerIndex]
+      const index = state.activeItemIndex
+      if (!slot || index === null || state.isBusy) return
+
+      const itemData = slot.data.inventory[index]
+      if (!itemData) return
+      const item = createItemFromJSON(itemData)
+      if (!(item instanceof MapTeleport) || getItemBlockReason(state, index)) {
+        return
+      }
+
+      const destination = getMapTeleportTargets(state, index).find(
+        (position) =>
+          position.x === slot.position.x + action.payload.delta.x * 3 &&
+          position.y === slot.position.y + action.payload.delta.y * 3,
+      )
+      if (!destination) return
+
+      const player = Player.fromJSON(slot.data)
+      player.spendMovePoints(
+        item.stats.useCost + player.itemUseWoundPenalty,
+      )
+      item.spendCharge()
+      const inventory =
+        item.chargesPerGame === 0
+          ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
+          : slot.data.inventory.map((data, itemIndex) =>
+              itemIndex === index ? item.toJSON() : data,
+            )
+      slot.data = { ...player.toJSON(), inventory }
+      slot.position = destination
+      state.activeItemIndex = null
+    },
+    activateStairs(
+      state,
+      action: PayloadAction<{ playerIndex: number; destination: Point }>,
+    ) {
+      const { playerIndex, destination } = action.payload
+      const slot = state.players[playerIndex]
+      if (
+        state.isBusy ||
+        !slot ||
+        slot.data.lives <= 0 ||
+        slot.isRespawning ||
+        !Stairs.isValidDestination(state, slot.position, destination, playerIndex)
+      ) return
+
+      slot.position = destination
+      state.isBusy = true
+    },
     selectItem(state, action: PayloadAction<number | null>) {
       if (state.isBusy) return
 
@@ -912,12 +1013,14 @@ export const {
   setStatics,
   setFieldSize,
   movePlayer,
+  activateStairs,
   selectItem,
   setBusy,
   clearExplosionEffect,
   clearMovementRestorationEffect,
   installStatic,
   throwCore,
+  useMapTeleport,
   openChest,
   equipArmor,
   applyShot,

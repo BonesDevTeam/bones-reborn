@@ -7,6 +7,7 @@ import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
+import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
@@ -25,6 +26,7 @@ import type {
 } from '../../model/Statics/StaticObject/types'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import {
+  activateStairs,
   applyShot,
   clearExplosionEffect,
   clearMovementRestorationEffect,
@@ -32,6 +34,7 @@ import {
   getItemBlockReason,
   getChestBlockReason,
   getCoreBounceTargets,
+  getMapTeleportTargets,
   getMoveTarget,
   getShotTargets,
   getStaticInstallerPlacementTargets,
@@ -44,6 +47,7 @@ import {
   setPlayers,
   setStatics,
   useHealingItem,
+  useMapTeleport,
   throwCore,
 } from '../../store/gameSlice/gameSlice'
 import {
@@ -173,10 +177,12 @@ export default function GameField({
   mode,
   fieldId,
   botCount,
+  playerNames,
 }: {
   mode: string
   fieldId: string
   botCount: number
+  playerNames: (string | null)[]
 }) {
   const [config, setConfig] = useState<FieldConfig | null>(null)
   const dispatch = useDispatch<AppDispatch>()
@@ -248,6 +254,15 @@ export default function GameField({
             : undefined,
       }
     })
+    if (activeItem instanceof MapTeleport) {
+      return [
+        ...sprites,
+        ...getMapTeleportTargets(game).map((position) => ({
+          position,
+          placementMarker: true,
+        })),
+      ]
+    }
     if (!(activeItem instanceof StaticInstaller)) return sprites
 
     return [
@@ -455,6 +470,15 @@ export default function GameField({
 
     const cell = getCellAtClient(clientX, clientY)
     if (!cell) return
+    if (activeItem instanceof MapTeleport) {
+      const target = getMapTeleportTargets(game).find(
+        (position) => position.x === cell.x && position.y === cell.y,
+      )
+      if (target) {
+        teleportWithMap(target)
+      }
+      return
+    }
     if (activeItem instanceof StaticInstaller) {
       if (
         getStaticInstallerPlacementTargets(game).some(
@@ -652,28 +676,56 @@ export default function GameField({
     })
   }, [config, game.movementRestorationEffect, dispatch])
 
-  const startStairsTeleport = (
-    delta: Point,
-    entrance: Point,
-    destination: Point,
-  ) => {
-    if (game.players[currentIndex]?.controller === 'ai') {
-      aiEscapeStairsTargetRef.current = null
-    }
-    const id = stairsAnimationIdRef.current + 1
-    stairsAnimationIdRef.current = id
-    setStairsAnimation({
-      id,
-      playerIndex: currentIndex,
-      from: entrance,
-      to: destination,
-      startedAt: performance.now(),
-      isRising: false,
-    })
-    dispatch(movePlayer({ delta, teleportDestination: destination }))
+  const teleportWithMap = (target: Point) => {
+    const state = store.getState().game
+    const slot = state.players[state.currentPlayerIndex]
+    if (
+      !slot ||
+      !getMapTeleportTargets(state).some(
+        (position) => position.x === target.x && position.y === target.y,
+      )
+    ) return
+
+    dispatch(useMapTeleport({
+      delta: {
+        x: (target.x - slot.position.x) / 3,
+        y: (target.y - slot.position.y) / 3,
+      },
+    }))
   }
-  const startStairsTeleportRef = useRef(startStairsTeleport)
-  startStairsTeleportRef.current = startStairsTeleport
+
+  useEffect(() => {
+    const state = store.getState().game
+    if (!config || state.isBusy) return
+
+    for (const [playerIndex, slot] of state.players.entries()) {
+      if (slot.data.lives <= 0 || slot.isRespawning) continue
+      const onStairs = state.statics.some(
+        ({ data, position }) =>
+          data.type === 'stairs' &&
+          position.x === slot.position.x &&
+          position.y === slot.position.y,
+      )
+      if (!onStairs) continue
+
+      const destination = Stairs.getDestination(state, slot.position, playerIndex)
+      if (!destination) continue
+
+      dispatch(activateStairs({ playerIndex, destination }))
+      if (slot.controller === 'ai') aiEscapeStairsTargetRef.current = null
+      const id = stairsAnimationIdRef.current + 1
+      stairsAnimationIdRef.current = id
+      setStairsAnimation({
+        id,
+        playerIndex,
+        from: slot.position,
+        to: destination,
+        startedAt: performance.now(),
+        isRising: false,
+      })
+      break
+    }
+  }, [config, game, dispatch, store])
 
   useEffect(() => {
     if (
@@ -757,24 +809,7 @@ export default function GameField({
       const delta = movePlan.delta
       const destination = delta ? getMoveTarget(state, delta) : null
       if (delta && destination) {
-        const entersStairs = state.statics.some(
-          ({ data, position }) =>
-            data.type === 'stairs' &&
-            position.x === destination.x &&
-            position.y === destination.y,
-        )
-        const stairsDestination = entersStairs
-          ? Stairs.getDestination(state, destination)
-          : null
-        if (stairsDestination) {
-          startStairsTeleportRef.current(
-            delta,
-            destination,
-            stairsDestination,
-          )
-        } else {
-          dispatch(movePlayer({ delta }))
-        }
+        dispatch(movePlayer({ delta }))
         return
       }
 
@@ -809,6 +844,7 @@ export default function GameField({
       [
         slot.position,
         ...getShotTargets(state).map(({ position }) => position),
+        ...getMapTeleportTargets(state),
         ...getStaticInstallerPlacementTargets(state),
       ].map(
         (point) => ({
@@ -837,7 +873,7 @@ export default function GameField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, isRotated])
 
-  const currentPosition = stairsAnimation
+  const currentPosition = stairsAnimation?.playerIndex === currentIndex
     ? stairsAnimation.isRising
       ? stairsAnimation.to
       : stairsAnimation.from
@@ -921,9 +957,13 @@ export default function GameField({
               })),
           )
           const strategy = getSpawnStrategy(mode)
-          const humanSpawns = allSpawns.filter(
+          const mapPlayerSpawns = allSpawns.filter(
             ({ kind }) => kind === 'playerSpawn',
           )
+          const humanSpawns = mapPlayerSpawns.flatMap((spawn, index) => {
+            const name = playerNames[index]
+            return name ? [{ ...spawn, name }] : []
+          })
           const staticPlacements = field.cells.flatMap((cell) =>
             cell.objects.flatMap((object) =>
               object.kind === 'static'
@@ -934,7 +974,7 @@ export default function GameField({
           const playerDefs = await loadUnique<PlayerApiData>(
             strategy === 'random'
               ? [...humanSpawns, { name: BOARDING_BOT_NAME }]
-              : allSpawns,
+              : [...allSpawns, ...humanSpawns],
             '/api/characters/players',
           )
           const staticDefs = await loadUnique<StaticApiData>(
@@ -1001,9 +1041,13 @@ export default function GameField({
           )
           const spawns = strategy === 'random'
             ? [...humanSpawns, ...botSpawns]
-            : allSpawns.filter(
-                (spawn) => spawn.kind === 'playerSpawn' || botSpawns.includes(spawn),
-              )
+            : [
+                ...humanSpawns,
+                ...allSpawns.filter(
+                  (spawn) =>
+                    spawn.kind === 'aiSpawn' && botSpawns.includes(spawn),
+                ),
+              ]
           dispatch(setStatics(statics))
           dispatch(
             setPlayers(
@@ -1049,7 +1093,7 @@ export default function GameField({
     loadConfig()
 
     return () => controller.abort()
-  }, [dispatch, mode, fieldId, botCount])
+  }, [dispatch, mode, fieldId, botCount, playerNames])
 
   if (error) {
     return <p className="game-error" role="alert">{error}</p>
@@ -1165,7 +1209,7 @@ export default function GameField({
           isRotated={isRotated}
           onShoot={fireAt}
           onInstallStatic={installStaticAt}
-          onTeleport={startStairsTeleport}
+          onMapTeleport={teleportWithMap}
         />
       )}
       {player && currentPlayerSlot && (

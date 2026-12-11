@@ -7,6 +7,7 @@ import Rifle from '../Rifle/Rifle'
 import RumBottle from '../RumBottle/RumBottle'
 import Armor from '../Armor/Armor'
 import CoreThrower from '../CoreThrower/CoreThrower'
+import MapTeleport from '../MapTeleport/MapTeleport'
 import type Item from './Item'
 import type { ItemData } from './types'
 
@@ -18,6 +19,8 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Chicken(data)
     case 'coreThrower':
       return new CoreThrower(data)
+    case 'map':
+      return new MapTeleport(data)
     case 'medkit':
       return new Medkit(data)
     case 'mineInstaller':

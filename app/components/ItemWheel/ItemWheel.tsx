@@ -9,11 +9,13 @@ import type { ItemData } from '../../model/Items/Item/types'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
+import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Armor from '../../model/Items/Armor/Armor'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import {
   getItemBlockReason,
   getShotTargets,
+  getMapTeleportTargets,
   getStaticInstallerPlacementTargets,
   equipArmor,
   selectItem,
@@ -195,6 +197,16 @@ export default function ItemWheel() {
       if (item instanceof StaticInstaller) {
         if (!getStaticInstallerPlacementTargets(state, index).length) {
           showMessage('Немає місць для встановлення об’єкта', {
+            type: 'error',
+          })
+          return
+        }
+        selectAndCollapse()
+        return
+      }
+      if (item instanceof MapTeleport) {
+        if (!getMapTeleportTargets(state, index).length) {
+          showMessage('Немає вільних точок приземлення для мапи', {
             type: 'error',
           })
           return

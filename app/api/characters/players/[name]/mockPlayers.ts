@@ -23,6 +23,17 @@ const mockPlayers: Record<string, PlayerApiData> = {
     },
     startingInventory: ['cleaver', 'chicken'],
   },
+  cartographer: {
+    name: 'cartographer',
+    displayName: 'Картограф',
+    description:
+      'Мандрує з мапою, що допомагає миттєво прокласти шлях крізь перешкоди.',
+    image: '/assets/Characters/Images/player/cartographerDefault.png',
+    stats: {
+      movePoints: 8,
+    },
+    startingInventory: ['map'],
+  },
 }
 
 export default mockPlayers

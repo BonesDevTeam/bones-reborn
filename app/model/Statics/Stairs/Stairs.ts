@@ -7,14 +7,18 @@ import randomElement from '../../../lib/randomElement/randomElement'
 export default class Stairs extends StaticObject {
   readonly type = 'stairs'
 
-  static getDestination(state: GameState, entrance: Point): Point | null {
+  static getDestination(
+    state: GameState,
+    entrance: Point,
+    playerIndex = state.currentPlayerIndex,
+  ): Point | null {
     const fieldSize = state.fieldSize
     if (!fieldSize) return null
 
     const occupiedCells = [
       ...state.statics.map((slot) => slot.position),
       ...state.players.flatMap((slot, index) =>
-        index !== state.currentPlayerIndex &&
+        index !== playerIndex &&
         slot.data.lives > 0 &&
         !slot.isRespawning
           ? [slot.position]
@@ -45,6 +49,7 @@ export default class Stairs extends StaticObject {
     state: GameState,
     entrance: Point,
     destination: Point,
+    playerIndex = state.currentPlayerIndex,
   ): boolean {
     const fieldSize = state.fieldSize
     if (
@@ -75,7 +80,7 @@ export default class Stairs extends StaticObject {
     )
     const hasPlayer = state.players.some(
       (slot, index) =>
-        index !== state.currentPlayerIndex &&
+        index !== playerIndex &&
         slot.data.lives > 0 &&
         !slot.isRespawning &&
         Stairs.isSameCell(slot.position, destination),

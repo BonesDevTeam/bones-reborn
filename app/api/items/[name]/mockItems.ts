@@ -2,6 +2,18 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  map: {
+    name: 'map',
+    displayName: 'Мапа',
+    description:
+      'На старі мапі показані таємні шляхи: один стрибок — і будь-які перешкоди залишаться позаду.',
+    image: '/assets/Items/Images/MapTreasure/default.png',
+    type: 'map',
+    stats: {
+      maxCharges: 2,
+      useCost: 1,
+    },
+  },
   HeadArmorT1: {
     name: 'HeadArmorT1',
     displayName: 'Шапка',

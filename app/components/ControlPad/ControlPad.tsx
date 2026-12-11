@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
+import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import {
   endTurn,
   getMoveBlockReason,
   getMoveTarget,
+  getMapTeleportTargets,
   getShotTargets,
   getStaticInstallerPlacementTargets,
   movePlayer,
 } from '../../store/gameSlice/gameSlice'
-import Stairs from '../../model/Statics/Stairs/Stairs'
 import type { Point } from '../../shared/types'
 import type { MoveBlockReason } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
@@ -62,7 +63,7 @@ export default function ControlPad({
   isRotated,
   onShoot,
   onInstallStatic,
-  onTeleport,
+  onMapTeleport,
 }: ControlPadProps) {
   const dispatch = useDispatch<AppDispatch>()
   const game = useSelector((state: RootState) => state.game)
@@ -114,8 +115,8 @@ export default function ControlPad({
   onShootRef.current = onShoot
   const onInstallStaticRef = useRef(onInstallStatic)
   onInstallStaticRef.current = onInstallStatic
-  const onTeleportRef = useRef(onTeleport)
-  onTeleportRef.current = onTeleport
+  const onMapTeleportRef = useRef(onMapTeleport)
+  onMapTeleportRef.current = onMapTeleport
 
   const tryMove = useCallback(
     (direction: Direction) => {
@@ -154,6 +155,25 @@ export default function ControlPad({
           }
           return
         }
+        if (activeItem instanceof MapTeleport) {
+          const origin = state.players[state.currentPlayerIndex]?.position
+          const targets = getMapTeleportTargets(state)
+          const target = origin
+            ? targets.find(
+                (position) =>
+                  position.x === origin.x + delta.x * 3 &&
+                  position.y === origin.y + delta.y * 3,
+              )
+            : undefined
+          if (target) {
+            onMapTeleportRef.current(target)
+          } else if (targets.length === 0) {
+            showMessage('Немає вільних точок приземлення для мапи', {
+              type: 'error',
+            })
+          }
+          return
+        }
 
         const target = getDirectionTarget(state, delta)
         if (target) onShootRef.current(target)
@@ -167,20 +187,7 @@ export default function ControlPad({
         const target = getMoveTarget(state, delta)
         if (!target) return
 
-        const entersStairs = state.statics.some(
-          (slot) =>
-            slot.data.type === 'stairs' &&
-            slot.position.x === target.x &&
-            slot.position.y === target.y,
-        )
-        const teleportDestination = entersStairs
-          ? Stairs.getDestination(state, target)
-          : null
-        if (teleportDestination) {
-          onTeleportRef.current(delta, target, teleportDestination)
-        } else {
-          dispatch(movePlayer({ delta }))
-        }
+        dispatch(movePlayer({ delta }))
       }
     },
     [dispatch, isRotated],
@@ -245,8 +252,12 @@ export default function ControlPad({
           : null
         const isStaticInstaller =
           selectedGameItem instanceof StaticInstaller
+        const isMapTeleport = selectedGameItem instanceof MapTeleport
         const placementTargets = isStaticInstaller
           ? getStaticInstallerPlacementTargets(game)
+          : []
+        const mapTeleportTargets = isMapTeleport
+          ? getMapTeleportTargets(game)
           : []
         const isBlocked =
           game.activeItemIndex === null
@@ -263,6 +274,18 @@ export default function ControlPad({
                         -1) +
                         delta.y,
                 )
+              : isMapTeleport
+                ? !mapTeleportTargets.some(
+                    (position) =>
+                      position.x ===
+                        (game.players[game.currentPlayerIndex]?.position.x ??
+                          -1) +
+                          delta.x * 3 &&
+                      position.y ===
+                        (game.players[game.currentPlayerIndex]?.position.y ??
+                          -1) +
+                          delta.y * 3,
+                  )
               : !getDirectionTarget(game, delta)
 
         return (
