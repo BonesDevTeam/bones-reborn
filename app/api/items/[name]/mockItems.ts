@@ -2,6 +2,22 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  fireGun: {
+    name: 'fireGun',
+    displayName: 'Вогнемет',
+    description: 'Запалює вогонь у серцях ворогів і на палубі. Гляди, сам не спалахни!',
+    image: '/assets/Items/Images/FireGun/default.png',
+    type: 'fireGun',
+    stats: { radius: 3, maxCharges: 1, chargesPerGame: 3, useCost: 4, playerDamage: 1 },
+  },
+  matches: {
+    name: 'matches',
+    displayName: 'Сірники',
+    description: 'Сірники це не іграшка',
+    image: '/assets/Items/Images/Lighter/default.png',
+    type: 'matches',
+    stats: { maxCharges: 3, useCost: 2 },
+  },
   map: {
     name: 'map',
     displayName: 'Мапа',

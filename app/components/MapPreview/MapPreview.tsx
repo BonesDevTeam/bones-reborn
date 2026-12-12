@@ -52,11 +52,13 @@ export default function MapPreview({ fieldId }: { fieldId: string }) {
           }),
         )
         const objects = new Map(definitions)
-        const sprites = placements.map(({ name, position, chest }) => {
+        const sprites = placements.map(({ name, position, chest, fireLevel }) => {
           const definition = objects.get(name)
           if (!definition) throw new Error(`Не знайдено об'єкт "${name}".`)
           const object = createStaticFromApi(definition, chest)
-          return { src: object.image, size: object.size, position }
+          const fire = object.type === 'fire' ? fireLevel ?? 1 : undefined
+          const src = fire === 3 ? definition.images.big : fire === 2 ? definition.images.mid : object.image
+          return { src, size: object.size, position, fire }
         })
 
         if (!controller.signal.aborted) {

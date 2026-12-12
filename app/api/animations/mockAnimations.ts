@@ -2,6 +2,13 @@ import type { BulletConfig, ReactionConfig } from '../../model/Animation/types'
 
 // Values are taken from the legacy Animation/*.json configs.
 export const mockBullets: Record<string, BulletConfig> = {
+  fireBullet: {
+    name: 'fireBullet',
+    image: '/assets/Animation/Bullets/Images/fireBullet.png',
+    timePerCell: 70,
+    size: 1,
+    animation: { frames: 8, timeForFrame: 65 },
+  },
   oilBullet: {
     name: 'oilBullet',
     image: '/assets/Animation/Bullets/Images/oilBullet.png',
@@ -65,5 +72,12 @@ export const mockReactions: Record<string, ReactionConfig> = {
     frames: 13,
     timeForFrame: 65,
     splashRange: 0.35,
+  },
+  fireSplash: {
+    name: 'fireSplash',
+    image: '/assets/Animation/Reactions/Images/fireSplash.png',
+    frames: 13,
+    timeForFrame: 19,
+    splashRange: 0,
   },
 }

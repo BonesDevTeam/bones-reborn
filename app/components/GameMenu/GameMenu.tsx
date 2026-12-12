@@ -43,6 +43,7 @@ export default function GameMenu({
     null,
   ])
   const numericBotCount = Number(botCount)
+  const minBots = 1
 
   useEffect(() => {
     const controller = new AbortController()
@@ -64,8 +65,8 @@ export default function GameMenu({
   const adjustBotCount = (amount: number) => {
     setBotCount((current) => {
       const value = Number(current)
-      if (!Number.isInteger(value) || value < 1 || value > 20) return '1'
-      return String(Math.max(1, Math.min(20, value + amount)))
+      if (!Number.isInteger(value) || value < minBots || value > 20) return String(minBots)
+      return String(Math.max(minBots, Math.min(20, value + amount)))
     })
   }
 
@@ -166,7 +167,7 @@ export default function GameMenu({
                 <button
                   type="button"
                   aria-label="Зменшити кількість ботів"
-                  disabled={numericBotCount <= 1}
+                  disabled={numericBotCount <= minBots}
                   onClick={() => adjustBotCount(-1)}
                 >
                   <span aria-hidden="true">−</span>
@@ -174,11 +175,11 @@ export default function GameMenu({
                 <input
                   type="number"
                   inputMode="numeric"
-                  min="1"
+                  min={minBots}
                   max="20"
                   step="1"
                   required
-                  aria-label="Кількість ботів у ворожій команді, від 1 до 20"
+                  aria-label={`Кількість ботів у ворожій команді, від ${minBots} до 20`}
                   value={botCount}
                   onChange={(event) => setBotCount(event.target.value)}
                 />

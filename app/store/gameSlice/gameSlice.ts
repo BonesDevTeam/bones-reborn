@@ -9,6 +9,7 @@ import Armor from '../../model/Items/Armor/Armor'
 import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
+import FireGun from '../../model/Items/FireGun/FireGun'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
@@ -23,6 +24,7 @@ import Mine from '../../model/Statics/Mine/Mine'
 import Core from '../../model/Statics/Core/Core'
 import Oil from '../../model/Statics/Oil/Oil'
 import Stairs from '../../model/Statics/Stairs/Stairs'
+import advanceFire from '../../model/Statics/Fire/advanceFire'
 import Chest from '../../model/Statics/Chest/Chest'
 import type { Point } from '../../shared/types'
 import type { GameState, MoveBlockReason, ShotTarget } from './types'
@@ -41,6 +43,7 @@ const initialState: GameState = {
   explosionEffect: null,
   movementRestorationEffect: null,
   oilStepEffect: null,
+  fireStepEffect: null,
 }
 
 const BASE_MOVE_COST = 1
@@ -58,10 +61,23 @@ function isSameCell(first: Point, second: Point): boolean {
   return first.x === second.x && first.y === second.y
 }
 
+function resolveFireLayers(statics: StaticSlot[]): StaticSlot[] {
+  const flames = statics.filter(({ data }) => data.type === 'fire')
+  if (!flames.length) return statics
+  const burning = new Set(flames
+    .filter(({ data }) => data.fireLevel === 3)
+    .map(({ position }) => `${position.x},${position.y}`))
+  const below = statics.filter(({ data, position }) =>
+    data.type !== 'fire' &&
+    (data.currentHp !== undefined || !burning.has(`${position.x},${position.y}`)),
+  )
+  return [...below, ...flames]
+}
+
 export function getChestBlockReason(
   state: GameState,
   position: Point,
-): 'busy' | 'dead' | 'tooFar' | 'empty' | 'inventoryFull' | 'noPoints' | 'notChest' | null {
+): 'busy' | 'dead' | 'tooFar' | 'covered' | 'empty' | 'inventoryFull' | 'noPoints' | 'notChest' | null {
   const slot = state.players[state.currentPlayerIndex]
   if (state.isBusy) return 'busy'
   if (!slot || slot.data.lives <= 0 || slot.isRespawning) return 'dead'
@@ -71,6 +87,12 @@ export function getChestBlockReason(
   if (!object) return 'notChest'
   if (Math.abs(slot.position.x - position.x) + Math.abs(slot.position.y - position.y) !== 1) {
     return 'tooFar'
+  }
+  for (let i = state.statics.length - 1; i >= 0; i--) {
+    const top = state.statics[i]
+    if (!isSameCell(top.position, position)) continue
+    if (top !== object) return 'covered'
+    break
   }
   const chest = createStaticFromJSON(object.data)
   if (!(chest instanceof Chest) || !chest.chest.remainingItems.length) return 'empty'
@@ -221,6 +243,19 @@ export function getStaticInstallerPlacementTargets(
 
   const item = createItemFromJSON(itemData)
   if (!(item instanceof StaticInstaller)) return []
+  if (item instanceof FireGun) return item.getTargets(state, slot.position)
+
+  if (item.type === 'matches') {
+    if (!state.fieldSize) return []
+    const occupied = state.players
+      .filter((player) => player.data.lives > 0 && !player.isRespawning)
+      .map((player) => player.position)
+    return getNeighboringCells(slot.position, state.fieldSize, occupied, true).filter((point) =>
+      !state.statics.some(({ data, position }) =>
+        data.type === 'fire' && data.fireLevel === 3 && isSameCell(position, point),
+      ),
+    )
+  }
 
   if (item instanceof OilTanker) {
     const size = state.fieldSize
@@ -336,6 +371,7 @@ function detonateExplosives(
   )
   const detonatedCenters = new Set<string>()
   const blastCenters: Point[] = []
+  const destroyed = new Set<StaticSlot>()
   let includesCore = false
 
   while (pendingCenters.length > 0) {
@@ -403,7 +439,7 @@ function detonateExplosives(
       }
 
       const object = createStaticFromJSON(slot.data)
-      if (object.currentHp === undefined) return
+      if (object.currentHp === undefined || object.currentHp === 0) return
 
       const damage = isCore
         ? Core.MIN_STATIC_DAMAGE +
@@ -414,15 +450,20 @@ function detonateExplosives(
         : Mine.STATIC_DAMAGE
       object.takeDamage(damage)
       slot.data = object.toJSON()
-      if (isExplosive && object.currentHp === 0) {
-        queuedCenters.add(key)
-        pendingCenters.push({ ...slot.position })
+      if (object.currentHp === 0) {
+        if (isExplosive) {
+          queuedCenters.add(key)
+          pendingCenters.push({ ...slot.position })
+        } else {
+          destroyed.add(slot)
+        }
       }
     })
   }
 
   state.statics = state.statics.filter(
     (slot) =>
+      !destroyed.has(slot) &&
       !(
         (slot.data.type === 'mine' || slot.data.type === 'core') &&
         slot.data.currentHp === 0
@@ -449,6 +490,7 @@ function detonateMineAt(
 function detonateTimedCores(
   state: GameState,
   random: () => number,
+  ignited: Point[],
 ): void {
   const expiredCores: Point[] = []
   state.statics.forEach((slot) => {
@@ -465,7 +507,7 @@ function detonateTimedCores(
     slot.data.fuseTurnsRemaining = remaining - 1
   })
 
-  detonateExplosives(state, expiredCores, random)
+  detonateExplosives(state, [...ignited, ...expiredCores], random)
 }
 
 function dryOilPatches(state: GameState): void {
@@ -513,6 +555,7 @@ export function getShotTargets(
     statics: state.statics.map((object) => ({
       position: object.position,
       blocksShots: createStaticFromJSON(object.data).blocksShots,
+      isFire: object.data.type === 'fire',
     })),
   })
 
@@ -525,6 +568,21 @@ export function getShotTargets(
         object.data.currentHp !== undefined,
     )
   })
+}
+
+function applyFireDamage(state: GameState): void {
+  const slot = state.players[state.currentPlayerIndex]
+  if (!slot || slot.isRespawning || slot.data.lives <= 0) return
+  const burning = state.statics.some(({ data, position }) =>
+    data.type === 'fire' && isSameCell(position, slot.position),
+  )
+  if (!burning) return
+
+  state.fireStepEffect = { ...slot.position }
+  const player = Player.fromJSON(slot.data)
+  const wasFatal = player.takeDamage('legs', 1)
+  if (wasFatal && player.lives > 0) slot.isRespawning = true
+  slot.data = player.toJSON()
 }
 
 function advanceTurn(state: GameState, random: () => number = Math.random): void {
@@ -541,7 +599,9 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   if (nextIndex === null) return
 
   const startsNewRound = nextIndex <= state.currentPlayerIndex
+  const ignited = startsNewRound ? advanceFire(state.statics) : []
   if (startsNewRound) {
+    state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
     dryOilPatches(state)
   }
@@ -555,7 +615,9 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   player.resetMovePoints()
   player.refillItems()
   slot.data = player.toJSON()
-  detonateTimedCores(state, random)
+  applyFireDamage(state)
+  detonateTimedCores(state, random, ignited)
+  endTurnIfCurrentPlayerUnavailable(state)
 }
 
 function endTurnIfCurrentPlayerUnavailable(state: GameState): void {
@@ -586,9 +648,11 @@ const gameSlice = createSlice({
       )
       state.turnNumber = 1
       state.activeItemIndex = null
+      applyFireDamage(state)
+      endTurnIfCurrentPlayerUnavailable(state)
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
-      state.statics = action.payload
+      state.statics = resolveFireLayers(action.payload)
     },
     setFieldSize(
       state,
@@ -615,6 +679,7 @@ const gameSlice = createSlice({
         player.spendMovePoints(getMoveCost(state, target, player))
         slot.data = player.toJSON()
         slot.position = target
+        applyFireDamage(state)
         if (
           state.statics.some(
             (staticSlot) =>
@@ -708,11 +773,13 @@ const gameSlice = createSlice({
       const { position, data } = action.payload
       const slot = state.players[state.currentPlayerIndex]
       const itemIndex = state.activeItemIndex
+      const isProjectile = data.type === 'oil' ||
+        (itemIndex !== null && slot?.data.inventory[itemIndex]?.type === 'fireGun')
       if (
         !slot ||
         itemIndex === null ||
         !getStaticInstallerPlacementTargets(
-          data.type === 'oil' ? { ...state, isBusy: false } : state,
+          isProjectile ? { ...state, isBusy: false } : state,
         ).some((target) =>
           isSameCell(target, position),
         )
@@ -743,7 +810,46 @@ const gameSlice = createSlice({
             )
       slot.data = { ...player.toJSON(), inventory }
       state.activeItemIndex = null
+      if (item instanceof FireGun && state.fieldSize) {
+        for (const flame of FireGun.getFlames(slot.position, position, state.fieldSize)) {
+          let level = flame.level
+          for (const victim of state.players) {
+            if (victim.isRespawning || victim.data.lives <= 0 ||
+                !isSameCell(victim.position, flame.position)) continue
+            level = 1
+            const character = Player.fromJSON(victim.data)
+            const fatal = character.takeDamage('body', item.stats.playerDamage ?? 1)
+            if (fatal && character.lives > 0) victim.isRespawning = true
+            victim.data = character.toJSON()
+          }
+          const existing = state.statics.find((object) =>
+            object.data.type === 'fire' && isSameCell(object.position, flame.position),
+          )
+          if (existing) {
+            existing.data.fireLevel = Math.max(existing.data.fireLevel ?? 1, level)
+            existing.data.unfueledRounds = 0
+          } else {
+            state.statics.push({
+              position: flame.position,
+              data: { ...data, fireLevel: level, unfueledRounds: 0 },
+            })
+          }
+        }
+        state.statics = resolveFireLayers(state.statics)
+        return
+      }
       positions.forEach((staticPosition) => {
+        if (item.type === 'matches') {
+          const index = state.statics.findIndex((slot) =>
+            slot.data.type === 'fire' && isSameCell(slot.position, staticPosition),
+          )
+          if (index !== -1) {
+            const flame = state.statics[index]
+            flame.data.fireLevel = (flame.data.fireLevel ?? 1) + 1
+            flame.data.unfueledRounds = 0
+            return
+          }
+        }
         if (item instanceof OilTanker) {
           const existingOil = state.statics.findIndex(
             (staticSlot) =>
@@ -762,8 +868,9 @@ const gameSlice = createSlice({
           return
         }
 
-        state.statics.push({ data, position: staticPosition })
+        state.statics.push({ data: { ...data }, position: staticPosition })
       })
+      state.statics = resolveFireLayers(state.statics)
     },
     throwCore(
       state,
@@ -841,6 +948,7 @@ const gameSlice = createSlice({
         data: { ...data, fuseTurnsRemaining },
         position,
       })
+      state.statics = resolveFireLayers(state.statics)
     },
     useMapTeleport(
       state,
@@ -935,6 +1043,9 @@ const gameSlice = createSlice({
     },
     clearOilStepEffect(state) {
       state.oilStepEffect = null
+    },
+    clearFireStepEffect(state) {
+      state.fireStepEffect = null
     },
     // Applied on impact, including misses, so every shot spends its cost and charge.
     applyShot(
@@ -1092,6 +1203,7 @@ export const {
   clearExplosionEffect,
   clearMovementRestorationEffect,
   clearOilStepEffect,
+  clearFireStepEffect,
   installStatic,
   throwCore,
   useMapTeleport,

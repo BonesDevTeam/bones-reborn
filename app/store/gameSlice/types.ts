@@ -31,4 +31,5 @@ export interface GameState {
   explosionEffect: ExplosionEvent | null
   movementRestorationEffect: Point | null
   oilStepEffect: Point | null
+  fireStepEffect: Point | null
 }

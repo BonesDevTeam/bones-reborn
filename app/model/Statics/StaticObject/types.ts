@@ -1,6 +1,7 @@
 import type { Point } from '../../../shared/types'
 
 export type StaticType =
+  | 'fire'
   | 'box'
   | 'stairs'
   | 'barrel'
@@ -39,6 +40,8 @@ export interface StaticApiData {
 }
 
 export interface StaticData {
+  fireLevel?: number
+  unfueledRounds?: number
   name: string
   displayName: string
   type: StaticType

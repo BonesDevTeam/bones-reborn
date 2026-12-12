@@ -29,6 +29,12 @@ export default function getTargetsInRange(
         position.y < fieldSize.rows
       if (!isInside) break
 
+      // Large flames shield everything in their cell and stop the shot.
+      if (statics.some((object) =>
+        object.isFire && object.blocksShots &&
+        object.position.x === position.x && object.position.y === position.y,
+      )) break
+
       const playerTarget = players.find(
         (player) =>
           !player.isCurrentPlayer &&

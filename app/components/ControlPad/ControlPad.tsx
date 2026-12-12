@@ -26,7 +26,7 @@ const END_TURN_HOLD_MS = 700
 function matchesPlacement(origin: Point, position: Point, delta: Point, type: string) {
   const dx = position.x - origin.x
   const dy = position.y - origin.y
-  return type === 'oilTanker'
+  return type === 'oilTanker' || type === 'fireGun'
     ? Math.sign(dx) === delta.x && Math.sign(dy) === delta.y
     : dx === delta.x && dy === delta.y
 }

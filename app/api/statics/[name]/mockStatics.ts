@@ -1,6 +1,18 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  fire: {
+    name: 'fire',
+    displayName: 'Полум’я',
+    type: 'fire',
+    description: 'Якщо не погасити пожежу, згоріти може увесь корабль!',
+    images: {
+      small: '/assets/Statics/Images/fire/small.png',
+      mid: '/assets/Statics/Images/fire/mid.png',
+      big: '/assets/Statics/Images/fire/big.png',
+    },
+    stats: { movementPenalty: 0 },
+  },
   chArmor: {
     name: 'chArmor',
     displayName: 'Стійка з одягом',

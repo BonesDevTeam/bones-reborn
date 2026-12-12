@@ -6,6 +6,7 @@ import Stairs from '../Stairs/Stairs'
 import Chest from '../Chest/Chest'
 import Core from '../Core/Core'
 import Oil from '../Oil/Oil'
+import Fire from '../Fire/Fire'
 import randomElement from '../../../lib/randomElement/randomElement'
 import type StaticObject from './StaticObject'
 import type { ChestConfig, StaticApiData, StaticData } from './types'
@@ -28,6 +29,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Core(data)
     case 'oil':
       return new Oil(data)
+    case 'fire':
+      return new Fire(data)
     default:
       throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
   }
@@ -60,6 +63,7 @@ export function createStaticFromApi(
     images: data.images,
     size: data.size,
     movementPenalty: data.stats.movementPenalty,
+    ...(data.type === 'oil' ? { fuseTurnsRemaining: Oil.DRYING_TURNS } : {}),
     ...(data.stats.hp === undefined ? {} : { maxHp: data.stats.hp }),
     ...(chest && data.type === 'chest'
       ? {

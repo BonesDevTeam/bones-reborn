@@ -1,6 +1,14 @@
 import type { PlayerApiData } from '../../../../model/Characters/Player/types'
 
 const mockPlayers: Record<string, PlayerApiData> = {
+  pyromaniac: {
+    name: 'pyromaniac',
+    displayName: 'Піроман',
+    description: 'Як і навіщо цей любитель вогню пробрався на корабель — досі загадка. Полюбляє підпалювати все навколо.',
+    image: '/assets/Characters/Images/player/fireManDefault.png',
+    stats: { movePoints: 12 },
+    startingInventory: ['matches', 'oilTanker'],
+  },
   sailor: {
     name: 'sailor',
     displayName: 'Матрос',
@@ -10,7 +18,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
     stats: {
       movePoints: 8,
     },
-    startingInventory: ['pistol'], // Temporary for oil tanker testing.
+    startingInventory: ['pistol'],
   },
   cook: {
     name: 'cook',

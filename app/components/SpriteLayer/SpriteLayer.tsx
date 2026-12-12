@@ -24,7 +24,12 @@ export default function SpriteLayer({
   const [error, setError] = useState('')
   viewRef.current = view
   spritesRef.current = [...sprites].sort((first, second) => {
-    // Stable sorting preserves spawn order within each cell.
+    if (first.position.x === second.position.x && first.position.y === second.position.y) {
+      if (first.placementMarker || second.placementMarker) {
+        return Number(Boolean(first.placementMarker)) - Number(Boolean(second.placementMarker))
+      }
+      return Number(Boolean(first.fire)) - Number(Boolean(second.fire))
+    }
     return isRotated
       ? first.position.x - second.position.x ||
         second.position.y - first.position.y
@@ -165,6 +170,8 @@ export default function SpriteLayer({
       )
 
       let hasActiveTeleport = false
+      let hasVisibleFire = false
+      const time = performance.now()
       spritesRef.current.forEach((sprite) => {
         let { position } = sprite
         let spriteScale = 1
@@ -242,7 +249,20 @@ export default function SpriteLayer({
               : sprite.interactable
                 ? 'interactable'
                 : null
-            if (highlight) {
+            if (sprite.fire) {
+              hasVisibleFire = true
+              const phase = time + position.x * 137 + position.y * 79
+              if (sprite.fire === 1) {
+                const height = spriteSize * (0.95 + 0.05 * Math.sin(phase / 85))
+                context.drawImage(image, spriteX, spriteY + spriteSize - height, spriteSize, height)
+              } else {
+                const step = Math.floor(phase / 75) % 18
+                const frame = step <= 9 ? step : 18 - step
+                const width = image.naturalWidth / 10
+                context.drawImage(image, frame * width, 0, width, image.naturalHeight,
+                  spriteX, spriteY, spriteSize, spriteSize)
+              }
+            } else if (highlight) {
               const renderScale = pixelRatio * camera.scale
               const cached = getHighlightedImage(
                 image,
@@ -284,7 +304,7 @@ export default function SpriteLayer({
         drawTargetLabel(context, x, y, geometry.cellSize, target.label)
       })
 
-      if (hasActiveTeleport && animationFrameRef.current === null) {
+      if ((hasActiveTeleport || hasVisibleFire) && animationFrameRef.current === null) {
         animationFrameRef.current = window.requestAnimationFrame(() => {
           animationFrameRef.current = null
           renderRef.current()

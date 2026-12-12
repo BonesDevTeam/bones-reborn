@@ -2,6 +2,8 @@ import Cleaver from '../Cleaver/Cleaver'
 import Chicken from '../Chicken/Chicken'
 import Medkit from '../Medkit/Medkit'
 import MineInstaller from '../MineInstaller/MineInstaller'
+import Matches from '../Matches/Matches'
+import FireGun from '../FireGun/FireGun'
 import Pistol from '../Pistol/Pistol'
 import Rifle from '../Rifle/Rifle'
 import RumBottle from '../RumBottle/RumBottle'
@@ -26,6 +28,10 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Medkit(data)
     case 'mineInstaller':
       return new MineInstaller(data)
+    case 'matches':
+      return new Matches(data)
+    case 'fireGun':
+      return new FireGun(data)
     case 'oilTanker':
       return new OilTanker(data)
     case 'cleaver':

@@ -12,6 +12,7 @@ export interface SpriteTeleportAnimation {
 }
 
 export interface Sprite {
+  fire?: number
   src?: string
   position: { x: number; y: number }
   size?: number

@@ -114,6 +114,7 @@ export default function getNextMove(
   const shotObstacles = statics.map((slot) => ({
     position: slot.position,
     blocksShots: createStaticFromJSON(slot.data).blocksShots,
+    isFire: slot.data.type === 'fire',
   }))
   const occupiedCells = new Set(
     players.flatMap((slot, index) =>

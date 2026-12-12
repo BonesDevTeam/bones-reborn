@@ -7,6 +7,7 @@ import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import type { ItemData } from '../../model/Items/Item/types'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
+import FireGun from '../../model/Items/FireGun/FireGun'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
@@ -31,6 +32,7 @@ import {
   clearExplosionEffect,
   clearMovementRestorationEffect,
   clearOilStepEffect,
+  clearFireStepEffect,
   endTurn,
   getItemBlockReason,
   getChestBlockReason,
@@ -239,6 +241,7 @@ export default function GameField({
       const staticObject = createStaticFromJSON(slot.data)
       return {
         src: staticObject.image,
+        fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
         size: staticObject.size,
         interactable:
@@ -351,6 +354,17 @@ export default function GameField({
   const playersRef = useRef(players)
   playersRef.current = players
   const [effect, setEffect] = useState<ShotEffect | null>(null)
+  const fireStep = useMemo<ShotEffect | null>(() => {
+    const position = game.fireStepEffect
+    if (!position) return null
+    return {
+      from: position,
+      to: position,
+      reaction: mockReactions.fireSplash,
+      onImpact: () => {},
+      onDone: () => { dispatch(clearFireStepEffect()) },
+    }
+  }, [game.fireStepEffect, dispatch])
   const tapRef = useRef<Point | null>(null)
   const longPressTimerRef = useRef<number | null>(null)
   const longPressTriggeredRef = useRef(false)
@@ -524,6 +538,7 @@ export default function GameField({
         busy: 'Зачекайте…',
         dead: 'Персонаж вибув з гри',
         tooFar: `Підійдіть до ${objectName}`,
+        covered: `Доступ до ${objectName} перекрито`,
         empty: 'Тут пусто',
         inventoryFull: 'Інвентар заповнений',
         noPoints: 'Недостатньо очок дій',
@@ -596,24 +611,31 @@ export default function GameField({
       showMessage('Не вдалося завантажити дані об’єкта', { type: 'error' })
       return
     }
-    if (staticType === 'oil') {
-      const state = store.getState().game
-      const slot = state.players[state.currentPlayerIndex]
+    const state = store.getState().game
+    const slot = state.players[state.currentPlayerIndex]
+    const fireGun = state.activeItemIndex !== null &&
+      slot?.data.inventory[state.activeItemIndex]?.type === 'fireGun'
+    if (staticType === 'oil' || fireGun) {
+      if (!state.fieldSize) return
       if (!slot || !getStaticInstallerPlacementTargets(state).some(
         (point) => point.x === position.x && point.y === position.y,
       )) return
 
-      const destinations = getOilPatchPositions(state, position)
+      const destinations = fireGun
+        ? FireGun.getFlames(slot.position, position, state.fieldSize).map((flame) => flame.position)
+        : getOilPatchPositions(state, position)
       if (!destinations.length) return
       dispatch(setBusy(true))
       setEffect({
         from: slot.position,
         to: position,
-        extraBulletTargets: destinations.slice(1),
+        extraBulletTargets: fireGun ? [] : destinations.slice(1),
         reactionCenters: destinations,
-        bullet: mockBullets.oilBullet,
-        reaction: mockReactions.oilSplash,
-        onImpact: () => dispatch(installStatic({ position, data, oilDrops: destinations })),
+        bullet: fireGun ? mockBullets.fireBullet : mockBullets.oilBullet,
+        reaction: fireGun ? mockReactions.fireSplash : mockReactions.oilSplash,
+        onImpact: () => dispatch(installStatic({
+          position, data, oilDrops: fireGun ? undefined : destinations,
+        })),
         onDone: () => {
           setEffect(null)
           dispatch(setBusy(false))
@@ -1067,8 +1089,11 @@ export default function GameField({
             loadedStaticTemplates[installer.staticType] = data
           })
           setStaticTemplates(loadedStaticTemplates)
-          const statics = staticPlacements.map(({ name, position, chest }) => ({
-            data: createStaticFromApi(staticDefs.get(name)!, chest).toJSON(),
+          const statics = staticPlacements.map(({ name, position, chest, fireLevel }) => ({
+            data: {
+              ...createStaticFromApi(staticDefs.get(name)!, chest).toJSON(),
+              ...(fireLevel ? { fireLevel } : {}),
+            },
             position,
           }))
           const botSpawns = getBotSpawns(
@@ -1212,6 +1237,14 @@ export default function GameField({
               effect={effect}
               isRotated={isRotated}
             />
+            {fireStep && (
+              <EffectLayer
+                config={config}
+                view={view}
+                effect={fireStep}
+                isRotated={isRotated}
+              />
+            )}
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>

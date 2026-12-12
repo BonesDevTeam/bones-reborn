@@ -3,6 +3,8 @@ import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
 export type ItemType =
+  | 'fireGun'
+  | 'matches'
   | 'armor'
   | 'chicken'
   | 'cleaver'
@@ -15,6 +17,8 @@ export type ItemType =
   | 'rifle'
   | 'rumBottle'
 export type StaticInstallerItemType =
+  | 'fireGun'
+  | 'matches'
   | 'coreThrower'
   | 'mineInstaller'
   | 'oilTanker'
@@ -96,6 +100,7 @@ export interface ItemTargetingContext {
   statics: readonly {
     position: Point
     blocksShots: boolean
+    isFire?: boolean
   }[]
 }
 
