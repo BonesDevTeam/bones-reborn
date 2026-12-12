@@ -145,6 +145,13 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
           </p>
         </header>
         {info.kind === 'cell' && !selectedObject && (
+          <p>
+            {info.moveCost === null
+              ? 'Клітинка непрохідна'
+              : `Вартість пересування через клітинку: ${info.moveCost} ОД`}
+          </p>
+        )}
+        {info.kind === 'cell' && !selectedObject && (
           <div className="map-info-cell-objects" aria-label="Об’єкти клітинки">
             {info.players.map((data, index) => (
               <button

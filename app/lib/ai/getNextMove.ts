@@ -1,5 +1,6 @@
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import Player from '../../model/Characters/Player/Player'
+import Stairs from '../../model/Statics/Stairs/Stairs'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import type { GameState } from '../../store/gameSlice/types'
@@ -168,7 +169,7 @@ export default function getNextMove(
   )
 
   if (mode === 'stairs') {
-    if (!stairsTarget) return { delta: null }
+    if (!stairsTarget || !Stairs.isActive(state, stairsTarget)) return { delta: null }
     return {
       delta:
         queue.find(
@@ -216,7 +217,7 @@ export default function getNextMove(
     : Infinity
   const stairsCells = new Set(
     statics
-      .filter((slot) => slot.data.type === 'stairs')
+      .filter((slot) => slot.data.type === 'stairs' && Stairs.isActive(state, slot.position))
       .map((slot) => getCellKey(slot.position)),
   )
   const nearestStairsCell = queue.find((node) =>

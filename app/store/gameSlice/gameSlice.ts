@@ -9,6 +9,7 @@ import Armor from '../../model/Items/Armor/Armor'
 import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
+import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -79,21 +80,18 @@ export function getChestBlockReason(
   return null
 }
 
-function getMoveCost(
+export function getMoveCost(
   state: GameState,
   destination: Point,
   player: Player,
 ): number {
-  const object = state.statics.find(
-    ({ position }) =>
-      position.x === destination.x && position.y === destination.y,
+  const penalty = state.statics.reduce(
+    (sum, slot) => isSameCell(slot.position, destination)
+      ? sum + (slot.data.movementPenalty ?? 0)
+      : sum,
+    0,
   )
-
-  return (
-    BASE_MOVE_COST +
-    player.movementWoundPenalty +
-    (object?.data.movementPenalty ?? 0)
-  )
+  return BASE_MOVE_COST + player.movementWoundPenalty + penalty
 }
 
 function getTarget(state: GameState, delta: Point): Point | null {
@@ -224,57 +222,35 @@ export function getStaticInstallerPlacementTargets(
   const item = createItemFromJSON(itemData)
   if (!(item instanceof StaticInstaller)) return []
 
-  const targets = getStaticPlacementTargets(
+  if (item instanceof OilTanker) {
+    const size = state.fieldSize
+    if (!size) return []
+    return item.placementOffsets
+      .map(({ x, y }) => ({ x: slot.position.x + x, y: slot.position.y + y }))
+      .filter((target) =>
+        target.x >= 0 && target.y >= 0 &&
+        target.x < size.columns && target.y < size.rows &&
+        getNeighboringCells(target, size, [], false, 8).length >= OilTanker.DROPS - 1,
+      )
+  }
+
+  return getStaticPlacementTargets(
     state,
     slot.position,
     item.placementOffsets,
     item.blockedStaticTypes,
   )
-  return item instanceof OilTanker
-    ? targets.filter(
-        (position) => getOilPatchPositions(state, position).length > 0,
-      )
-    : targets
 }
 
-function getOilPatchPositions(state: GameState, center: Point): Point[] {
-  const fieldSize = state.fieldSize
-  if (!fieldSize) return []
+export function getOilPatchPositions(state: GameState, target: Point): Point[] {
+  if (!state.fieldSize) return []
+  const neighbors = getNeighboringCells(target, state.fieldSize, [], false, 8)
+  if (neighbors.length < OilTanker.DROPS - 1) return []
 
-  const positions: Point[] = []
-  for (
-    let y = center.y - OilTanker.SPLASH_RADIUS;
-    y <= center.y + OilTanker.SPLASH_RADIUS;
-    y += 1
-  ) {
-    for (
-      let x = center.x - OilTanker.SPLASH_RADIUS;
-      x <= center.x + OilTanker.SPLASH_RADIUS;
-      x += 1
-    ) {
-      const position = { x, y }
-      if (
-        x < 0 ||
-        y < 0 ||
-        x >= fieldSize.columns ||
-        y >= fieldSize.rows ||
-        state.players.some(
-          (slot) =>
-            slot.data.lives > 0 &&
-            !slot.isRespawning &&
-            isSameCell(slot.position, position),
-        )
-      ) {
-        continue
-      }
-
-      const hasBlockingStatic = state.statics.some(
-        (slot) =>
-          isSameCell(slot.position, position) && slot.data.type !== 'oil',
-      )
-      if (hasBlockingStatic) continue
-      positions.push(position)
-    }
+  const positions = [target]
+  while (positions.length < OilTanker.DROPS) {
+    const index = Math.floor(Math.random() * neighbors.length)
+    positions.push(neighbors.splice(index, 1)[0])
   }
   return positions
 }
@@ -727,7 +703,7 @@ const gameSlice = createSlice({
     },
     installStatic(
       state,
-      action: PayloadAction<{ position: Point; data: StaticData }>,
+      action: PayloadAction<{ position: Point; data: StaticData; oilDrops?: Point[] }>,
     ) {
       const { position, data } = action.payload
       const slot = state.players[state.currentPlayerIndex]
@@ -735,7 +711,9 @@ const gameSlice = createSlice({
       if (
         !slot ||
         itemIndex === null ||
-        !getStaticInstallerPlacementTargets(state).some((target) =>
+        !getStaticInstallerPlacementTargets(
+          data.type === 'oil' ? { ...state, isBusy: false } : state,
+        ).some((target) =>
           isSameCell(target, position),
         )
       ) {
@@ -751,11 +729,8 @@ const gameSlice = createSlice({
           `Cannot install static "${data.type}" with item "${item.name}".`,
         )
       }
-      const positions =
-        item instanceof OilTanker
-          ? getOilPatchPositions(state, position)
-          : [position]
-      if (!positions.length) return
+      const positions = item instanceof OilTanker ? action.payload.oilDrops : [position]
+      if (!positions || (item instanceof OilTanker && positions.length !== OilTanker.DROPS)) return
 
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(item.stats.useCost + player.itemUseWoundPenalty)
@@ -770,24 +745,24 @@ const gameSlice = createSlice({
       state.activeItemIndex = null
       positions.forEach((staticPosition) => {
         if (item instanceof OilTanker) {
-          const existingOil = state.statics.find(
+          const existingOil = state.statics.findIndex(
             (staticSlot) =>
               staticSlot.data.type === 'oil' &&
               isSameCell(staticSlot.position, staticPosition),
           )
-          if (existingOil) {
-            existingOil.data.fuseTurnsRemaining = Oil.DRYING_TURNS
-            return
-          }
+          if (existingOil !== -1) state.statics.splice(existingOil, 1)
+          const blocker = state.statics.findIndex(
+            (slot) => isSameCell(slot.position, staticPosition) &&
+              !createStaticFromJSON(slot.data).isPassable,
+          )
+          state.statics.splice(blocker === -1 ? state.statics.length : blocker, 0, {
+            data: { ...data, fuseTurnsRemaining: Oil.DRYING_TURNS },
+            position: staticPosition,
+          })
+          return
         }
 
-        state.statics.push({
-          data:
-            item instanceof OilTanker
-              ? { ...data, fuseTurnsRemaining: Oil.DRYING_TURNS }
-              : data,
-          position: staticPosition,
-        })
+        state.statics.push({ data, position: staticPosition })
       })
     },
     throwCore(

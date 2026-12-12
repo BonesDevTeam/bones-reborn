@@ -34,11 +34,13 @@ import {
   endTurn,
   getItemBlockReason,
   getChestBlockReason,
+  getMoveCost,
   getCoreBounceTargets,
   getMapTeleportTargets,
   getMoveTarget,
   getShotTargets,
   getStaticInstallerPlacementTargets,
+  getOilPatchPositions,
   installStatic,
   movePlayer,
   openChest,
@@ -250,7 +252,7 @@ export default function GameField({
           !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target:
-          target?.kind === 'static'
+          target?.kind === 'static' && slot.data.type !== 'oil'
             ? { label: `${target.minDamage}–${target.maxDamage}` }
             : undefined,
       }
@@ -575,9 +577,12 @@ export default function GameField({
     const staticsAtCell = staticSlots.filter(
       (slot) => slot.position.x === cell.x && slot.position.y === cell.y,
     )
-    if (playersAtCell.length || staticsAtCell.length) {
+    if (currentPlayerSlot && (playersAtCell.length || staticsAtCell.length)) {
       setMapInspection({
         kind: 'cell',
+        moveCost: staticsAtCell.every(({ data }) => createStaticFromJSON(data).isPassable)
+          ? getMoveCost(game, cell, Player.fromJSON(currentPlayerSlot.data))
+          : null,
         players: playersAtCell.map((slot) => slot.data),
         statics: staticsAtCell.map((slot) => slot.data),
         position: cell,
@@ -589,6 +594,31 @@ export default function GameField({
     const data = staticTemplates[staticType]
     if (!data) {
       showMessage('Не вдалося завантажити дані об’єкта', { type: 'error' })
+      return
+    }
+    if (staticType === 'oil') {
+      const state = store.getState().game
+      const slot = state.players[state.currentPlayerIndex]
+      if (!slot || !getStaticInstallerPlacementTargets(state).some(
+        (point) => point.x === position.x && point.y === position.y,
+      )) return
+
+      const destinations = getOilPatchPositions(state, position)
+      if (!destinations.length) return
+      dispatch(setBusy(true))
+      setEffect({
+        from: slot.position,
+        to: position,
+        extraBulletTargets: destinations.slice(1),
+        reactionCenters: destinations,
+        bullet: mockBullets.oilBullet,
+        reaction: mockReactions.oilSplash,
+        onImpact: () => dispatch(installStatic({ position, data, oilDrops: destinations })),
+        onDone: () => {
+          setEffect(null)
+          dispatch(setBusy(false))
+        },
+      })
       return
     }
     dispatch(installStatic({ position, data }))
@@ -717,14 +747,6 @@ export default function GameField({
 
     for (const [playerIndex, slot] of state.players.entries()) {
       if (slot.data.lives <= 0 || slot.isRespawning) continue
-      const onStairs = state.statics.some(
-        ({ data, position }) =>
-          data.type === 'stairs' &&
-          position.x === slot.position.x &&
-          position.y === slot.position.y,
-      )
-      if (!onStairs) continue
-
       const destination = Stairs.getDestination(state, slot.position, playerIndex)
       if (!destination) continue
 

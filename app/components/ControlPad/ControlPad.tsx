@@ -23,6 +23,14 @@ import './ControlPad.css'
 
 const END_TURN_HOLD_MS = 700
 
+function matchesPlacement(origin: Point, position: Point, delta: Point, type: string) {
+  const dx = position.x - origin.x
+  const dy = position.y - origin.y
+  return type === 'oilTanker'
+    ? Math.sign(dx) === delta.x && Math.sign(dy) === delta.y
+    : dx === delta.x && dy === delta.y
+}
+
 // The shot target lying in the direction of `delta` from the current player.
 function getDirectionTarget(state: RootState['game'], delta: Point) {
   const origin = state.players[state.currentPlayerIndex]?.position
@@ -141,8 +149,7 @@ export default function ControlPad({
           const target = origin
             ? getStaticInstallerPlacementTargets(state).find(
                 (position) =>
-                  position.x === origin.x + delta.x &&
-                  position.y === origin.y + delta.y,
+                  matchesPlacement(origin, position, delta, activeItem.type),
               )
             : undefined
           if (target) {
@@ -263,14 +270,12 @@ export default function ControlPad({
             : isStaticInstaller
               ? !placementTargets.some(
                   (position) =>
-                    position.x ===
-                      (game.players[game.currentPlayerIndex]?.position.x ??
-                        -1) +
-                        delta.x &&
-                    position.y ===
-                      (game.players[game.currentPlayerIndex]?.position.y ??
-                        -1) +
-                        delta.y,
+                    matchesPlacement(
+                      game.players[game.currentPlayerIndex].position,
+                      position,
+                      delta,
+                      selectedGameItem.type,
+                    ),
                 )
               : isMapTeleport
                 ? !mapTeleportTargets.some(

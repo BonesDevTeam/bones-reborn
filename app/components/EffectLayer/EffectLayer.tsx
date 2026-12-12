@@ -152,26 +152,31 @@ export default function EffectLayer({
             ? Math.floor(elapsed / bullet.animation.timeForFrame) %
               bullet.animation.frames
             : 0
-          context.save()
-          context.translate(bulletX, bulletY)
-          context.rotate(
-            Math.atan2(
-              segmentEnd.y - segmentStart.y,
-              segmentEnd.x - segmentStart.x,
-            ),
-          )
-          context.drawImage(
-            bulletImage,
-            frame * frameWidth,
-            0,
-            frameWidth,
-            bulletImage.naturalHeight,
-            -width / 2,
-            -height / 2,
-            width,
-            height,
-          )
-          context.restore()
+          const drawBullet = (x: number, y: number, dx: number, dy: number) => {
+            context.save()
+            context.translate(x, y)
+            context.rotate(Math.atan2(dy, dx))
+            context.drawImage(
+              bulletImage,
+              frame * frameWidth,
+              0,
+              frameWidth,
+              bulletImage.naturalHeight,
+              -width / 2,
+              -height / 2,
+              width,
+              height,
+            )
+            context.restore()
+          }
+          drawBullet(bulletX, bulletY, segmentEnd.x - segmentStart.x, segmentEnd.y - segmentStart.y)
+          for (const target of effect.extraBulletTargets ?? []) {
+            const start = center(from)
+            const end = center(target)
+            const dx = end.x - start.x
+            const dy = end.y - start.y
+            drawBullet(start.x + dx * progress, start.y + dy * progress, dx, dy)
+          }
         } else {
           if (!hasImpacted) {
             hasImpacted = true

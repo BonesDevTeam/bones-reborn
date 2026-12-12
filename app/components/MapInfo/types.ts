@@ -6,6 +6,7 @@ import type { ItemData } from '../../model/Items/Item/types'
 export type MapInspection =
   | {
       kind: 'cell'
+      moveCost: number | null
       players: PlayerData[]
       statics: StaticData[]
       position: Point

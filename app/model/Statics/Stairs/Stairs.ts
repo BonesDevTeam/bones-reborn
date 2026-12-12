@@ -7,13 +7,23 @@ import randomElement from '../../../lib/randomElement/randomElement'
 export default class Stairs extends StaticObject {
   readonly type = 'stairs'
 
+  static isActive(state: GameState, position: Point): boolean {
+    for (let i = state.statics.length - 1; i >= 0; i--) {
+      const slot = state.statics[i]
+      if (Stairs.isSameCell(slot.position, position)) {
+        return slot.data.type === 'stairs'
+      }
+    }
+    return false
+  }
+
   static getDestination(
     state: GameState,
     entrance: Point,
     playerIndex = state.currentPlayerIndex,
   ): Point | null {
     const fieldSize = state.fieldSize
-    if (!fieldSize) return null
+    if (!fieldSize || !Stairs.isActive(state, entrance)) return null
 
     const occupiedCells = [
       ...state.statics.map((slot) => slot.position),
@@ -29,6 +39,7 @@ export default class Stairs extends StaticObject {
       .filter(
         (slot) =>
           slot.data.type === 'stairs' &&
+          Stairs.isActive(state, slot.position) &&
           !Stairs.isSameCell(slot.position, entrance),
       )
       .map((slot) => ({
@@ -62,14 +73,11 @@ export default class Stairs extends StaticObject {
       return false
     }
 
-    const enteredStairs = state.statics.some(
-      (slot) =>
-        slot.data.type === 'stairs' &&
-        Stairs.isSameCell(slot.position, entrance),
-    )
+    if (!Stairs.isActive(state, entrance)) return false
     const isNearDestinationStairs = state.statics.some(
       (slot) =>
         slot.data.type === 'stairs' &&
+        Stairs.isActive(state, slot.position) &&
         !Stairs.isSameCell(slot.position, entrance) &&
         getNeighboringCells(slot.position, fieldSize).some((cell) =>
           Stairs.isSameCell(cell, destination),
@@ -86,7 +94,7 @@ export default class Stairs extends StaticObject {
         Stairs.isSameCell(slot.position, destination),
     )
 
-    return enteredStairs && isNearDestinationStairs && !hasStatic && !hasPlayer
+    return isNearDestinationStairs && !hasStatic && !hasPlayer
   }
 
   get state(): string {
