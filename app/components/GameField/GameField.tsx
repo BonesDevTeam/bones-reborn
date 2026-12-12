@@ -514,12 +514,6 @@ export default function GameField({
         candidate.position.y === cell.y,
     )
     if (!chest) return
-    const name = chest.data.chest?.remainingItems[0]
-    const item = name ? itemTemplates.get(name) : undefined
-    if (!item) {
-      showMessage('Не вдалося завантажити предмет зі скрині', { type: 'error' })
-      return
-    }
     const reason = getChestBlockReason(state, cell)
     if (reason) {
       const objectName =
@@ -528,7 +522,7 @@ export default function GameField({
         busy: 'Зачекайте…',
         dead: 'Персонаж вибув з гри',
         tooFar: `Підійдіть до ${objectName}`,
-        empty: chest.data.name === 'chArmor' ? 'Стійка порожня' : 'Скриня порожня',
+        empty: 'Тут пусто',
         inventoryFull: 'Інвентар заповнений',
         noPoints: 'Недостатньо очок дій',
         notChest:
@@ -537,6 +531,12 @@ export default function GameField({
             : 'Скриню не знайдено',
       }
       showMessage(messages[reason], { type: 'error' })
+      return
+    }
+    const name = chest.data.chest?.remainingItems[0]
+    const item = name ? itemTemplates.get(name) : undefined
+    if (!item) {
+      showMessage('Не вдалося завантажити предмет зі скрині', { type: 'error' })
       return
     }
     const remainingBefore = chest.data.chest?.remainingItems.length ?? 0
