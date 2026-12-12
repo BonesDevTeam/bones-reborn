@@ -1089,10 +1089,11 @@ export default function GameField({
             loadedStaticTemplates[installer.staticType] = data
           })
           setStaticTemplates(loadedStaticTemplates)
-          const statics = staticPlacements.map(({ name, position, chest, fireLevel }) => ({
+          const statics = staticPlacements.map(({ name, position, chest, fireLevel, fuseRounds }) => ({
             data: {
               ...createStaticFromApi(staticDefs.get(name)!, chest).toJSON(),
               ...(fireLevel ? { fireLevel } : {}),
+              ...(fuseRounds ? { fuseTurnsRemaining: fuseRounds * (humanSpawns.length + botCount) } : {}),
             },
             position,
           }))

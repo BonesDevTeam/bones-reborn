@@ -17,6 +17,8 @@ const MAP_OPTIONS = [
   { id: 'ship', label: 'Палуба корсара' },
   { id: 'paw', label: 'Лапа' },
   { id: 'center', label: 'Центр' },
+  { id: 'fourTides', label: 'Чотири припливи' },
+  { id: 'random', label: 'Випадкова карта' },
 ]
 
 export interface GameSetup {
@@ -32,6 +34,7 @@ export default function GameMenu({
   onStart: (setup: GameSetup) => void
 }) {
   const [fieldId, setFieldId] = useState('ship')
+  const [layoutSeed, setLayoutSeed] = useState(0)
   const [mode, setMode] = useState<string | null>(null)
   const [botCount, setBotCount] = useState('8')
   const [characters, setCharacters] = useState<CharacterOption[]>([])
@@ -44,6 +47,9 @@ export default function GameMenu({
   ])
   const numericBotCount = Number(botCount)
   const minBots = 1
+  const layoutId = fieldId === 'random'
+    ? `random-${layoutSeed}-${Math.max(1, Math.min(20, Math.floor(numericBotCount) || 1))}`
+    : fieldId
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,7 +80,9 @@ export default function GameMenu({
     const currentIndex = MAP_OPTIONS.findIndex(({ id }) => id === fieldId)
     const nextIndex =
       (currentIndex + amount + MAP_OPTIONS.length) % MAP_OPTIONS.length
-    setFieldId(MAP_OPTIONS[nextIndex].id)
+    const nextId = MAP_OPTIONS[nextIndex].id
+    if (nextId === 'random') setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])
+    setFieldId(nextId)
   }
   const selectedMap = MAP_OPTIONS.find(({ id }) => id === fieldId)
 
@@ -105,7 +113,7 @@ export default function GameMenu({
     }
     onStart({
       mode,
-      fieldId,
+      fieldId: layoutId,
       botCount: Number(botCount),
       playerNames: playerNames.map((name) => {
         if (name !== RANDOM_PLAYER) return name
@@ -137,7 +145,7 @@ export default function GameMenu({
         <form className="game-menu-form" onSubmit={startGame}>
           <div className="game-menu-map-section">
             <h2 className="game-menu-mode-title">Абордаж</h2>
-            <MapPreview fieldId={fieldId} />
+            <MapPreview fieldId={layoutId} />
             <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button
                 type="button"

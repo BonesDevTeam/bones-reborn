@@ -5,7 +5,7 @@ export type CellObjectKind = 'static' | 'playerSpawn' | 'aiSpawn'
 
 // A player spawn is a "pseudo-object" in a cell, not a separate field entity.
 export type CellObject =
-  | { kind: 'static'; name: string; chest?: ChestConfig; fireLevel?: 1 | 2 | 3 }
+  | { kind: 'static'; name: string; chest?: ChestConfig; fireLevel?: 1 | 2 | 3; fuseRounds?: number }
   | { kind: 'playerSpawn' | 'aiSpawn'; name: string }
 
 export interface FieldCell extends Point {
