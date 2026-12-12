@@ -10,15 +10,24 @@ export type ItemType =
   | 'map'
   | 'medkit'
   | 'mineInstaller'
+  | 'oilTanker'
   | 'pistol'
   | 'rifle'
   | 'rumBottle'
-export type StaticInstallerItemType = 'coreThrower' | 'mineInstaller'
+export type StaticInstallerItemType =
+  | 'coreThrower'
+  | 'mineInstaller'
+  | 'oilTanker'
 export type MovementRestorerItemType = 'chicken'
 export type ArmorItemType = 'armor'
 export type WeaponItemType = Exclude<
   ItemType,
-  'armor' | 'map' | 'medkit' | StaticInstallerItemType | MovementRestorerItemType
+  | 'armor'
+  | 'map'
+  | 'medkit'
+  | 'oilTanker'
+  | StaticInstallerItemType
+  | MovementRestorerItemType
 >
 
 export interface ItemStats {
@@ -129,6 +138,10 @@ export interface MapItemData extends ItemDataBase {
   type: 'map'
 }
 
+export interface OilTankerItemData extends StaticInstallerItemData {
+  type: 'oilTanker'
+}
+
 export interface StaticInstallerItemData extends ItemDataBase {
   type: StaticInstallerItemType
 }
@@ -139,4 +152,5 @@ export type ItemData =
   | MovementRestorerItemData
   | ArmorItemData
   | MapItemData
+  | OilTankerItemData
   | StaticInstallerItemData

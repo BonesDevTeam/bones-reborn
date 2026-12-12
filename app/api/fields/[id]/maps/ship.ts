@@ -17,6 +17,7 @@ const chest = {
       'rifle',
       'chicken',
       'rumBottle',
+      'oilTanker',
     ],
     canInspect: true,
   },

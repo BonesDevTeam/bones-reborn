@@ -30,4 +30,5 @@ export interface GameState {
   fieldSize: { columns: number; rows: number } | null
   explosionEffect: ExplosionEvent | null
   movementRestorationEffect: Point | null
+  oilStepEffect: Point | null
 }

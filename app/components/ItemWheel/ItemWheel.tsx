@@ -214,7 +214,6 @@ export default function ItemWheel() {
         selectAndCollapse()
         return
       }
-
       if (!getShotTargets(state, index).length) {
         showMessage('Немає цілей', { type: 'error' })
         return

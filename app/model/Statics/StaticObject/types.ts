@@ -8,6 +8,7 @@ export type StaticType =
   | 'mine'
   | 'chest'
   | 'core'
+  | 'oil'
 export type DamagedStaticState = 'full' | 'half' | 'zero'
 
 export type ChestConfig =

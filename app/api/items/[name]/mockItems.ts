@@ -133,6 +133,19 @@ const mockItems: Record<string, ItemData> = {
       radius: 1,
     },
   },
+  oilTanker: {
+    name: 'oilTanker',
+    displayName: 'Мазутний розбризкувач',
+    description:
+      'На старій палубі ця липка, легкозаймиста суміш розтікається плямами й сповільнює переслідувачів.',
+    image: '/assets/Items/Images/OilTanker/default.png',
+    type: 'oilTanker',
+    stats: {
+      maxCharges: 1,
+      chargesPerGame: 2,
+      useCost: 2,
+    },
+  },
   cleaver: {
     name: 'cleaver',
     displayName: 'Тесак',

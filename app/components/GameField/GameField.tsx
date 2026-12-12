@@ -30,6 +30,7 @@ import {
   applyShot,
   clearExplosionEffect,
   clearMovementRestorationEffect,
+  clearOilStepEffect,
   endTurn,
   getItemBlockReason,
   getChestBlockReason,
@@ -675,6 +676,22 @@ export default function GameField({
       },
     })
   }, [config, game.movementRestorationEffect, dispatch])
+
+  useEffect(() => {
+    const position = game.oilStepEffect
+    if (!config || !position) return
+
+    setEffect({
+      from: position,
+      to: position,
+      reaction: mockReactions.oilSplash,
+      onImpact: () => {},
+      onDone: () => {
+        setEffect(null)
+        dispatch(clearOilStepEffect())
+      },
+    })
+  }, [config, game.oilStepEffect, dispatch])
 
   const teleportWithMap = (target: Point) => {
     const state = store.getState().game

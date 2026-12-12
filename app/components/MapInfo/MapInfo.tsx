@@ -389,6 +389,12 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                     {staticObject.isPassable && (
                       <p>Штраф руху: {staticObject.movementPenalty}</p>
                     )}
+                    {staticObject.type === 'oil' &&
+                      staticObject.fuseTurnsRemaining !== undefined && (
+                        <p>
+                          Ходів до висихання: {staticObject.fuseTurnsRemaining}
+                        </p>
+                      )}
                     {staticObject instanceof Chest &&
                       (staticObject.chest.canInspect ? (
                         <div>

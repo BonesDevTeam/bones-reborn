@@ -117,7 +117,6 @@ export default function ControlPad({
   onInstallStaticRef.current = onInstallStatic
   const onMapTeleportRef = useRef(onMapTeleport)
   onMapTeleportRef.current = onMapTeleport
-
   const tryMove = useCallback(
     (direction: Direction) => {
       const screenDelta = DIRECTIONS[direction].delta
@@ -174,7 +173,6 @@ export default function ControlPad({
           }
           return
         }
-
         const target = getDirectionTarget(state, delta)
         if (target) onShootRef.current(target)
         else showMessage('У цьому напрямку немає цілі', { type: 'error' })
@@ -286,7 +284,7 @@ export default function ControlPad({
                           -1) +
                           delta.y * 3,
                   )
-              : !getDirectionTarget(game, delta)
+                : !getDirectionTarget(game, delta)
 
         return (
           <button

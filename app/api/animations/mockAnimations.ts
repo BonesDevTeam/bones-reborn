@@ -53,4 +53,11 @@ export const mockReactions: Record<string, ReactionConfig> = {
     timeForFrame: 80,
     splashRange: 0.12,
   },
+  oilSplash: {
+    name: 'oilSplash',
+    image: '/assets/Animation/Reactions/Images/oilSplash.png',
+    frames: 13,
+    timeForFrame: 65,
+    splashRange: 0.35,
+  },
 }

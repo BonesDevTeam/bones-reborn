@@ -83,7 +83,19 @@ const mockStatics: Record<string, StaticApiData> = {
       full: '/assets/Statics/Images/dynamite/full.png',
     },
     size: 0.75,
-    stats: { movementPenalty: 0 },
+    stats: { hp: 1, movementPenalty: 0 },
+  },
+  oil: {
+    name: 'oil',
+    displayName: 'Мазут',
+    type: 'oil',
+    description:
+      'Липка пляма мазуту вкриває палубу — обережно, вона легкозаймиста.',
+    images: {
+      full: '/assets/Statics/Images/oil/full.png',
+    },
+    size: 1.15,
+    stats: { movementPenalty: 5 },
   },
   barrel: {
     name: 'barrel',

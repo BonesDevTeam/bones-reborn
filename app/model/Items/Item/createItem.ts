@@ -8,6 +8,7 @@ import RumBottle from '../RumBottle/RumBottle'
 import Armor from '../Armor/Armor'
 import CoreThrower from '../CoreThrower/CoreThrower'
 import MapTeleport from '../MapTeleport/MapTeleport'
+import OilTanker from '../OilTanker/OilTanker'
 import type Item from './Item'
 import type { ItemData } from './types'
 
@@ -25,6 +26,8 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Medkit(data)
     case 'mineInstaller':
       return new MineInstaller(data)
+    case 'oilTanker':
+      return new OilTanker(data)
     case 'cleaver':
       return new Cleaver(data)
     case 'pistol':
