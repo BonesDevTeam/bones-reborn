@@ -95,7 +95,7 @@ const mockItems: Record<string, ItemData> = {
   },
   chicken: {
     name: 'chicken',
-    displayName: 'Курка кухаря',
+    displayName: 'Смажена курка',
     description:
       'Смажена курка, приберегена для найважчої миті. Її аромат здатен примирити навіть найголодніший екіпаж.',
     image: '/assets/Items/Images/Chicken/default.png',

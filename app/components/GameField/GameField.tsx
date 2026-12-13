@@ -74,6 +74,7 @@ import GameCanvas from '../GameCanvas/GameCanvas'
 import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
+import GameStatistics from '../GameStatistics/GameStatistics'
 import type { MapInspection } from '../MapInfo/types'
 import PlayerStatus from '../PlayerStatus/PlayerStatus'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -369,6 +370,7 @@ export default function GameField({
   const longPressTimerRef = useRef<number | null>(null)
   const longPressTriggeredRef = useRef(false)
   const [mapInspection, setMapInspection] = useState<MapInspection | null>(null)
+  const [showStats, setShowStats] = useState(false)
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -790,7 +792,7 @@ export default function GameField({
 
   useEffect(() => {
     if (
-      game.isBusy ||
+      showStats || game.isBusy ||
       game.players[game.currentPlayerIndex]?.controller !== 'ai'
     ) {
       return undefined
@@ -878,7 +880,7 @@ export default function GameField({
     }, AI_ACTION_DELAY_MS)
 
     return () => window.clearTimeout(timeoutId)
-  }, [game, dispatch])
+  }, [game, dispatch, showStats])
 
   useEffect(
     () => () => {
@@ -1252,10 +1254,12 @@ export default function GameField({
         )}
       </div>
       {config && slots.length > 0 && mode === 'boarding' && (
-        <div
+        <button
+          type="button"
           className="game-bot-count"
-          role="status"
-          aria-label={`Живих ботів: ${livingBotCount}. Хід: ${game.turnNumber}`}
+          aria-haspopup="dialog"
+          aria-label={`Статистика гри. Живих ботів: ${livingBotCount}. Хід: ${game.turnNumber}`}
+          onClick={() => setShowStats(true)}
         >
           <img
             src="/assets/Modes/Icons/playersToLive.png"
@@ -1264,7 +1268,13 @@ export default function GameField({
           />
           <span>{livingBotCount}</span>
           <span className="game-turn-count">Хід {game.turnNumber}</span>
-        </div>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+            <path d="M1 9h4v8H1zm6-8h4v16H7zm6 4h4v12h-4z" />
+          </svg>
+        </button>
+      )}
+      {showStats && (
+        <GameStatistics game={game} items={itemTemplates} onClose={() => setShowStats(false)} />
       )}
       {config && (
         <button

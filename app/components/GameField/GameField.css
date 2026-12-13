@@ -38,7 +38,18 @@
   font-size: 1.25rem;
   font-weight: 700;
   transform: translateX(-50%);
-  pointer-events: none;
+  border: 1px solid rgb(179 200 255 / 45%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-bot-count svg {
+  color: #ffcf72;
+}
+
+.game-bot-count:hover, .game-bot-count:focus-visible {
+  border-color: #ffcf72;
+  background: #192c51;
 }
 
 .game-bot-count img {

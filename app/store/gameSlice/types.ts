@@ -23,6 +23,8 @@ export interface GameState {
   statics: StaticSlot[]
   currentPlayerIndex: number
   turnNumber: number
+  // Item name -> player slot -> uses in the current game.
+  itemsUsed: Record<string, Record<number, number>>
   // Index into the current player's inventory; null when no item is selected.
   activeItemIndex: number | null
   // True while an animation plays; input is ignored.

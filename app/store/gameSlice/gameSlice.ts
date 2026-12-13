@@ -37,6 +37,7 @@ const initialState: GameState = {
   statics: [],
   currentPlayerIndex: 0,
   turnNumber: 1,
+  itemsUsed: {},
   activeItemIndex: null,
   isBusy: false,
   fieldSize: null,
@@ -634,6 +635,13 @@ function endTurnIfCurrentPlayerUnavailable(state: GameState): void {
   }
 }
 
+function recordItemUse(state: GameState, name: string) {
+  state.itemsUsed ??= {}
+  const counts = state.itemsUsed[name] ??= {}
+  const index = state.currentPlayerIndex
+  counts[index] = (counts[index] ?? 0) + 1
+}
+
 const gameSlice = createSlice({
   name: 'game',
   initialState,
@@ -649,6 +657,7 @@ const gameSlice = createSlice({
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
       state.turnNumber = 1
+      state.itemsUsed = {}
       state.activeItemIndex = null
       applyFireDamage(state)
       endTurnIfCurrentPlayerUnavailable(state)
@@ -757,6 +766,7 @@ const gameSlice = createSlice({
       if (!player.canMove(useCost)) return
 
       player.spendMovePoints(useCost)
+      recordItemUse(state, item.name)
       player.armor.push({
         name: item.name,
         bodyParts: [...item.bodyParts],
@@ -804,6 +814,7 @@ const gameSlice = createSlice({
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(item.stats.useCost + player.itemUseWoundPenalty)
       item.spendCharge()
+      recordItemUse(state, item.name)
       const inventory =
         item.chargesPerGame === 0
           ? slot.data.inventory.filter((_, index) => index !== itemIndex)
@@ -938,6 +949,7 @@ const gameSlice = createSlice({
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(item.stats.useCost + player.itemUseWoundPenalty)
       item.spendCharge()
+      recordItemUse(state, item.name)
       const inventory =
         item.chargesPerGame === 0
           ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
@@ -979,6 +991,7 @@ const gameSlice = createSlice({
         item.stats.useCost + player.itemUseWoundPenalty,
       )
       item.spendCharge()
+      recordItemUse(state, item.name)
       const inventory =
         item.chargesPerGame === 0
           ? slot.data.inventory.filter((_, itemIndex) => itemIndex !== index)
@@ -1067,6 +1080,7 @@ const gameSlice = createSlice({
       const item = createItemFromJSON(slot.data.inventory[index])
       if (!(item instanceof Weapon)) return
       item.spendCharge()
+      recordItemUse(state, item.name)
       const player = Player.fromJSON(slot.data)
       player.spendMovePoints(
         item.stats.useCost + player.itemUseWoundPenalty,
@@ -1139,6 +1153,7 @@ const gameSlice = createSlice({
       if (!player.healBodyPart(action.payload, item.stats.healValue)) return
 
       item.spendCharge()
+      recordItemUse(state, item.name)
       player.spendMovePoints(useCost)
       const inventory =
         item.chargesPerGame === 0
@@ -1171,6 +1186,7 @@ const gameSlice = createSlice({
       player.spendMovePoints(useCost)
       player.restoreMovePoints(item.stats.restoreMovePoints)
       item.spendCharge()
+      recordItemUse(state, item.name)
 
       const inventory =
         item.chargesPerGame === 0
