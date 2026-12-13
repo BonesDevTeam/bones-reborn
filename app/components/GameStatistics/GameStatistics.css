@@ -66,3 +66,39 @@
 .game-stats li i { display: block; margin-top: .35rem; height: 3px; background: #82caef; border-radius: 3px; }
 .game-stats li b { color: #ffda89; }
 .game-stats p { color: #c4d8ef; margin: 1.8rem 0; text-align: center; }
+.combat-stats {
+  width: 100%;
+  border-collapse: collapse;
+  background: #07152b99;
+  font-size: clamp(.82rem, 3vw, 1rem);
+}
+.combat-stats :is(th, td) { padding: .4rem; text-align: center; }
+.combat-stats th:first-child { text-align: left; }
+.combat-stats thead { color: #c4d8ef; background: #31547b77; }
+.combat-stats tbody tr { border-top: 1px solid #8cb6da33; }
+.combat-stats span { display: flex; align-items: center; gap: .5rem; }
+.combat-stats img { width: 2.25rem; height: 2.25rem; }
+.combat-stats td { font-weight: 700; }
+.combat-stats td:nth-child(2) { color: #ffda89; }
+.game-stats-summary { margin-bottom: .7rem; }
+.game-stats-result {
+  display: grid;
+  gap: .2rem;
+  margin-bottom: .75rem;
+  padding: .8rem;
+  text-align: center;
+  border-radius: .7rem;
+  color: white;
+  text-shadow: 0 2px 4px #06112e;
+  background: linear-gradient(#26190344, #271500ac), url('/assets/UI/Gradients/GoldMounts.png') center/cover;
+}
+.game-stats-result strong { font-size: clamp(1.6rem, 5vw, 2.3rem); color: #fff0bb; }
+.game-stats-result.defeat {
+  background: linear-gradient(#39102455, #2c0c21ad), url('/assets/UI/Gradients/BlurredRed.png') center/cover;
+}
+.game-stats-result.defeat strong { color: #ffe4de; }
+.game-stats-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; }
+.game-stats-actions span { flex-basis: 100%; color: #ffe2ab; }
+.game-stats-actions button { flex: 1; border: 1px solid #8cb6da88; font-weight: 700; }
+.game-stats-actions .resume-game { background: #244e78; }
+.game-stats-actions .exit-game { background: #892e3c; }

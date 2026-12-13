@@ -56,6 +56,8 @@ export interface StaticData {
 }
 
 export interface StaticSlot {
+  // Stable player slot for this game. Map objects have no owner.
+  ownerIndex?: number
   data: StaticData
   position: Point
 }

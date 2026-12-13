@@ -39,6 +39,7 @@ export default function advanceFire(statics: StaticSlot[]): Point[] {
       if (burning.has(key(neighbor))) continue
       burning.add(key(neighbor))
       statics.push({
+        ownerIndex: flame.ownerIndex,
         position: { ...neighbor },
         data: { ...data, fireLevel: 1, unfueledRounds: 0 },
       })

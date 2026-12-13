@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../../store/gameSlice/types'
+import type { GameResult } from '../../model/Field/gameResult'
 import type { ItemData } from '../../model/Items/Item/types'
 import './GameStatistics.css'
+import getCombatStats from './getCombatStats'
 
 const groups = ['Усі', 'Гравці', 'Боти'] as const
 
 interface Props {
+  result: GameResult
+  onMenu: () => void
   game: GameState
   items: ReadonlyMap<string, ItemData>
   onClose: () => void
 }
 
-export default function GameStatistics({ game, items, onClose }: Props) {
+export default function GameStatistics({ game, items, result, onMenu, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [confirmExit, setConfirmExit] = useState(false)
   const [group, setGroup] = useState<typeof groups[number]>('Усі')
 
   useEffect(() => {
@@ -21,9 +26,11 @@ export default function GameStatistics({ game, items, onClose }: Props) {
     return () => panel.close()
   }, [])
 
+  const inGroup = (bot: boolean) => group === 'Усі' || (group === 'Боти') === bot
+  const combat = getCombatStats(game).filter((row) => inGroup(row.bot))
   const rows = Object.entries(game.itemsUsed ?? {}).map(([name, counts]) => {
     const count = game.players.reduce((total, player, index) => {
-      if (group !== 'Усі' && (group === 'Боти') !== (player.controller === 'ai')) return total
+      if (!inGroup(player.controller === 'ai')) return total
       return total + (counts[index] ?? 0)
     }, 0)
     const item = items.get(name)
@@ -33,27 +40,73 @@ export default function GameStatistics({ game, items, onClose }: Props) {
 
   const total = rows.reduce((sum, row) => sum + row.count, 0)
   const best = rows[0]
+  const confirming = confirmExit && !result
+  const dismiss = () => confirming ? setConfirmExit(false) : onClose()
   return (
     <dialog
       ref={dialog}
       className="game-stats"
       aria-labelledby="game-stats-title"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault()
+        dismiss()
+      }}
       onKeyDown={(event) => event.stopPropagation()}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) dismiss() }}
     >
       <div className="game-stats-body">
+        {result && (
+          <div className={`game-stats-result ${result}`} role="status">
+            <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
+            <span>{result === 'victory' ? 'Усіх ботів переможено.' : 'У команди не залишилося життів.'}</span>
+          </div>
+        )}
         <header>
           <h2 id="game-stats-title">Статистика гри</h2>
           <span>Хід {game.turnNumber}</span>
-          <button type="button" aria-label="Закрити статистику" onClick={onClose}>×</button>
+          <button type="button" aria-label="Закрити статистику" onClick={dismiss}>×</button>
         </header>
+        <div className="game-stats-actions">
+          {confirming ? (
+            <>
+              <span role="alert">Припинити гру? Поточну партію буде втрачено.</span>
+              <button type="button" onClick={() => setConfirmExit(false)}>Скасувати</button>
+              <button type="button" className="exit-game" onClick={onMenu}>Припинити гру</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="resume-game" onClick={onClose}>
+                {result ? 'Переглянути карту' : 'Продовжити гру'}
+              </button>
+              <button type="button" onClick={() => result ? onMenu() : setConfirmExit(true)}>
+                До меню
+              </button>
+            </>
+          )}
+        </div>
         <div className="game-stats-groups" role="group" aria-label="Учасники">
           {groups.map((label) => (
             <button key={label} type="button" aria-pressed={group === label}
               onClick={() => setGroup(label)}>{label}</button>
           ))}
         </div>
+        <table className="combat-stats">
+          <thead>
+            <tr><th scope="col">Учасник</th><th scope="col">Вбивства</th><th scope="col">Смерті</th></tr>
+          </thead>
+          <tbody>
+            {combat.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">
+                  <span><img src={row.image} alt="" draggable={false} />{row.label}</span>
+                </th>
+                <td>{row.kills}</td>
+                <td>{row.deaths}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h3>Використані предмети</h3>
         <div className="game-stats-summary" aria-live="polite">
           <div><strong>{total}</strong>Використань</div>
           <div><strong>{rows.length}</strong>Видів предметів</div>
@@ -64,7 +117,6 @@ export default function GameStatistics({ game, items, onClose }: Props) {
             </div>
           )}
         </div>
-        <h3>Використані предмети</h3>
         {!best ? <p>Ще не використано жодного предмета.</p> : (
           <ol key={group}>
             {rows.map((row) => (

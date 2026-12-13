@@ -75,6 +75,7 @@ import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
 import GameStatistics from '../GameStatistics/GameStatistics'
+import getGameResult from '../../model/Field/gameResult'
 import type { MapInspection } from '../MapInfo/types'
 import PlayerStatus from '../PlayerStatus/PlayerStatus'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -184,11 +185,13 @@ export default function GameField({
   fieldId,
   botCount,
   playerNames,
+  onMenu,
 }: {
   mode: string
   fieldId: string
   botCount: number
   playerNames: (string | null)[]
+  onMenu: () => void
 }) {
   const [config, setConfig] = useState<FieldConfig | null>(null)
   const dispatch = useDispatch<AppDispatch>()
@@ -209,11 +212,13 @@ export default function GameField({
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
+  const result = getGameResult(slots)
+  const canAct = !result && !isAiTurn
   const livingBotCount = slots.filter(
     (slot) => slot.controller === 'ai' && slot.data.lives > 0,
   ).length
   const activeItemData =
-    currentPlayerSlot && game.activeItemIndex !== null
+    !result && currentPlayerSlot && game.activeItemIndex !== null
       ? currentPlayerSlot.data.inventory[game.activeItemIndex]
       : undefined
   const activeItem = activeItemData
@@ -232,7 +237,7 @@ export default function GameField({
   const aiEscapeStairsTargetRef = useRef<Point | null>(null)
   const [isRotated, setIsRotated] = useState(false)
   const staticSprites = useMemo<Sprite[]>(() => {
-    const targets = isAiTurn ? [] : getShotTargets(game)
+    const targets = canAct ? getShotTargets(game) : []
 
     const sprites = staticSlots.map((slot) => {
       const target = targets.find(
@@ -247,6 +252,7 @@ export default function GameField({
         size: staticObject.size,
         interactable:
           slot.data.type === 'chest' &&
+          canAct &&
           game.activeItemIndex === null &&
           !!currentPlayerSlot &&
           currentPlayerSlot.controller !== 'ai' &&
@@ -279,9 +285,9 @@ export default function GameField({
         placementMarker: true,
       })),
     ]
-  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, isAiTurn])
+  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, canAct])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
-    const targets = isAiTurn ? [] : getShotTargets(game)
+    const targets = canAct ? getShotTargets(game) : []
     const otherPlayerSprites: Sprite[] = []
     const currentPlayerSprites: Sprite[] = []
 
@@ -298,6 +304,7 @@ export default function GameField({
         position,
         hostile: slot.controller === 'ai',
         highlighted:
+          canAct &&
           index === currentIndex &&
           slot.controller !== 'ai' &&
           stairsAnimation?.playerIndex !== index,
@@ -336,7 +343,7 @@ export default function GameField({
     })
 
     return { otherPlayerSprites, currentPlayerSprites }
-  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, isAiTurn])
+  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, canAct])
   const worldSprites = useMemo(
     () => [...staticSprites, ...otherPlayerSprites, ...currentPlayerSprites],
     [staticSprites, otherPlayerSprites, currentPlayerSprites],
@@ -371,6 +378,8 @@ export default function GameField({
   const longPressTriggeredRef = useRef(false)
   const [mapInspection, setMapInspection] = useState<MapInspection | null>(null)
   const [showStats, setShowStats] = useState(false)
+  const [reviewingMap, setReviewingMap] = useState(false)
+  const statsOpen = showStats || (!!result && !game.isBusy && !reviewingMap)
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -484,6 +493,7 @@ export default function GameField({
   }
 
   const handleTap = (clientX: number, clientY: number) => {
+    if (result) return
     const slot = game.players[currentIndex]
     if (!slot || game.isBusy || slot.controller === 'ai') return
 
@@ -767,7 +777,7 @@ export default function GameField({
 
   useEffect(() => {
     const state = store.getState().game
-    if (!config || state.isBusy) return
+    if (!config || state.isBusy || result || statsOpen) return
 
     for (const [playerIndex, slot] of state.players.entries()) {
       if (slot.data.lives <= 0 || slot.isRespawning) continue
@@ -788,11 +798,11 @@ export default function GameField({
       })
       break
     }
-  }, [config, game, dispatch, store])
+  }, [config, game, dispatch, store, result, statsOpen])
 
   useEffect(() => {
     if (
-      showStats || game.isBusy ||
+      statsOpen || result || game.isBusy ||
       game.players[game.currentPlayerIndex]?.controller !== 'ai'
     ) {
       return undefined
@@ -880,7 +890,7 @@ export default function GameField({
     }, AI_ACTION_DELAY_MS)
 
     return () => window.clearTimeout(timeoutId)
-  }, [game, dispatch, showStats])
+  }, [game, dispatch, statsOpen, result])
 
   useEffect(
     () => () => {
@@ -1127,7 +1137,9 @@ export default function GameField({
 
                 return {
                   data: Player.fromApi(
-                    def,
+                    controller === 'ai' && name === 'sailor'
+                      ? { ...def, displayName: "П'яний матрос" }
+                      : def,
                     startingItems,
                     controller === 'ai' ? 1 : undefined,
                   ).toJSON(),
@@ -1273,8 +1285,20 @@ export default function GameField({
           </svg>
         </button>
       )}
-      {showStats && (
-        <GameStatistics game={game} items={itemTemplates} onClose={() => setShowStats(false)} />
+      {statsOpen && (
+        <GameStatistics
+          game={game}
+          items={itemTemplates}
+          result={result}
+          onMenu={onMenu}
+          onClose={() => {
+            setShowStats(false)
+            if (result) {
+              setReviewingMap(true)
+              setMapInspection(null)
+            }
+          }}
+        />
       )}
       {config && (
         <button
@@ -1287,7 +1311,7 @@ export default function GameField({
           <span aria-hidden="true">↻</span>
         </button>
       )}
-      {config && player && !isAiTurn && (
+      {config && player && canAct && !statsOpen && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           isRotated={isRotated}
@@ -1296,7 +1320,7 @@ export default function GameField({
           onMapTeleport={teleportWithMap}
         />
       )}
-      {player && currentPlayerSlot && (
+      {!result && player && currentPlayerSlot && (
         <PlayerStatus
           displayName={player.displayName}
           bodyPartHp={player.bodyPartHp}
@@ -1322,7 +1346,7 @@ export default function GameField({
           onClose={() => dispatch(selectItem(null))}
         />
       )}
-      {config && player && !isAiTurn && <ItemWheel />}
+      {config && player && canAct && !statsOpen && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
     </>

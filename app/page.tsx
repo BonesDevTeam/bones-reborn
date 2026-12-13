@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import StoreProvider from './store/StoreProvider/StoreProvider'
 import GameField from './components/GameField/GameField'
 import GameMenu from './components/GameMenu/GameMenu'
 import type { GameSetup } from './components/GameMenu/GameMenu'
@@ -11,12 +12,15 @@ export default function Home() {
   return (
     <main className="game-screen">
       {setup ? (
-        <GameField
-          mode={setup.mode}
-          fieldId={setup.fieldId}
-          botCount={setup.botCount}
-          playerNames={setup.playerNames}
-        />
+        <StoreProvider>
+          <GameField
+            mode={setup.mode}
+            fieldId={setup.fieldId}
+            botCount={setup.botCount}
+            playerNames={setup.playerNames}
+            onMenu={() => setSetup(null)}
+          />
+        </StoreProvider>
       ) : (
         <GameMenu onStart={setSetup} />
       )}

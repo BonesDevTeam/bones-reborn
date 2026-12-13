@@ -12,6 +12,8 @@ import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
+import damagePlayer from '../../model/Characters/Player/damagePlayer'
+import getGameResult from '../../model/Field/gameResult'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
@@ -38,6 +40,7 @@ const initialState: GameState = {
   currentPlayerIndex: 0,
   turnNumber: 1,
   itemsUsed: {},
+  fatalities: [],
   activeItemIndex: null,
   isBusy: false,
   fieldSize: null,
@@ -398,7 +401,7 @@ function detonateExplosives(
     const isInBlast = (position: Point) =>
       blastCells.has(`${position.x},${position.y}`)
 
-    state.players.forEach((slot) => {
+    state.players.forEach((slot, victimIndex) => {
       if (
         slot.data.lives <= 0 ||
         slot.isRespawning ||
@@ -407,16 +410,16 @@ function detonateExplosives(
         return
       }
 
-      const player = Player.fromJSON(slot.data)
       const bodyPart = isCore
         ? Core.getPlayerDamageBodyPart(random)
         : Mine.getPlayerDamageBodyPart(random)
-      const wasFatal = player.takeDamage(
+      damagePlayer(
+        state,
+        victimIndex,
         bodyPart,
         isCore ? Core.PLAYER_DAMAGE : Mine.PLAYER_DAMAGE,
+        explosiveSlot.ownerIndex,
       )
-      if (wasFatal && player.lives > 0) slot.isRespawning = true
-      slot.data = player.toJSON()
     })
 
     state.statics.forEach((slot) => {
@@ -576,19 +579,17 @@ export function getShotTargets(
 function applyFireDamage(state: GameState): void {
   const slot = state.players[state.currentPlayerIndex]
   if (!slot || slot.isRespawning || slot.data.lives <= 0) return
-  const burning = state.statics.some(({ data, position }) =>
+  const burning = state.statics.find(({ data, position }) =>
     data.type === 'fire' && isSameCell(position, slot.position),
   )
   if (!burning) return
 
   state.fireStepEffect = { ...slot.position }
-  const player = Player.fromJSON(slot.data)
-  const wasFatal = player.takeDamage('legs', 1)
-  if (wasFatal && player.lives > 0) slot.isRespawning = true
-  slot.data = player.toJSON()
+  damagePlayer(state, state.currentPlayerIndex, 'legs', 1, burning.ownerIndex)
 }
 
 function advanceTurn(state: GameState, random: () => number = Math.random): void {
+  if (getGameResult(state.players)) return
   state.activeItemIndex = null
   let nextIndex: number | null = null
   for (let offset = 1; offset <= state.players.length; offset += 1) {
@@ -658,6 +659,7 @@ const gameSlice = createSlice({
       )
       state.turnNumber = 1
       state.itemsUsed = {}
+      state.fatalities = []
       state.activeItemIndex = null
       applyFireDamage(state)
       endTurnIfCurrentPlayerUnavailable(state)
@@ -826,14 +828,11 @@ const gameSlice = createSlice({
       if (item instanceof FireGun && state.fieldSize) {
         for (const flame of FireGun.getFlames(slot.position, position, state.fieldSize)) {
           let level = flame.level
-          for (const victim of state.players) {
+          for (const [victimIndex, victim] of state.players.entries()) {
             if (victim.isRespawning || victim.data.lives <= 0 ||
                 !isSameCell(victim.position, flame.position)) continue
             level = 1
-            const character = Player.fromJSON(victim.data)
-            const fatal = character.takeDamage('body', item.stats.playerDamage ?? 1)
-            if (fatal && character.lives > 0) victim.isRespawning = true
-            victim.data = character.toJSON()
+            damagePlayer(state, victimIndex, 'body', item.stats.playerDamage ?? 1, state.currentPlayerIndex)
           }
           const existing = state.statics.find((object) =>
             object.data.type === 'fire' && isSameCell(object.position, flame.position),
@@ -844,6 +843,7 @@ const gameSlice = createSlice({
           } else {
             state.statics.push({
               position: flame.position,
+              ownerIndex: state.currentPlayerIndex,
               data: { ...data, fireLevel: level, unfueledRounds: 0 },
             })
           }
@@ -881,7 +881,11 @@ const gameSlice = createSlice({
           return
         }
 
-        state.statics.push({ data: { ...data }, position: staticPosition })
+        state.statics.push({
+          data: { ...data },
+          position: staticPosition,
+          ownerIndex: state.currentPlayerIndex,
+        })
       })
       state.statics = resolveFireLayers(state.statics)
     },
@@ -960,6 +964,7 @@ const gameSlice = createSlice({
       state.activeItemIndex = null
       state.statics.push({
         data: { ...data, fuseTurnsRemaining },
+        ownerIndex: state.currentPlayerIndex,
         position,
       })
       state.statics = resolveFireLayers(state.statics)
@@ -1104,20 +1109,15 @@ const gameSlice = createSlice({
 
       const { target, damage, bodyPart } = action.payload
       if (action.payload.kind === 'player') {
-        const targetPlayer = state.players.find(
+        const victimIndex = state.players.findIndex(
           (candidate) =>
             candidate.data.lives > 0 &&
             !candidate.isRespawning &&
             candidate.position.x === target.x &&
             candidate.position.y === target.y,
         )
-        if (targetPlayer && bodyPart) {
-          const victim = Player.fromJSON(targetPlayer.data)
-          const wasFatal = victim.takeDamage(bodyPart, item.stats.playerDamage)
-          if (wasFatal && victim.lives > 0) {
-            targetPlayer.isRespawning = true
-          }
-          targetPlayer.data = victim.toJSON()
+        if (victimIndex !== -1 && bodyPart) {
+          damagePlayer(state, victimIndex, bodyPart, item.stats.playerDamage, state.currentPlayerIndex)
         }
         endTurnIfCurrentPlayerUnavailable(state)
         return
