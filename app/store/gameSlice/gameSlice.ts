@@ -138,6 +138,12 @@ export function getMoveBlockReason(
   const player = Player.fromJSON(slot.data)
   if (!player.canMove(getMoveCost(state, target, player))) return 'noPoints'
 
+  return getCellBlockReason(state, target)
+}
+
+function getCellBlockReason(state: GameState, target: Point): MoveBlockReason | null {
+  const { fieldSize } = state
+  if (!fieldSize) return 'edge'
   const isInside =
     target.x >= 0 &&
     target.y >= 0 &&
@@ -323,24 +329,7 @@ export function getMapTeleportTargets(
       x: slot.position.x + x * 3,
       y: slot.position.y + y * 3,
     }))
-    .filter(
-      (position) =>
-        position.x >= 0 &&
-        position.y >= 0 &&
-        position.x < fieldSize.columns &&
-        position.y < fieldSize.rows &&
-        !state.players.some(
-          (other) =>
-            other.data.lives > 0 &&
-            !other.isRespawning &&
-            isSameCell(other.position, position),
-        ) &&
-        !state.statics.some(
-          (object) =>
-            object.data.type !== 'stairs' &&
-            isSameCell(object.position, position),
-        ),
-    )
+    .filter((position) => getCellBlockReason(state, position) === null)
 }
 
 export function getCoreBounceTargets(state: GameState, landing: Point): Point[] {
@@ -371,7 +360,7 @@ function detonateExplosives(
   )
   const detonatedCenters = new Set<string>()
   const blastCenters: Point[] = []
-  const destroyed = new Set<StaticSlot>()
+  const clearedDebris = new Set<StaticSlot>()
   let includesCore = false
 
   while (pendingCenters.length > 0) {
@@ -439,7 +428,12 @@ function detonateExplosives(
       }
 
       const object = createStaticFromJSON(slot.data)
-      if (object.currentHp === undefined || object.currentHp === 0) return
+      if (object.currentHp === undefined) return
+      // Only clear debris that existed before this individual blast.
+      if (object.currentHp === 0 && !isExplosive) {
+        clearedDebris.add(slot)
+        return
+      }
 
       const damage = isCore
         ? Core.MIN_STATIC_DAMAGE +
@@ -450,20 +444,16 @@ function detonateExplosives(
         : Mine.STATIC_DAMAGE
       object.takeDamage(damage)
       slot.data = object.toJSON()
-      if (object.currentHp === 0) {
-        if (isExplosive) {
-          queuedCenters.add(key)
-          pendingCenters.push({ ...slot.position })
-        } else {
-          destroyed.add(slot)
-        }
+      if (isExplosive && object.currentHp === 0) {
+        queuedCenters.add(key)
+        pendingCenters.push({ ...slot.position })
       }
     })
   }
 
   state.statics = state.statics.filter(
     (slot) =>
-      !destroyed.has(slot) &&
+      !clearedDebris.has(slot) &&
       !(
         (slot.data.type === 'mine' || slot.data.type === 'core') &&
         slot.data.currentHp === 0
@@ -484,7 +474,19 @@ function detonateMineAt(
   center: Point,
   random: () => number,
 ): void {
-  detonateExplosives(state, [center], random)
+  // Only oil above the mine prevents a step from triggering it.
+  let triggersMine = false
+  for (let i = state.statics.length - 1; i >= 0; i--) {
+    const { data, position } = state.statics[i]
+    if (!isSameCell(position, center)) continue
+    if (data.type === 'oil') break
+    if (data.type === 'mine') {
+      triggersMine = true
+      break
+    }
+  }
+  if (triggersMine) detonateExplosives(state, [center], random)
+  else endTurnIfCurrentPlayerUnavailable(state)
 }
 
 function detonateTimedCores(
