@@ -17,6 +17,7 @@ export default function Home() {
             mode={setup.mode}
             fieldId={setup.fieldId}
             botCount={setup.botCount}
+            turnsBeforeCataclysm={setup.turnsBeforeCataclysm}
             playerNames={setup.playerNames}
             onMenu={() => setSetup(null)}
           />

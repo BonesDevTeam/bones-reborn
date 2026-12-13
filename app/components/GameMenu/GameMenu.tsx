@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
+import { DEFAULT_TURNS_BEFORE_CATACLYSM } from '../../model/Statics/Core/bombardment'
 import fetchJson from '../../lib/fetchJson/fetchJson'
 import randomElement from '../../lib/randomElement/randomElement'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
@@ -25,6 +26,7 @@ export interface GameSetup {
   mode: string
   fieldId: string
   botCount: number
+  turnsBeforeCataclysm: number
   playerNames: (string | null)[]
 }
 
@@ -37,6 +39,7 @@ export default function GameMenu({
   const [layoutSeed, setLayoutSeed] = useState(0)
   const [mode, setMode] = useState<string | null>(null)
   const [botCount, setBotCount] = useState('8')
+  const [turns, setTurns] = useState(String(DEFAULT_TURNS_BEFORE_CATACLYSM))
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [characterError, setCharacterError] = useState<string | null>(null)
   const [playerNames, setPlayerNames] = useState<PlayerChoice[]>([
@@ -115,6 +118,7 @@ export default function GameMenu({
       mode,
       fieldId: layoutId,
       botCount: Number(botCount),
+      turnsBeforeCataclysm: Number(turns),
       playerNames: playerNames.map((name) => {
         if (name !== RANDOM_PLAYER) return name
         const character = randomElement(characters)
@@ -174,7 +178,7 @@ export default function GameMenu({
               <div className="game-menu-number-control">
                 <button
                   type="button"
-                  aria-label="Зменшити кількість ботів"
+                  aria-label="Зменшити ворожу команду"
                   disabled={numericBotCount <= minBots}
                   onClick={() => adjustBotCount(-1)}
                 >
@@ -187,13 +191,13 @@ export default function GameMenu({
                   max="20"
                   step="1"
                   required
-                  aria-label={`Кількість ботів у ворожій команді, від ${minBots} до 20`}
+                  aria-label={`Ворожа команда, від ${minBots} до 20`}
                   value={botCount}
                   onChange={(event) => setBotCount(event.target.value)}
                 />
                 <button
                   type="button"
-                  aria-label="Збільшити кількість ботів"
+                  aria-label="Збільшити ворожу команду"
                   disabled={numericBotCount >= 20}
                   onClick={() => adjustBotCount(1)}
                 >
@@ -201,6 +205,36 @@ export default function GameMenu({
                 </button>
               </div>
               <span className="game-menu-field-hint">Від 1 до 20</span>
+            </label>
+            <label>
+              <span>Ходів до катаклізму</span>
+              <div className="game-menu-number-control">
+                <button
+                  type="button"
+                  aria-label="Зменшити кількість ходів до катаклізму"
+                  disabled={Number(turns) <= 1}
+                  onClick={() => setTurns(String(Math.max(1, Math.floor(Number(turns)) - 1)))}
+                >
+                  <span aria-hidden="true">−</span>
+                </button>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  required
+                  aria-label="Ходів до катаклізму"
+                  value={turns}
+                  onChange={(event) => setTurns(event.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label="Збільшити кількість ходів до катаклізму"
+                  onClick={() => setTurns(String(Math.max(1, Math.floor(Number(turns)) + 1)))}
+                >
+                  <span aria-hidden="true">+</span>
+                </button>
+              </div>
             </label>
           </div>
           <section className="game-menu-players" aria-labelledby="team-two-title">

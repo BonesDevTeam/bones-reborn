@@ -7,6 +7,7 @@ export interface ShotEffect {
   from: Point
   to: Point
   flightPath?: Point[]
+  volleyPaths?: Point[][]
   extraBulletTargets?: Point[]
   bounce?: boolean
   reactionCenters?: Point[]

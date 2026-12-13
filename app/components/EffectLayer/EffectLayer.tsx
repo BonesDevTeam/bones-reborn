@@ -76,14 +76,18 @@ export default function EffectLayer({
     }
 
     const { from, to, reactionCenters, bullet, reaction, hitBodyPart } = effect
-    const flightPath = effect.flightPath ?? [from, to]
-    const flightDistances = flightPath.slice(1).map((point, index) =>
-      Math.hypot(
-        point.x - flightPath[index].x,
-        point.y - flightPath[index].y,
-      ),
-    )
-    const distance = flightDistances.reduce((total, segment) => total + segment, 0)
+    const paths = effect.volleyPaths ?? [effect.flightPath ?? [from, to]]
+    const flights = paths.map((flightPath) => {
+      const flightDistances = flightPath.slice(1).map((point, index) =>
+        Math.hypot(point.x - flightPath[index].x, point.y - flightPath[index].y),
+      )
+      return {
+        flightPath, flightDistances,
+        length: flightDistances.reduce((sum, segment) => sum + segment, 0),
+        bounce: effect.volleyPaths ? flightPath.length > 2 : effect.bounce,
+      }
+    })
+    const distance = Math.max(...flights.map((flight) => flight.length))
     const bulletTime = bullet
       ? Math.max(distance * bullet.timePerCell, 1)
       : 0
@@ -117,32 +121,6 @@ export default function EffectLayer({
 
         if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
-          let distanceAlongPath = progress * distance
-          let segmentIndex = 0
-          while (
-            segmentIndex < flightDistances.length - 1 &&
-            distanceAlongPath > flightDistances[segmentIndex]
-          ) {
-            distanceAlongPath -= flightDistances[segmentIndex]
-            segmentIndex += 1
-          }
-          const segmentLength = flightDistances[segmentIndex] ?? 0
-          const segmentStart = center(flightPath[segmentIndex] ?? from)
-          const segmentEnd = center(flightPath[segmentIndex + 1] ?? to)
-          const segmentProgress =
-            segmentLength > 0 ? distanceAlongPath / segmentLength : 1
-          const bounceHeight =
-            effect.bounce && segmentIndex === flightDistances.length - 1
-              ? Math.sin(segmentProgress * Math.PI) * geometry.cellSize * 0.3
-              : 0
-          const bulletX =
-            segmentStart.x +
-            (segmentEnd.x - segmentStart.x) * segmentProgress -
-            (isRotatedRef.current ? bounceHeight : 0)
-          const bulletY =
-            segmentStart.y +
-            (segmentEnd.y - segmentStart.y) * segmentProgress -
-            (isRotatedRef.current ? 0 : bounceHeight)
           const width = geometry.cellSize * bullet.size
           const frameWidth = Math.floor(
             bulletImage.naturalWidth / (bullet.animation?.frames ?? 1),
@@ -169,7 +147,37 @@ export default function EffectLayer({
             )
             context.restore()
           }
-          drawBullet(bulletX, bulletY, segmentEnd.x - segmentStart.x, segmentEnd.y - segmentStart.y)
+          for (const { flightPath, flightDistances, length, bounce } of flights) {
+            // Stagger departures so each core keeps its speed and the volley lands together.
+            let distanceAlongPath = length - (1 - progress) * distance
+            if (distanceAlongPath < 0) continue
+            let segmentIndex = 0
+            while (
+              segmentIndex < flightDistances.length - 1 &&
+              distanceAlongPath > flightDistances[segmentIndex]
+            ) {
+              distanceAlongPath -= flightDistances[segmentIndex]
+              segmentIndex += 1
+            }
+            const segmentLength = flightDistances[segmentIndex] ?? 0
+            const segmentStart = center(flightPath[segmentIndex] ?? from)
+            const segmentEnd = center(flightPath[segmentIndex + 1] ?? to)
+            const segmentProgress =
+              segmentLength > 0 ? distanceAlongPath / segmentLength : 1
+            const bounceHeight =
+              bounce && segmentIndex === flightDistances.length - 1
+                ? Math.sin(segmentProgress * Math.PI) * geometry.cellSize * 0.3
+                : 0
+            const bulletX =
+              segmentStart.x +
+              (segmentEnd.x - segmentStart.x) * segmentProgress -
+              (isRotatedRef.current ? bounceHeight : 0)
+            const bulletY =
+              segmentStart.y +
+              (segmentEnd.y - segmentStart.y) * segmentProgress -
+              (isRotatedRef.current ? 0 : bounceHeight)
+            drawBullet(bulletX, bulletY, segmentEnd.x - segmentStart.x, segmentEnd.y - segmentStart.y)
+          }
           for (const target of effect.extraBulletTargets ?? []) {
             const start = center(from)
             const end = center(target)

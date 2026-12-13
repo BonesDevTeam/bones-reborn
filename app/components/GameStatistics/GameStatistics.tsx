@@ -5,7 +5,7 @@ import type { ItemData } from '../../model/Items/Item/types'
 import './GameStatistics.css'
 import getCombatStats from './getCombatStats'
 
-const groups = ['Усі', 'Гравці', 'Боти'] as const
+const groups = ['Усі', 'Гравці', 'Ворожа команда'] as const
 
 interface Props {
   result: GameResult
@@ -26,8 +26,11 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
     return () => panel.close()
   }, [])
 
-  const inGroup = (bot: boolean) => group === 'Усі' || (group === 'Боти') === bot
+  const inGroup = (bot: boolean) => group === 'Усі' || (group === 'Ворожа команда') === bot
   const combat = getCombatStats(game).filter((row) => inGroup(row.bot))
+  const accidents = (game.fatalities ?? []).filter(({ accident, victimIndex }) =>
+    accident && inGroup(game.players[victimIndex].controller === 'ai'),
+  ).length
   const rows = Object.entries(game.itemsUsed ?? {}).map(([name, counts]) => {
     const count = game.players.reduce((total, player, index) => {
       if (!inGroup(player.controller === 'ai')) return total
@@ -58,7 +61,7 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' ? 'Усіх ботів переможено.' : 'У команди не залишилося життів.'}</span>
+            <span>{result === 'victory' ? 'Ворожу команду переможено.' : 'У команди не залишилося життів.'}</span>
           </div>
         )}
         <header>
@@ -104,6 +107,13 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
                 <td>{row.deaths}</td>
               </tr>
             ))}
+            {accidents > 0 && (
+              <tr>
+                <th scope="row">Нещасний випадок</th>
+                <td>{accidents}</td>
+                <td>—</td>
+              </tr>
+            )}
           </tbody>
         </table>
         <h3>Використані предмети</h3>

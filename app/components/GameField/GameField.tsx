@@ -27,6 +27,10 @@ import type {
 } from '../../model/Statics/StaticObject/types'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import {
+  coreFuse, occupiedCells, planVolley, scatterCore,
+} from '../../model/Statics/Core/bombardment'
+import {
+  landVolley,
   activateStairs,
   applyShot,
   clearExplosionEffect,
@@ -49,6 +53,7 @@ import {
   selectItem,
   setBusy,
   setFieldSize,
+  setTurnsBeforeCataclysm,
   setPlayers,
   setStatics,
   useHealingItem,
@@ -184,12 +189,14 @@ export default function GameField({
   mode,
   fieldId,
   botCount,
+  turnsBeforeCataclysm,
   playerNames,
   onMenu,
 }: {
   mode: string
   fieldId: string
   botCount: number
+  turnsBeforeCataclysm: number
   playerNames: (string | null)[]
   onMenu: () => void
 }) {
@@ -434,37 +441,11 @@ export default function GameField({
 
     const fieldSize = state.fieldSize
     if (!fieldSize) return
-    const occupied = new Set([
-      ...state.statics.map(
-        ({ position }) => `${position.x},${position.y}`,
-      ),
-      ...state.players
-        .filter((player) => player.data.lives > 0 && !player.isRespawning)
-        .map(({ position }) => `${position.x},${position.y}`),
-    ])
-    let landing = { ...target }
-    for (let scatter = 0; scatter < 3; scatter += 1) {
-      const direction = Math.floor(Math.random() * 9)
-      const candidate = {
-        x: landing.x + (direction % 3) - 1,
-        y: landing.y + Math.floor(direction / 3) - 1,
-      }
-      const isInside =
-        candidate.x >= 0 &&
-        candidate.y >= 0 &&
-        candidate.x < fieldSize.columns &&
-        candidate.y < fieldSize.rows
-      if (isInside && !occupied.has(`${candidate.x},${candidate.y}`)) {
-        landing = candidate
-      }
-    }
+    const landing = scatterCore(target, fieldSize, occupiedCells(state))
 
     const bounce = randomElement(getCoreBounceTargets(state, landing))
     const destination = bounce ?? landing
-    const livingPlayers = state.players.filter(
-      (player) => player.data.lives > 0,
-    ).length
-    const rounds = Math.floor(Math.random() * 3) + 1
+    const fuseTurnsRemaining = coreFuse(state)
     dispatch(setBusy(true))
     setEffect({
       from: slot.position,
@@ -482,7 +463,7 @@ export default function GameField({
             landing,
             position: destination,
             data,
-            fuseTurnsRemaining: livingPlayers * rounds,
+            fuseTurnsRemaining,
           }),
         ),
       onDone: () => {
@@ -705,6 +686,39 @@ export default function GameField({
 
   const gameRef = useRef(game)
   gameRef.current = game
+  const announced = useRef(false)
+  useEffect(() => {
+    if (game.turnNumber <= game.turnsBeforeCataclysm || announced.current || result) return
+    announced.current = true
+    showMessage('Катаклізм! З туману виринув чорний фрегат. Гармати вже б’ють по палубі! Залпи стають все щільнішими!', {
+      duration: 6500,
+    })
+  }, [game.turnNumber, game.turnsBeforeCataclysm, result])
+
+  useEffect(() => {
+    const data = staticTemplates.core
+    if (!data || !game.pendingCores || game.explosionEffect || effect || statsOpen || result) return
+    const shots = planVolley(game)
+    const first = shots[0]
+    if (!first) {
+      dispatch(landVolley({ data, shots: [] }))
+      dispatch(setBusy(false))
+      return
+    }
+    setEffect({
+      from: first.path[0],
+      to: first.position,
+      volleyPaths: shots.map(({ path }) => path),
+      reactionCenters: shots.map(({ position }) => position),
+      bullet: mockBullets.dynamiteFlip,
+      reaction: mockReactions.airPoof,
+      onImpact: () => dispatch(landVolley({ data, shots })),
+      onDone: () => {
+        setEffect(null)
+        dispatch(setBusy(false))
+      },
+    })
+  }, [game, staticTemplates, effect, statsOpen, result, dispatch])
   const fireAtRef = useRef(fireAt)
   fireAtRef.current = fireAt
 
@@ -996,6 +1010,7 @@ export default function GameField({
         setConfig(field)
 
         dispatch(setFieldSize(field.grid))
+        dispatch(setTurnsBeforeCataclysm(turnsBeforeCataclysm))
         try {
           const loadUnique = async <T,>(
             items: { name: string }[],
@@ -1078,12 +1093,12 @@ export default function GameField({
                 item instanceof StaticInstaller,
             )
           const installerStaticDefs = await loadUnique<StaticApiData>(
-            installers.map(({ staticName }) => ({ name: staticName })),
+            [{ name: 'core' }, ...installers.map(({ staticName }) => ({ name: staticName }))],
             '/api/statics',
           )
           const loadedStaticTemplates: Partial<
             Record<StaticType, StaticData>
-          > = {}
+          > = { core: createStaticFromApi(installerStaticDefs.get('core')!).toJSON() }
           installers.forEach((installer) => {
             const definition = installerStaticDefs.get(installer.staticName)
             if (!definition) {
@@ -1172,7 +1187,7 @@ export default function GameField({
     loadConfig()
 
     return () => controller.abort()
-  }, [dispatch, mode, fieldId, botCount, playerNames])
+  }, [dispatch, mode, fieldId, botCount, playerNames, turnsBeforeCataclysm])
 
   if (error) {
     return <p className="game-error" role="alert">{error}</p>
@@ -1270,7 +1285,7 @@ export default function GameField({
           type="button"
           className="game-bot-count"
           aria-haspopup="dialog"
-          aria-label={`Статистика гри. Живих ботів: ${livingBotCount}. Хід: ${game.turnNumber}`}
+          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. Хід: ${game.turnNumber}`}
           onClick={() => setShowStats(true)}
         >
           <img

@@ -24,6 +24,7 @@ import type {
 } from '../../model/Statics/StaticObject/types'
 import Mine from '../../model/Statics/Mine/Mine'
 import Core from '../../model/Statics/Core/Core'
+import { DEFAULT_TURNS_BEFORE_CATACLYSM, volleySize } from '../../model/Statics/Core/bombardment'
 import Oil from '../../model/Statics/Oil/Oil'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import advanceFire from '../../model/Statics/Fire/advanceFire'
@@ -39,6 +40,8 @@ const initialState: GameState = {
   statics: [],
   currentPlayerIndex: 0,
   turnNumber: 1,
+  turnsBeforeCataclysm: DEFAULT_TURNS_BEFORE_CATACLYSM,
+  pendingCores: 0,
   itemsUsed: {},
   fatalities: [],
   activeItemIndex: null,
@@ -620,7 +623,13 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   player.refillItems()
   slot.data = player.toJSON()
   applyFireDamage(state)
+  state.pendingCores = volleySize(state.turnNumber, state.turnsBeforeCataclysm)
+  if (state.pendingCores) state.isBusy = true
   detonateTimedCores(state, random, ignited)
+  if (getGameResult(state.players)) {
+    state.pendingCores = 0
+    state.isBusy = !!state.explosionEffect
+  }
   endTurnIfCurrentPlayerUnavailable(state)
 }
 
@@ -658,6 +667,7 @@ const gameSlice = createSlice({
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
       state.turnNumber = 1
+      state.pendingCores = 0
       state.itemsUsed = {}
       state.fatalities = []
       state.activeItemIndex = null
@@ -666,6 +676,9 @@ const gameSlice = createSlice({
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
       state.statics = resolveFireLayers(action.payload)
+    },
+    setTurnsBeforeCataclysm(state, action: PayloadAction<number>) {
+      state.turnsBeforeCataclysm = action.payload
     },
     setFieldSize(
       state,
@@ -1051,9 +1064,20 @@ const gameSlice = createSlice({
       state.isBusy = action.payload
       if (!state.isBusy) endTurnIfCurrentPlayerUnavailable(state)
     },
+    landVolley(state, action: PayloadAction<{
+      data: StaticData
+      shots: { position: Point; fuseTurnsRemaining: number }[]
+    }>) {
+      const { data, shots } = action.payload
+      if (!state.pendingCores || data.type !== 'core') return
+      for (const { position, fuseTurnsRemaining } of shots) {
+        state.statics.push({ data: { ...data, fuseTurnsRemaining }, position })
+      }
+      state.pendingCores = 0
+    },
     clearExplosionEffect(state) {
       state.explosionEffect = null
-      state.isBusy = false
+      state.isBusy = state.pendingCores > 0
       endTurnIfCurrentPlayerUnavailable(state)
     },
     clearMovementRestorationEffect(state) {
@@ -1211,9 +1235,11 @@ const gameSlice = createSlice({
 })
 
 export const {
+  landVolley,
   setPlayers,
   setStatics,
   setFieldSize,
+  setTurnsBeforeCataclysm,
   movePlayer,
   activateStairs,
   selectItem,

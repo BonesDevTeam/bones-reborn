@@ -21,6 +21,7 @@ export default function damagePlayer(
   state.fatalities ??= []
   state.fatalities.push({
     victimIndex,
+    accident: ownerIndex == null,
     killerIndex: ownerIndex === victimIndex ? null : ownerIndex ?? null,
   })
 }
