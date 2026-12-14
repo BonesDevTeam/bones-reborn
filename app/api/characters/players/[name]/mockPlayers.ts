@@ -6,7 +6,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
     displayName: 'Канонір',
     description: 'Корабельний артилерист. Перед його "Дробакою" точно не встоїш на місці.',
     image: '/assets/Characters/Images/player/gunnerDefault.png',
-    stats: { movePoints: 16 },
+    stats: { movePoints: 14 },
     startingInventory: ['razeGun'],
   },
   pyromaniac: {
