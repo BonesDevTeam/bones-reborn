@@ -41,6 +41,7 @@ export default function GameMenu({
   const [boardingBots, setBoardingBots] = useState('10')
   const [ratModeSailors, setRatModeSailors] = useState('8')
   const [nestCount, setNestCount] = useState('3')
+  const [narrows, setNarrows] = useState(false)
   const rats = mode === 'rats'
   const botCount = rats ? ratModeSailors : boardingBots
   const setBotCount = rats ? setRatModeSailors : setBoardingBots
@@ -59,7 +60,7 @@ export default function GameMenu({
   const setSetting = rats ? setNestCount : setTurns
   const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів до катаклізму'
   const layoutId = rats
-    ? `rats-${layoutSeed}-${Math.max(1, Math.min(10, Math.floor(Number(nestCount)) || 1))}`
+    ? `${narrows ? 'narrows' : 'rats'}-${layoutSeed}-${Math.max(1, Math.min(10, Math.floor(Number(nestCount)) || 1))}`
     : fieldId === 'random'
     ? `random-${layoutSeed}-${Math.max(1, Math.min(20, Math.floor(numericBotCount) || 1))}`
     : fieldId
@@ -90,6 +91,10 @@ export default function GameMenu({
   }
 
   const adjustMap = (amount: number) => {
+    if (rats) {
+      setNarrows(current => !current)
+      return
+    }
     const currentIndex = MAP_OPTIONS.findIndex(({ id }) => id === fieldId)
     const nextIndex =
       (currentIndex + amount + MAP_OPTIONS.length) % MAP_OPTIONS.length
@@ -170,14 +175,7 @@ export default function GameMenu({
           <div className="game-menu-map-section">
             <h2 className="game-menu-mode-title">{rats ? 'Щурячий забіг' : 'Абордаж'}</h2>
             <MapPreview fieldId={layoutId} />
-            {rats ? (
-              <div className="game-menu-map-control">
-                <span className="game-menu-map-name">Щурячий трюм</span>
-                <button type="button" className="game-menu-arrow-button"
-                  aria-label="Змінити розташування гнізд"
-                  onClick={() => setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])}>↻</button>
-              </div>
-            ) : <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
+            <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button
                 type="button"
                 className="game-menu-arrow-button"
@@ -187,7 +185,7 @@ export default function GameMenu({
                 <span aria-hidden="true">←</span>
               </button>
               <span className="game-menu-map-name" aria-live="polite">
-                {selectedMap?.label ?? MAP_OPTIONS[0].label}
+                {rats ? (narrows ? 'Вузькі лазівки' : 'Щурячий трюм') : selectedMap?.label ?? MAP_OPTIONS[0].label}
               </span>
               <button
                 type="button"
@@ -197,7 +195,12 @@ export default function GameMenu({
               >
                 <span aria-hidden="true">→</span>
               </button>
-            </div>}
+            </div>
+            {rats && (
+              <button type="button" className="game-menu-arrow-button" style={{ justifySelf: 'center' }}
+                aria-label="Змінити розташування гнізд"
+                onClick={() => setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])}>↻</button>
+            )}
           </div>
           <div className="game-menu-settings">
             <label>

@@ -15,35 +15,66 @@ export default function ratRun(id: string, seed: number, nests: number): FieldCo
     cells.push({ x, y, objects: [object] })
   }
 
-  for (const [x, y] of [[3, 3], [26, 16], [26, 3], [3, 16]]) {
-    place(x, y, { kind: 'playerSpawn', name: 'sailor' })
-  }
-  for (const x of [1, 28]) {
-    for (const y of [5, 14]) place(x, y, { kind: 'static', name: 'stairs' })
-  }
-  for (const x of [11, 18]) {
-    for (const y of [6, 13]) {
-      place(x, y, {
-        kind: 'static', name: 'chest',
-        chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-      })
+  const nestSites: number[] = []
+  if (id.startsWith('narrows-')) {
+    // Mirror the northwest quarter. N marks a side bay off the main route.
+    const quarter = [
+      '.....#...N...#.',
+      '.S.#.#.#####.#.',
+      '.###...#...#...',
+      '...P.#.#.N.###.',
+      '##.###.###...#.',
+      'N..#.....#.C.#.',
+      '##.#.###.#####.',
+      '...#...#.......',
+      '.#####.#.##b##.',
+      '...N...#...C...',
+    ]
+    quarter.forEach((row, y) => [...row].forEach((tile, x) => {
+      if (tile === '.') return
+      const right = columns - 1 - x
+      const bottom = rows - 1 - y
+      for (const [cx, cy] of [[x, y], [right, bottom], [right, y], [x, bottom]]) {
+        if (tile === 'N') nestSites.push(cy * columns + cx)
+        else if (tile === 'P') place(cx, cy, { kind: 'playerSpawn', name: 'sailor' })
+        else if (tile === 'C') place(cx, cy, {
+          kind: 'static', name: 'chest',
+          chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
+        })
+        else place(cx, cy, { kind: 'static', name: tile === 'S' ? 'stairs' : tile === 'b' ? 'barrel' : 'boxes' })
+      }
+    }))
+  } else {
+    for (const [x, y] of [[3, 3], [26, 16], [26, 3], [3, 16]]) {
+      place(x, y, { kind: 'playerSpawn', name: 'sailor' })
     }
-  }
-  // Two cargo holds with side entrances and a clear central aisle.
-  for (const x of [7, 22]) {
-    for (const y of [2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16, 17]) {
-      place(x, y, { kind: 'static', name: 'boxes' })
+    for (const x of [1, 28]) {
+      for (const y of [5, 14]) place(x, y, { kind: 'static', name: 'stairs' })
     }
-  }
-  for (const y of [4, 8, 11, 15]) {
-    for (const x of [10, 11, 12, 13, 16, 17, 18, 19]) {
-      place(x, y, { kind: 'static', name: 'box' })
+    for (const x of [11, 18]) {
+      for (const y of [6, 13]) {
+        place(x, y, {
+          kind: 'static', name: 'chest',
+          chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
+        })
+      }
     }
-    for (const x of [5, 24]) place(x, y, { kind: 'static', name: 'barrel' })
+    // Two cargo holds with side entrances and a clear central aisle.
+    for (const x of [7, 22]) {
+      for (const y of [2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16, 17]) {
+        place(x, y, { kind: 'static', name: 'boxes' })
+      }
+    }
+    for (const y of [4, 8, 11, 15]) {
+      for (const x of [10, 11, 12, 13, 16, 17, 18, 19]) {
+        place(x, y, { kind: 'static', name: 'box' })
+      }
+      for (const x of [5, 24]) place(x, y, { kind: 'static', name: 'barrel' })
+    }
   }
 
   // Keep the preview and the match identical, including nest locations.
-  const pool = Array.from({ length: columns * rows }, (_, i) => i)
+  const pool = nestSites.length ? nestSites : Array.from({ length: columns * rows }, (_, i) => i)
     .filter(i => !occupied.has(i))
   for (let i = 0; i < nests; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
