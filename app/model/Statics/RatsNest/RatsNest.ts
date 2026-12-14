@@ -16,6 +16,14 @@ export default class RatsNest extends StaticObject {
   get isPassable() { return !this.currentHp }
   get blocksShots() { return !this.isPassable }
 
+  static canStomp(game: GameState, position: Point) {
+    const player = game.players[game.currentPlayerIndex]
+    return game.stolenChests != null && !game.isBusy && game.activeItemIndex === null &&
+      !!player && player.controller !== 'ai' && !player.isRespawning && player.data.lives > 0 &&
+      (player.data.currentMovePoints ?? 0) > 0 &&
+      Math.abs(player.position.x - position.x) + Math.abs(player.position.y - position.y) === 1
+  }
+
   static population(game: GameState, position: Point) {
     const key = cellKey(position)
     return game.players.filter(p => p.rat?.nest === key && p.data.lives > 0).length

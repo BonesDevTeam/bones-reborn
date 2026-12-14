@@ -43,6 +43,7 @@ import {
   clearFireStepEffect,
   endTurn,
   performRatAction,
+  stompNest,
   getItemBlockReason,
   getChestBlockReason,
   getMoveCost,
@@ -78,6 +79,7 @@ import randomElement from '../../lib/randomElement/randomElement'
 import { showMessage } from '../../lib/messages/messages'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
+import Dialog from '../Dialog/Dialog'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
 import type { ShotEffect } from '../EffectLayer/types'
 import GameCanvas from '../GameCanvas/GameCanvas'
@@ -271,6 +273,9 @@ export default function GameField({
         position: slot.position,
         size: staticObject.size,
         interactable:
+          slot.data.type === 'ratsNest'
+          ? canAct && !!slot.data.currentHp && RatsNest.canStomp(game, slot.position)
+          :
           slot.data.type === 'chest' &&
           canAct &&
           game.activeItemIndex === null &&
@@ -415,6 +420,7 @@ export default function GameField({
   const longPressTimerRef = useRef<number | null>(null)
   const longPressTriggeredRef = useRef(false)
   const [mapInspection, setMapInspection] = useState<MapInspection | null>(null)
+  const [stompTarget, setStompTarget] = useState<Point | null>(null)
   const [showStats, setShowStats] = useState(false)
   const [reviewingMap, setReviewingMap] = useState(false)
   const statsOpen = showStats || (!!result && !game.isBusy && !reviewingMap)
@@ -547,6 +553,15 @@ export default function GameField({
     if (game.activeItemIndex !== null) return
 
     const state = store.getState().game
+    if (state.stolenChests != null && state.statics.some(s =>
+      s.data.type === 'ratsNest' && s.data.currentHp &&
+      s.position.x === cell.x && s.position.y === cell.y)) {
+      if (RatsNest.canStomp(state, cell)) setStompTarget(cell)
+      else showMessage(slot.data.currentMovePoints
+        ? 'Підійдіть впритул до гнізда, щоб розтоптати його.'
+        : 'Не залишилося очок руху.', { type: 'error' })
+      return
+    }
     const chest = state.statics.find(
       (candidate) =>
         candidate.data.type === 'chest' &&
@@ -1436,7 +1451,7 @@ export default function GameField({
           <span aria-hidden="true">↻</span>
         </button>
       )}
-      {config && player && canAct && !statsOpen && (
+      {config && player && canAct && !statsOpen && !stompTarget && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           isRotated={isRotated}
@@ -1471,7 +1486,21 @@ export default function GameField({
           onClose={() => dispatch(selectItem(null))}
         />
       )}
-      {config && player && canAct && !statsOpen && <ItemWheel />}
+      {stompTarget && canAct && (
+        <Dialog className="stomp-dialog" backdropClassName="stomp-backdrop"
+          labelledBy="stomp-title" describedBy="stomp-risk" closeLabel="Скасувати"
+          onClose={() => setStompTarget(null)}>
+          <h2 id="stomp-title">Розтоптати гніздо?</h2>
+          <p>Один добрий удар чоботом — і від гнізда лишиться труха. Але щури встигнуть вчепитися в ногу!</p>
+          <p id="stomp-risk">Ви витратите всі очки руху, що залишилися ({player?.currentMovePoints}), і отримаєте 1 шкоди по ногах. Це може коштувати вам життя.</p>
+          <button type="button" onClick={() => setStompTarget(null)}>Відступити</button>
+          <button type="button" onClick={() => {
+            dispatch(stompNest(stompTarget))
+            setStompTarget(null)
+          }}>Розтоптати</button>
+        </Dialog>
+      )}
+      {config && player && canAct && !statsOpen && !stompTarget && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
     </>

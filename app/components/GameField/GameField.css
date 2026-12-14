@@ -1,3 +1,43 @@
+.stomp-backdrop {
+  z-index: 60;
+}
+
+.dialog-panel.stomp-dialog {
+  width: min(26rem, 94vw);
+  height: auto;
+  max-height: 94dvh;
+  text-align: center;
+}
+
+.stomp-dialog .dialog-content {
+  padding: 1.5rem;
+  line-height: 1.4;
+}
+
+.stomp-dialog h2 {
+  margin: 0 1rem;
+  font-size: 1.2rem;
+}
+
+#stomp-risk {
+  color: #ffca83;
+}
+
+.stomp-dialog .dialog-content button {
+  margin: 0.2rem;
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #344969;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stomp-dialog .dialog-content button:last-child {
+  background: #a33126;
+}
+
 .game-stage {
   position: relative;
   width: 100%;

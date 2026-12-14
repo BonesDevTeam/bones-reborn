@@ -1261,6 +1261,15 @@ const gameSlice = createSlice({
       state.isBusy = true
       state.movementRestorationEffect = { ...slot.position }
     },
+    stompNest(state, action: PayloadAction<Point>) {
+      if (!RatsNest.canStomp(state, action.payload) || getGameResult(state)) return
+      const nest = state.statics.find(s => s.data.type === 'ratsNest' && isSameCell(s.position, action.payload))
+      if (!nest?.data.currentHp) return
+      nest.data.currentHp = 0
+      state.players[state.currentPlayerIndex].data.currentMovePoints = 0
+      damagePlayer(state, state.currentPlayerIndex, 'legs', 1)
+      endTurnIfCurrentPlayerUnavailable(state)
+    },
     performRatAction(state, action: PayloadAction<Parameters<typeof interactRat>[1]>) {
       if (state.isBusy || !state.players[state.currentPlayerIndex]?.rat) return
       const usedItem = interactRat(state, action.payload)
@@ -1275,6 +1284,7 @@ const gameSlice = createSlice({
 })
 
 export const {
+  stompNest,
   performRatAction,
   landVolley,
   setPlayers,
