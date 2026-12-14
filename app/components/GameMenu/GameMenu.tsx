@@ -38,17 +38,20 @@ export default function GameMenu({
   const [fieldId, setFieldId] = useState('ship')
   const [layoutSeed, setLayoutSeed] = useState(0)
   const [mode, setMode] = useState<string | null>(null)
-  const [botCount, setBotCount] = useState('8')
+  const [boardingBots, setBoardingBots] = useState('10')
+  const [ratModeSailors, setRatModeSailors] = useState('8')
   const [nestCount, setNestCount] = useState('3')
   const rats = mode === 'rats'
+  const botCount = rats ? ratModeSailors : boardingBots
+  const setBotCount = rats ? setRatModeSailors : setBoardingBots
   const [turns, setTurns] = useState(String(DEFAULT_TURNS_BEFORE_CATACLYSM))
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [characterError, setCharacterError] = useState<string | null>(null)
   const [playerNames, setPlayerNames] = useState<PlayerChoice[]>([
-    'sailor',
-    'cook',
-    null,
-    null,
+    RANDOM_PLAYER,
+    RANDOM_PLAYER,
+    RANDOM_PLAYER,
+    RANDOM_PLAYER,
   ])
   const numericBotCount = Number(botCount)
   const minBots = rats ? 0 : 1
@@ -147,10 +150,7 @@ export default function GameMenu({
           <button
             type="button"
             className="game-menu-mode"
-            onClick={() => {
-              if (Number(botCount) < 1) setBotCount('1')
-              setMode('boarding')
-            }}
+            onClick={() => setMode('boarding')}
           >
             <span>Абордаж</span>
           </button>

@@ -5,6 +5,7 @@ import type { Point } from '../../../shared/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
 import damagePlayer from '../../Characters/Player/damagePlayer'
+import Player from '../../Characters/Player/Player'
 import Mine from '../../Statics/Mine/Mine'
 
 export type RocketEvent =
@@ -62,7 +63,11 @@ export default class RazeGun extends RangedWeapon {
         p.data.lives > 0 && !p.isRespawning && same(p.position, position))
       if (index !== -1) {
         const part = this.rollBodyPart(step)
-        if (part) events.push({ kind: 'player', position, index, part, at })
+        if (!part) continue
+        events.push({ kind: 'player', position, index, part, at })
+        // Only a surviving target needs to be pushed. Preview damage on a copy.
+        const victim = Player.fromJSON(state.players[index].data)
+        if (victim.takeDamage(part, 1)) continue
         energy -= PLAYER_COST
         for (let i = 0; i < this.pushDistance; i++) {
           events.push({

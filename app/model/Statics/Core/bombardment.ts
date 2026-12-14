@@ -3,7 +3,7 @@ import type { GameState } from '../../../store/gameSlice/types'
 import randomElement from '../../../lib/randomElement/randomElement'
 import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
 
-export const DEFAULT_TURNS_BEFORE_CATACLYSM = 25
+export const DEFAULT_TURNS_BEFORE_CATACLYSM = 10
 
 export function volleySize(round: number, turnsBeforeCataclysm: number) {
   return Math.max(0, Math.ceil((round - turnsBeforeCataclysm) / 2))

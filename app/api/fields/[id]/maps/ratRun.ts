@@ -1,4 +1,9 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
+import mockItems from '../../../items/[name]/mockItems'
+
+const possibleItems = Object.values(mockItems)
+  .filter(item => item.stats.chargesPerGame !== undefined)
+  .map(item => item.name)
 
 export default function ratRun(id: string, seed: number, nests: number): FieldConfig {
   const columns = 30
@@ -20,7 +25,7 @@ export default function ratRun(id: string, seed: number, nests: number): FieldCo
     for (const y of [6, 13]) {
       place(x, y, {
         kind: 'static', name: 'chest',
-        chest: { mode: 'fixed', items: ['rifle', 'medkit', 'hammer'], canInspect: true },
+        chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
       })
     }
   }
