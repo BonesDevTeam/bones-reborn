@@ -12,6 +12,7 @@ import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
+import RazeGun from '../../model/Items/RazeGun/RazeGun'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Player from '../../model/Characters/Player/Player'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
@@ -275,12 +276,16 @@ export default function GameField({
           !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target:
-          target?.kind === 'static' && !target.work && slot.data.type !== 'oil'
+          target?.kind === 'static' && !target.work && slot.data.type !== 'oil' &&
+          !(activeItem instanceof RocketLauncher)
             ? { label: target.minDamage === target.maxDamage
                 ? String(target.maxDamage) : `${target.minDamage}–${target.maxDamage}` }
             : undefined,
       }
     })
+    if (activeItem instanceof RocketLauncher) {
+      return [...sprites, ...targets.map(({ position }) => ({ position, placementMarker: true }))]
+    }
     if (activeItem?.type === 'hammer') {
       return [
         ...sprites,
@@ -666,6 +671,24 @@ export default function GameField({
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     if (!(item instanceof Weapon)) return
     if (item instanceof RocketLauncher) {
+      dispatch(setBusy(true))
+      setEffect({
+        from: slot.position,
+        to: target.position,
+        arcHeight: 1.5,
+        bullet: item.bullet,
+        reaction: item.reactions.static,
+        onImpact: () => dispatch(applyShot({
+          target: target.position, kind: 'static', damage: 0, explosionSeed: Math.random(),
+        })),
+        onDone: () => {
+          setEffect(null)
+          dispatch(finishRocket(Math.random()))
+        },
+      })
+      return
+    }
+    if (item instanceof RazeGun) {
       const { end, events } = item.plan(game, target.position)
       dispatch(setBusy(true))
       dispatch(applyShot({ target: target.position, kind: target.kind, damage: 0 }))
@@ -679,6 +702,7 @@ export default function GameField({
           at: event.at,
           position: event.position,
           reaction: event.kind === 'push' ? undefined : item.reactions[event.kind],
+          hitBodyPart: event.kind === 'player' ? event.part : undefined,
           apply: () => dispatch(rocketEvent(event)),
         })),
         onImpact: () => {},

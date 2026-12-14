@@ -4,10 +4,28 @@ import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 const mockItems: Record<string, ItemData> = {
   rocketLauncher: {
     name: 'rocketLauncher',
-    displayName: 'Ракетниця «Дробарка»',
-    description: 'Її снаряд трощить все на своєму шляху. А хто вціліє, той полетить слідом!',
+    displayName: 'Ракетниця',
+    description: 'Самонаведення давно зламалося. Тепер ракета завжди падає за п’ять клітинок від стрільця. Залишилося вмовити ворога стати саме там!',
     image: '/assets/Items/Images/RocketLauncher/default.png',
     type: 'rocketLauncher',
+    stats: {
+      radius: 5, useCost: 4, maxCharges: 1, chargesPerGame: 3,
+      minDamage: 17, maxDamage: 24, playerDamage: 1,
+      bodyPartWeights: { head: 1, body: 2, legs: 2, arms: 2 },
+    },
+    bullet: mockBullets.rocket,
+    reactions: {
+      static: { ...mockReactions.explosion, splashRange: 1 },
+      player: { ...mockReactions.explosion, splashRange: 1 },
+      miss: mockReactions.airPoof,
+    },
+  },
+  razeGun: {
+    name: 'razeGun',
+    displayName: 'Ракетниця «Дробарка»',
+    description: 'Її снаряд трощить все на своєму шляху. А хто вціліє, той полетить слідом!',
+    image: '/assets/Items/Images/RazeGun/default.png',
+    type: 'razeGun',
     stats: {
       radius: 10, useCost: 12, maxCharges: 2,
       minDamage: 0, maxDamage: 90, playerDamage: 1,

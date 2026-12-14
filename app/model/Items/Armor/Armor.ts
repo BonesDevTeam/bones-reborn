@@ -13,6 +13,10 @@ export default class Armor extends Item {
     this.bodyParts = [...data.bodyParts]
   }
 
+  get infoStats() {
+    return { ...this.stats, protectedParts: this.bodyParts }
+  }
+
   toJSON(): ArmorItemData {
     return {
       ...this.toBaseData(),

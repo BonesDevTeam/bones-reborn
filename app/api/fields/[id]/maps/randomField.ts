@@ -36,7 +36,7 @@ export default function randomField(id: string, seed: number, botCount: number):
       if (name === 'chest') {
         place({ kind: 'static', name, chest: {
           mode: 'random', itemCount: 1 + pick(4), canInspect: true,
-          possibleItems: ['hammer', 'mineInstaller', 'core', 'medkit', 'rifle', 'chicken',
+          possibleItems: ['rocketLauncher', 'hammer', 'mineInstaller', 'core', 'medkit', 'rifle', 'chicken',
             'rumBottle', 'oilTanker', 'fireGun', 'matches', 'map', 'cleaver', 'pistol'],
         } })
       } else if (name === 'chArmor') {

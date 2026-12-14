@@ -2,6 +2,12 @@ import type { BulletConfig, ReactionConfig } from '../../model/Animation/types'
 
 // Values are taken from the legacy Animation/*.json configs.
 export const mockBullets: Record<string, BulletConfig> = {
+  rocket: {
+    name: 'rocket',
+    image: '/assets/Animation/Bullets/Images/rocket.png',
+    timePerCell: 145,
+    size: 1.2,
+  },
   razeRocket: {
     name: 'razeRocket',
     image: '/assets/Animation/Bullets/Images/razeRocket.png',

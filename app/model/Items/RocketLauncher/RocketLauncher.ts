@@ -1,107 +1,59 @@
 import RangedWeapon from '../RangedWeapon/RangedWeapon'
-import type { ItemTargetingContext } from '../Item/types'
+import type { ItemTargetingContext, ShotTarget } from '../Item/types'
 import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
-import type { BodyPart } from '../../Characters/Player/types'
-import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
 import damagePlayer from '../../Characters/Player/damagePlayer'
-import Mine from '../../Statics/Mine/Mine'
+import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
+import { rollBodyPartByWeight } from '../Weapon/bodyPartRoll'
 
-export type RocketEvent =
-  | { kind: 'static'; position: Point; damage: number; at: number }
-  | { kind: 'player'; position: Point; index: number; part: BodyPart; at: number }
-  | { kind: 'push'; position: Point; index: number; direction: Point; at: number }
-
-const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
-const CELL_COST = 10
-const PLAYER_COST = 30
+const splashWeights = { head: 0, body: 3, arms: 3, legs: 2 }
 
 export default class RocketLauncher extends RangedWeapon {
   readonly type = 'rocketLauncher'
+  private readonly blastRadius = 1
 
-  getTargets(context: ItemTargetingContext) {
-    return super.getTargets(context).map((target) => {
-      if (target.kind === 'player') return target
-      const distance = Math.abs(context.origin.x - target.position.x) +
-        Math.abs(context.origin.y - target.position.y)
-      const hp = context.statics.find((s) => s.blocksShots && same(s.position, target.position))?.currentHp
-      const damage = Math.min(hp ?? Infinity, (this.stats.radius - distance) * CELL_COST)
-      return { ...target, minDamage: damage, maxDamage: damage }
-    }).filter((target) => target.maxDamage > 0)
+  get infoStats() {
+    return { ...this.stats, blastDiameter: 2 * this.blastRadius + 1 }
   }
 
-  plan(state: GameState, target: Point) {
-    const origin = state.players[state.currentPlayerIndex].position
-    const direction = { x: Math.sign(target.x - origin.x), y: Math.sign(target.y - origin.y) }
-    const events: RocketEvent[] = []
-    const interval = this.bullet?.timePerCell ?? 100
-    let energy = this.stats.radius * CELL_COST
-    let end = origin
-    for (let step = 1; energy > 0 && state.fieldSize; step++) {
-      const x = origin.x + direction.x * step
-      const y = origin.y + direction.y * step
-      if (x < 0 || y < 0 || x >= state.fieldSize.columns || y >= state.fieldSize.rows) break
-      const position = { x, y }
-      const stack = state.statics.filter((s) => same(s.position, position))
-      if (stack.some((s) => s.data.type === 'fire' && s.data.fireLevel === 3)) break
-      end = position
-      energy -= CELL_COST
-      const at = step * interval
-      const index = state.players.findIndex((p) =>
-        p.data.lives > 0 && !p.isRespawning && same(p.position, position))
-      if (index !== -1) {
-        const part = this.rollBodyPart(step)
-        if (part) events.push({ kind: 'player', position, index, part, at })
-        energy -= PLAYER_COST
-        for (let i = 0; i < 2; i++) {
-          events.push({
-            kind: 'push', index, direction, at: at + (2 + i) * interval,
-            position: { x: x + i * direction.x, y: y + i * direction.y },
-          })
-        }
-        continue
-      }
-      const obstacle = stack.find((s) => (s.data.currentHp ?? 0) > 0)
-      if (!obstacle || energy <= 0) continue
-      const damage = Math.min(obstacle.data.currentHp!, energy)
-      events.push({ kind: 'static', position, damage, at })
-      energy -= Math.floor(damage * 0.3)
-    }
-    return { end, events: events.sort((a, b) => a.at - b.at) }
+  getTargets({ origin, fieldSize, players }: ItemTargetingContext): ShotTarget[] {
+    const { radius, minDamage, maxDamage } = this.stats
+    return [
+      { x: origin.x, y: origin.y - radius },
+      { x: origin.x + radius, y: origin.y },
+      { x: origin.x, y: origin.y + radius },
+      { x: origin.x - radius, y: origin.y },
+    ].filter(({ x, y }) =>
+      x >= 0 && y >= 0 && x < fieldSize.columns && y < fieldSize.rows,
+    ).map((position): ShotTarget => {
+      const occupied = players.some((p) => p.lives > 0 && !p.isRespawning &&
+        p.position.x === position.x && p.position.y === position.y)
+      return { position, kind: occupied ? 'player' : 'static', minDamage, maxDamage }
+    })
   }
 
-  static applyEvent(state: GameState, event: RocketEvent) {
-    if (event.kind === 'static') {
-      const slot = state.statics.find((s) =>
-        same(s.position, event.position) && (s.data.currentHp ?? 0) > 0)
-      if (!slot) return
+  explode(state: GameState, center: Point, random: () => number) {
+    const inBlast = (point: Point) =>
+      Math.abs(point.x - center.x) <= this.blastRadius &&
+      Math.abs(point.y - center.y) <= this.blastRadius
+
+    state.players.forEach((slot, index) => {
+      if (!inBlast(slot.position) || slot.isRespawning || slot.data.lives <= 0) return
+      const direct = slot.position.x === center.x && slot.position.y === center.y
+      const part = rollBodyPartByWeight(direct ? this.stats.bodyPartWeights : splashWeights, random)
+      if (part) damagePlayer(state, index, part, this.stats.playerDamage, state.currentPlayerIndex)
+    })
+
+    state.statics = state.statics.filter(({ position, data }) =>
+      !inBlast(position) || data.currentHp !== 0 || data.type === 'mine' || data.type === 'core',
+    )
+    for (const slot of state.statics) {
+      if (!inBlast(slot.position) || !slot.data.currentHp) continue
       const object = createStaticFromJSON(slot.data)
-      object.takeDamage(event.damage)
+      const diagonal = slot.position.x !== center.x && slot.position.y !== center.y
+      const damage = this.rollDamage(random)
+      object.takeDamage(diagonal ? Math.round(damage * 0.7) : damage)
       slot.data = object.toJSON()
-      return
-    }
-    const player = state.players[event.index]
-    if (!player || player.isRespawning || player.data.lives <= 0 ||
-        !same(player.position, event.position)) return
-    if (event.kind === 'player') {
-      damagePlayer(state, event.index, event.part, 1, state.currentPlayerIndex)
-      return
-    }
-    const x = event.position.x + event.direction.x
-    const y = event.position.y + event.direction.y
-    const size = state.fieldSize
-    if (!size || x < 0 || y < 0 || x >= size.columns || y >= size.rows) return
-    const next = { x, y }
-    if (state.players.some((p) => p.data.lives > 0 && !p.isRespawning && same(p.position, next))) return
-    const stack = state.statics.filter((s) => same(s.position, next))
-    if (stack.some((s) => !createStaticFromJSON(s.data).isPassable)) return
-    player.position = next
-    const mine = Mine.activeAt(stack, next)
-    if (mine) mine.data.currentHp = 0
-    const fire = stack.find((s) => s.data.type === 'fire')
-    if (fire) {
-      state.fireStepEffect = next
-      damagePlayer(state, event.index, 'legs', 1, fire.ownerIndex)
     }
   }
 }

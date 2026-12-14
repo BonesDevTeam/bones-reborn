@@ -8,6 +8,7 @@ export interface ShotEffect {
     at: number
     position: Point
     reaction?: ReactionConfig
+    hitBodyPart?: BodyPart
     apply: () => void
   }[]
   from: Point
@@ -16,6 +17,7 @@ export interface ShotEffect {
   volleyPaths?: Point[][]
   extraBulletTargets?: Point[]
   bounce?: boolean
+  arcHeight?: number
   reactionCenters?: Point[]
   bullet?: BulletConfig
   reaction: ReactionConfig

@@ -4,6 +4,7 @@ import type { Point } from '../../../shared/types'
 
 export type ItemType =
   | 'rocketLauncher'
+  | 'razeGun'
   | 'hammer'
   | 'fireGun'
   | 'matches'
@@ -52,6 +53,16 @@ export interface ItemStats {
   missesPerCell?: number
   accurateDistance?: number
   durability?: number
+}
+
+export interface ItemInfoStats extends ItemStats {
+  protectedParts?: readonly BodyPart[]
+  repair?: { min: number; max: number }
+  missChance?: number
+  buildsSmallBox?: boolean
+  blastDiameter?: number
+  penetrationRange?: number
+  pushDistance?: number
 }
 
 export interface ArmorItemStats extends ItemStats {

@@ -8,9 +8,20 @@ import type { Point } from '../../../shared/types'
 
 export default class Hammer extends MeleeWeapon {
   readonly type = 'hammer'
+  private readonly missChance = 0.5
+
+  get infoStats() {
+    const { minDamage, maxDamage, ...stats } = this.stats
+    return {
+      ...stats,
+      repair: { min: minDamage, max: maxDamage },
+      missChance: this.missChance,
+      buildsSmallBox: true,
+    }
+  }
 
   rollBodyPart(distance: number, random = Math.random) {
-    return random() < 0.5 ? null : super.rollBodyPart(distance, random)
+    return random() < this.missChance ? null : super.rollBodyPart(distance, random)
   }
 
   getTargets(context: ItemTargetingContext) {

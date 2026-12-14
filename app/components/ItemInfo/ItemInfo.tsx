@@ -1,6 +1,7 @@
 'use client'
 
 import Dialog from '../Dialog/Dialog'
+import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import type { BodyPart } from '../../model/Characters/Player/types'
 import type { ItemInfoProps } from './types'
 import './ItemInfo.css'
@@ -30,21 +31,14 @@ export default function ItemInfo({
 }: ItemInfoProps) {
   if (!item) return null
 
-  const stats = item.stats
+  const stats = createItemFromJSON(item).infoStats
   const wornArmor =
-    item.type === 'armor' && armorDurability !== undefined
-      ? { current: armorDurability, maximum: item.stats.durability }
+    stats.durability !== undefined && armorDurability !== undefined
+      ? { current: armorDurability, maximum: stats.durability }
       : null
-  const armorCoverage =
-    item.type === 'armor'
-      ? item.bodyParts.map((part) => (
-          <img
-            key={part}
-            src={BODY_PARTS[part].image}
-            alt={BODY_PARTS[part].label}
-          />
-        ))
-      : null
+  const armorCoverage = stats.protectedParts?.map((part) => (
+    <img key={part} src={BODY_PARTS[part].image} alt={BODY_PARTS[part].label} />
+  ))
   const accurateDistance = stats?.accurateDistance
   const missesPerCell = stats?.missesPerCell
   const maxChargesPerGame = stats?.chargesPerGame
@@ -131,20 +125,25 @@ export default function ItemInfo({
             </dd>
           </div>
         )}
-        {item.type === 'hammer' && (
-          <>
-            <div><dt>Ремонт</dt><dd>+{stats.minDamage}–{stats.maxDamage} HP</dd></div>
-            <div><dt>Промах по персонажу</dt><dd>50%</dd></div>
-            <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
-          </>
+        {stats.repair && (
+          <div><dt>Ремонт</dt><dd>+{stats.repair.min}–{stats.repair.max} HP</dd></div>
         )}
-        {item.type === 'rocketLauncher' && (
-          <>
-            <div><dt>Пробиття</dt><dd>До 10 клітинок по прямій</dd></div>
-            <div><dt>Відштовхування</dt><dd>До 2 клітинок</dd></div>
-          </>
+        {stats.missChance !== undefined && (
+          <div><dt>Промах по персонажу</dt><dd>{Math.round(stats.missChance * 100)}%</dd></div>
         )}
-        {hasDamageRange && item.type !== 'hammer' && item.type !== 'rocketLauncher' && (
+        {stats.buildsSmallBox && (
+          <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
+        )}
+        {stats.blastDiameter !== undefined && (
+          <div><dt>Зона вибуху</dt><dd>{stats.blastDiameter} × {stats.blastDiameter} клітинки</dd></div>
+        )}
+        {stats.penetrationRange !== undefined && (
+          <div><dt>Пробиття</dt><dd>До {stats.penetrationRange} клітинок по прямій</dd></div>
+        )}
+        {stats.pushDistance !== undefined && (
+          <div><dt>Відштовхування</dt><dd>До {stats.pushDistance} клітинок</dd></div>
+        )}
+        {hasDamageRange && (
           <div>
             <dt>Шкода об'єктам</dt>
             <dd>{stats?.minDamage}–{stats?.maxDamage}</dd>
@@ -189,7 +188,7 @@ export default function ItemInfo({
             <dd>{stats.durability}</dd>
           </div>
         )}
-        {item.type === 'armor' && (
+        {armorCoverage && (
           <div>
             <dt>Захищає</dt>
             <dd>{armorCoverage}</dd>

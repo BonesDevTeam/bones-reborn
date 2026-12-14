@@ -98,9 +98,10 @@ export default function EffectLayer({
     const reactionPoints = reactionCenters ?? [to]
     const events = effect.events ?? []
     const eventImages = new Map<string, HTMLImageElement>()
-    const pendingImages = [...new Set(events.flatMap((event) =>
-      event.reaction ? [event.reaction.image] : [],
-    ))].map(async (src) => eventImages.set(src, await loadImage(src)))
+    const pendingImages = [...new Set(events.flatMap((event) => [
+      ...(event.reaction ? [event.reaction.image] : []),
+      ...(event.hitBodyPart ? [BODY_PART_ICONS[event.hitBodyPart]] : []),
+    ]))].map(async (src) => eventImages.set(src, await loadImage(src)))
     let nextEvent = 0
     const applyThrough = (elapsed: number) => {
       while (nextEvent < events.length && events[nextEvent].at <= elapsed) {
@@ -114,8 +115,14 @@ export default function EffectLayer({
       hitIconImage: HTMLImageElement | null,
     ) => {
       const startTime = performance.now()
-      const hitIconDuration =
-        reactionTime + (hitIconImage ? HIT_ICON_EXTRA_DURATION : 0)
+      const hitIconDuration = reactionTime + HIT_ICON_EXTRA_DURATION
+      const badges = events.flatMap((event) => event.hitBodyPart ? [{
+        at: event.at,
+        position: event.position,
+        image: eventImages.get(BODY_PART_ICONS[event.hitBodyPart])!,
+      }] : [])
+      if (hitIconImage) badges.push({ at: bulletTime, position: to, image: hitIconImage })
+      const endTime = Math.max(bulletTime + reactionTime, ...badges.map(({ at }) => at + hitIconDuration))
       let hasImpacted = false
 
       const tick = (now: number) => {
@@ -127,7 +134,6 @@ export default function EffectLayer({
           x: geometry.gridX + (point.x + 0.5) * geometry.cellSize,
           y: geometry.gridY + (point.y + 0.5) * geometry.cellSize,
         })
-        const finish = center(to)
         const reactionFinishes = reactionPoints.map(center)
         applyThrough(elapsed)
         for (const event of events) {
@@ -192,8 +198,10 @@ export default function EffectLayer({
             const segmentEnd = center(flightPath[segmentIndex + 1] ?? to)
             const segmentProgress =
               segmentLength > 0 ? distanceAlongPath / segmentLength : 1
-            const bounceHeight =
-              bounce && segmentIndex === flightDistances.length - 1
+            const arc = (effect.arcHeight ?? 0) * geometry.cellSize
+            const bounceHeight = arc
+              ? 4 * arc * segmentProgress * (1 - segmentProgress)
+              : bounce && segmentIndex === flightDistances.length - 1
                 ? Math.sin(segmentProgress * Math.PI) * geometry.cellSize * 0.3
                 : 0
             const bulletX =
@@ -204,7 +212,10 @@ export default function EffectLayer({
               segmentStart.y +
               (segmentEnd.y - segmentStart.y) * segmentProgress -
               (isRotatedRef.current ? 0 : bounceHeight)
-            drawBullet(bulletX, bulletY, segmentEnd.x - segmentStart.x, segmentEnd.y - segmentStart.y)
+            const slope = 4 * arc * (1 - 2 * segmentProgress)
+            drawBullet(bulletX, bulletY,
+              segmentEnd.x - segmentStart.x - (isRotatedRef.current ? slope : 0),
+              segmentEnd.y - segmentStart.y - (isRotatedRef.current ? 0 : slope))
           }
           for (const target of effect.extraBulletTargets ?? []) {
             const start = center(from)
@@ -246,7 +257,12 @@ export default function EffectLayer({
             })
           }
 
-          if (hitIconImage && impactElapsed < hitIconDuration) {
+        }
+
+        for (const badge of badges) {
+            const impactElapsed = elapsed - badge.at
+            if (impactElapsed < 0 || impactElapsed >= hitIconDuration) continue
+            const finish = center(badge.position)
             const appear = Math.max(0, Math.min(impactElapsed / 80, 1))
             const fade = Math.min(
               (hitIconDuration - impactElapsed) / HIT_ICON_FADE_DURATION,
@@ -275,17 +291,16 @@ export default function EffectLayer({
             context.fill()
             context.stroke()
             context.drawImage(
-              hitIconImage,
+              badge.image,
               -iconSize / 2,
               -iconSize / 2,
               iconSize,
               iconSize,
             )
             context.restore()
-          }
         }
 
-        if (elapsed >= bulletTime + hitIconDuration) {
+        if (elapsed >= endTime) {
           clear()
           effect.onDone()
           return

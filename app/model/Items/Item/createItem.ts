@@ -5,6 +5,7 @@ import MineInstaller from '../MineInstaller/MineInstaller'
 import Matches from '../Matches/Matches'
 import Hammer from '../Hammer/Hammer'
 import RocketLauncher from '../RocketLauncher/RocketLauncher'
+import RazeGun from '../RazeGun/RazeGun'
 import FireGun from '../FireGun/FireGun'
 import Pistol from '../Pistol/Pistol'
 import Rifle from '../Rifle/Rifle'
@@ -36,6 +37,8 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Hammer(data)
     case 'rocketLauncher':
       return new RocketLauncher(data)
+    case 'razeGun':
+      return new RazeGun(data)
     case 'fireGun':
       return new FireGun(data)
     case 'oilTanker':

@@ -4,6 +4,7 @@ import type {
   ItemData,
   ItemReactions,
   ItemStats,
+  ItemInfoStats,
   ItemType,
 } from './types'
 
@@ -44,6 +45,10 @@ export default abstract class Item {
       stats.maxCharges,
       availableCharges,
     )
+  }
+
+  get infoStats(): ItemInfoStats {
+    return this.stats
   }
 
   get canUse(): boolean {

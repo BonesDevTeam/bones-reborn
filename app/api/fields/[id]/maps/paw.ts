@@ -15,6 +15,7 @@ const chest = {
       'rumBottle',
       'oilTanker',
       'hammer',
+      'rocketLauncher',
       'fireGun',
     ],
     canInspect: true,

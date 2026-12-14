@@ -11,7 +11,8 @@ import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import Hammer from '../../model/Items/Hammer/Hammer'
-import RocketLauncher, { type RocketEvent } from '../../model/Items/RocketLauncher/RocketLauncher'
+import RazeGun, { type RocketEvent } from '../../model/Items/RazeGun/RazeGun'
+import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import damagePlayer from '../../model/Characters/Player/damagePlayer'
@@ -562,6 +563,7 @@ export function getShotTargets(
     })),
   })
 
+  if (weapon instanceof RocketLauncher) return targets
   if (weapon instanceof Hammer && slot.controller !== 'ai') {
     return [...targets, ...weapon.getWorkTargets(state)]
   }
@@ -1090,7 +1092,7 @@ const gameSlice = createSlice({
       state.fireStepEffect = null
     },
     rocketEvent(state, action: PayloadAction<RocketEvent>) {
-      if (state.isBusy) RocketLauncher.applyEvent(state, action.payload)
+      if (state.isBusy) RazeGun.applyEvent(state, action.payload)
     },
     finishRocket(state, action: PayloadAction<number>) {
       const centers = state.statics.filter(({ data }) =>
@@ -1112,6 +1114,7 @@ const gameSlice = createSlice({
         bodyPart?: BodyPart | null
         healedBodyPart?: BodyPart | null
         buildTemplate?: StaticData
+        explosionSeed?: number
       }>,
     ) {
       const slot = state.players[state.currentPlayerIndex]
@@ -1149,7 +1152,11 @@ const gameSlice = createSlice({
       }
 
       const { target, damage, bodyPart } = action.payload
-      if (item instanceof RocketLauncher) return
+      if (item instanceof RazeGun) return
+      if (item instanceof RocketLauncher) {
+        item.explode(state, target, createSeededRandom(action.payload.explosionSeed ?? 0))
+        return
+      }
       if (item instanceof Hammer && action.payload.kind === 'static') return
       if (action.payload.kind === 'player') {
         const victimIndex = state.players.findIndex(
