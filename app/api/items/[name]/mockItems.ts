@@ -2,6 +2,23 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  hammer: {
+    name: 'hammer',
+    displayName: 'Молоток',
+    description: 'Добрий тесля й пробоїну залатає, і ящик сколотить. А от у рухому ціль влучає через раз.',
+    image: '/assets/Items/Images/Hummer/default.png',
+    type: 'hammer',
+    stats: {
+      radius: 1, useCost: 1, maxCharges: 2, chargesPerGame: 5,
+      minDamage: 10, maxDamage: 15, playerDamage: 1,
+      bodyPartWeights: { head: 1, body: 4, legs: 3, arms: 4 },
+    },
+    reactions: {
+      static: mockReactions.buildingBoards,
+      player: mockReactions.blood,
+      miss: mockReactions.airPoof,
+    },
+  },
   fireGun: {
     name: 'fireGun',
     displayName: 'Вогнемет',

@@ -3,6 +3,7 @@ import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
 export type ItemType =
+  | 'hammer'
   | 'fireGun'
   | 'matches'
   | 'armor'
@@ -81,6 +82,7 @@ export interface ItemReactions {
 }
 
 export interface ShotTarget {
+  work?: 'boards' | 'box' | 'repair'
   position: Point
   kind: 'static' | 'player'
   minDamage: number

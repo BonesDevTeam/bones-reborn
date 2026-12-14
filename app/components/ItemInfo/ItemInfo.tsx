@@ -131,7 +131,14 @@ export default function ItemInfo({
             </dd>
           </div>
         )}
-        {hasDamageRange && (
+        {item.type === 'hammer' && (
+          <>
+            <div><dt>Ремонт</dt><dd>+{stats.minDamage}–{stats.maxDamage} HP</dd></div>
+            <div><dt>Промах по персонажу</dt><dd>50%</dd></div>
+            <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
+          </>
+        )}
+        {hasDamageRange && item.type !== 'hammer' && (
           <div>
             <dt>Шкода об'єктам</dt>
             <dd>{stats?.minDamage}–{stats?.maxDamage}</dd>

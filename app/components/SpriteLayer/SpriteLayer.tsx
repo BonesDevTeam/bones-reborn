@@ -170,7 +170,7 @@ export default function SpriteLayer({
       )
 
       let hasActiveTeleport = false
-      let hasVisibleFire = false
+      let hasAnimatedSprite = false
       const time = performance.now()
       spritesRef.current.forEach((sprite) => {
         let { position } = sprite
@@ -249,15 +249,17 @@ export default function SpriteLayer({
               : sprite.interactable
                 ? 'interactable'
                 : null
-            if (sprite.fire) {
-              hasVisibleFire = true
+            if (sprite.fire || sprite.powerStation) {
+              hasAnimatedSprite = true
               const phase = time + position.x * 137 + position.y * 79
               if (sprite.fire === 1) {
                 const height = spriteSize * (0.95 + 0.05 * Math.sin(phase / 85))
                 context.drawImage(image, spriteX, spriteY + spriteSize - height, spriteSize, height)
               } else {
                 const step = Math.floor(phase / 75) % 18
-                const frame = step <= 9 ? step : 18 - step
+                const frame = sprite.powerStation
+                  ? Math.floor(phase / 115) % 10
+                  : step <= 9 ? step : 18 - step
                 const width = image.naturalWidth / 10
                 context.drawImage(image, frame * width, 0, width, image.naturalHeight,
                   spriteX, spriteY, spriteSize, spriteSize)
@@ -304,7 +306,7 @@ export default function SpriteLayer({
         drawTargetLabel(context, x, y, geometry.cellSize, target.label)
       })
 
-      if ((hasActiveTeleport || hasVisibleFire) && animationFrameRef.current === null) {
+      if ((hasActiveTeleport || hasAnimatedSprite) && animationFrameRef.current === null) {
         animationFrameRef.current = window.requestAnimationFrame(() => {
           animationFrameRef.current = null
           renderRef.current()

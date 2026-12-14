@@ -21,6 +21,7 @@ export interface ExplosionEvent {
 export interface GameState {
   players: PlayerSlot[]
   statics: StaticSlot[]
+  initialStationCount: number
   currentPlayerIndex: number
   turnNumber: number
   turnsBeforeCataclysm: number

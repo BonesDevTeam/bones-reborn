@@ -1,6 +1,26 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  boards: {
+    name: 'boards',
+    displayName: 'Дошки',
+    description: 'Ще кілька ударів молотком — і на палубі стоятиме новий ящик.',
+    type: 'boards',
+    images: { full: '/assets/Statics/Images/boards/full.png' },
+    stats: { movementPenalty: 2 },
+  },
+  powerStation: {
+    name: 'powerStation',
+    displayName: 'Електростанція',
+    type: 'powerStation',
+    description: 'Живить усі життєво важливі системи корабля. Коли згасне остання станція, екіпаж буде приречений.',
+    images: {
+      full: '/assets/Statics/Images/powerStation/full.png',
+      half: '/assets/Statics/Images/powerStation/full.png',
+      zero: '/assets/Statics/Images/powerStation/broken.png',
+    },
+    stats: { hp: 35, movementPenalty: 8 },
+  },
   fire: {
     name: 'fire',
     displayName: 'Полум’я',

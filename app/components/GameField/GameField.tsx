@@ -81,6 +81,7 @@ import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
 import GameStatistics from '../GameStatistics/GameStatistics'
 import getGameResult from '../../model/Field/gameResult'
+import PowerStation from '../../model/Statics/PowerStation/PowerStation'
 import type { MapInspection } from '../MapInfo/types'
 import PlayerStatus from '../PlayerStatus/PlayerStatus'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -219,7 +220,8 @@ export default function GameField({
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
-  const result = getGameResult(slots)
+  const result = getGameResult(game)
+  const workingStations = PowerStation.countWorking(game.statics)
   const canAct = !result && !isAiTurn
   const livingBotCount = slots.filter(
     (slot) => slot.controller === 'ai' && slot.data.lives > 0,
@@ -254,6 +256,7 @@ export default function GameField({
       const staticObject = createStaticFromJSON(slot.data)
       return {
         src: staticObject.image,
+        powerStation: staticObject.type === 'powerStation' && staticObject.state !== 'zero',
         fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
         size: staticObject.size,
@@ -269,11 +272,24 @@ export default function GameField({
           !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target:
-          target?.kind === 'static' && slot.data.type !== 'oil'
+          target?.kind === 'static' && !target.work && slot.data.type !== 'oil'
             ? { label: `${target.minDamage}–${target.maxDamage}` }
             : undefined,
       }
     })
+    if (activeItem?.type === 'hammer') {
+      return [
+        ...sprites,
+        ...targets.filter((target) => target.work).map(({ position, work, minDamage, maxDamage }) => ({
+          position,
+          placementMarker: true,
+          target: {
+            label: work === 'boards' ? 'Дошки' : work === 'box' ? 'Ящик'
+              : minDamage === maxDamage ? `+${minDamage}` : `+${minDamage}–${maxDamage}`,
+          },
+        })),
+      ]
+    }
     if (activeItem instanceof MapTeleport) {
       return [
         ...sprites,
@@ -645,6 +661,8 @@ export default function GameField({
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     if (!(item instanceof Weapon)) return
+    const buildTemplate = target.work === 'boards' || target.work === 'box'
+      ? staticTemplates[target.work] : undefined
     const distance =
       Math.abs(target.position.x - slot.position.x) +
       Math.abs(target.position.y - slot.position.y)
@@ -672,6 +690,7 @@ export default function GameField({
           applyShot({
             target: target.position,
             kind: target.kind,
+            buildTemplate,
             damage,
             bodyPart,
             healedBodyPart,
@@ -1092,13 +1111,18 @@ export default function GameField({
               (item): item is StaticInstaller =>
                 item instanceof StaticInstaller,
             )
+          const templates: StaticType[] = ['core']
+          if (itemDefs.has('hammer')) templates.push('boards', 'box')
           const installerStaticDefs = await loadUnique<StaticApiData>(
-            [{ name: 'core' }, ...installers.map(({ staticName }) => ({ name: staticName }))],
+            [...templates.map((name) => ({ name })), ...installers.map(({ staticName }) => ({ name: staticName }))],
             '/api/statics',
           )
           const loadedStaticTemplates: Partial<
             Record<StaticType, StaticData>
-          > = { core: createStaticFromApi(installerStaticDefs.get('core')!).toJSON() }
+          > = {}
+          for (const name of templates) {
+            loadedStaticTemplates[name] = createStaticFromApi(installerStaticDefs.get(name)!).toJSON()
+          }
           installers.forEach((installer) => {
             const definition = installerStaticDefs.get(installer.staticName)
             if (!definition) {
@@ -1285,7 +1309,7 @@ export default function GameField({
           type="button"
           className="game-bot-count"
           aria-haspopup="dialog"
-          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. Хід: ${game.turnNumber}`}
+          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. Справних електростанцій: ${workingStations}. Хід: ${game.turnNumber}`}
           onClick={() => setShowStats(true)}
         >
           <img
@@ -1294,6 +1318,12 @@ export default function GameField({
             draggable={false}
           />
           <span>{livingBotCount}</span>
+          {game.initialStationCount > 0 && (
+            <>
+              <img src="/assets/Modes/Icons/amountPowerStations.png" alt="Електростанції" draggable={false} />
+              <span>{workingStations}/{game.initialStationCount}</span>
+            </>
+          )}
           <span className="game-turn-count">Хід {game.turnNumber}</span>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
             <path d="M1 9h4v8H1zm6-8h4v16H7zm6 4h4v12h-4z" />

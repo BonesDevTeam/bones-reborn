@@ -38,7 +38,7 @@ const mockPlayers: Record<string, PlayerApiData> = {
       'Мандрує з мапою, що допомагає миттєво прокласти шлях крізь перешкоди.',
     image: '/assets/Characters/Images/player/cartographerDefault.png',
     stats: {
-      movePoints: 8,
+      movePoints: 14,
     },
     startingInventory: ['map'],
   },

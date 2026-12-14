@@ -19,7 +19,11 @@ export default function advanceFire(statics: StaticSlot[]): Point[] {
       if (slot === flame) break
       if (slot.position.x !== position.x || slot.position.y !== position.y) continue
       if (slot.data.type === 'oil') fueled = true
-      if (!slot.data.currentHp) continue
+      if (slot.data.currentHp === undefined) continue
+      if (slot.data.currentHp === 0) {
+        destroyed.add(slot)
+        continue
+      }
       const object = createStaticFromJSON(slot.data)
       object.takeDamage(5)
       slot.data = object.toJSON()

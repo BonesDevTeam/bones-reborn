@@ -14,6 +14,7 @@ const chest = {
       'chicken',
       'rumBottle',
       'oilTanker',
+      'hammer',
       'fireGun',
     ],
     canInspect: true,
@@ -41,6 +42,8 @@ const createStaticCells = (
   }))
 
 const cells: FieldCell[] = [
+  { x: 6, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 23, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 28, y: 1, objects: [{ kind: 'playerSpawn', name: 'cook' }] },
   { x: 1, y: 18, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },

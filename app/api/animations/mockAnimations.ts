@@ -38,6 +38,13 @@ export const mockBullets: Record<string, BulletConfig> = {
 }
 
 export const mockReactions: Record<string, ReactionConfig> = {
+  buildingBoards: {
+    name: 'buildingBoards',
+    image: '/assets/Animation/Reactions/Images/buildingBoards.png',
+    frames: 9,
+    timeForFrame: 100,
+    splashRange: 0.15,
+  },
   explosion: {
     name: 'explosion',
     image: '/assets/Animation/Reactions/Images/explosion.png',

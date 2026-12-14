@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../../store/gameSlice/types'
 import type { GameResult } from '../../model/Field/gameResult'
+import { stationsLost } from '../../model/Field/gameResult'
 import type { ItemData } from '../../model/Items/Item/types'
 import './GameStatistics.css'
 import getCombatStats from './getCombatStats'
@@ -61,7 +62,9 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' ? 'Ворожу команду переможено.' : 'У команди не залишилося життів.'}</span>
+            <span>{result === 'victory' ? 'Ворожу команду переможено.'
+              : stationsLost(game) ? 'Усі електростанції зруйновано. Корабель знеструмлено!'
+              : 'У команди не залишилося життів.'}</span>
           </div>
         )}
         <header>

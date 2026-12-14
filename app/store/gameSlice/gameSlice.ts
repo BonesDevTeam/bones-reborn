@@ -10,10 +10,12 @@ import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
+import Hammer from '../../model/Items/Hammer/Hammer'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import damagePlayer from '../../model/Characters/Player/damagePlayer'
 import getGameResult from '../../model/Field/gameResult'
+import PowerStation from '../../model/Statics/PowerStation/PowerStation'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
@@ -38,6 +40,7 @@ export type { GameState, MoveBlockReason, ShotTarget }
 const initialState: GameState = {
   players: [],
   statics: [],
+  initialStationCount: 0,
   currentPlayerIndex: 0,
   turnNumber: 1,
   turnsBeforeCataclysm: DEFAULT_TURNS_BEFORE_CATACLYSM,
@@ -76,7 +79,7 @@ function resolveFireLayers(statics: StaticSlot[]): StaticSlot[] {
     .map(({ position }) => `${position.x},${position.y}`))
   const below = statics.filter(({ data, position }) =>
     data.type !== 'fire' &&
-    (data.currentHp !== undefined || !burning.has(`${position.x},${position.y}`)),
+    ((data.currentHp ?? 0) > 0 || !burning.has(`${position.x},${position.y}`)),
   )
   return [...below, ...flames]
 }
@@ -568,6 +571,9 @@ export function getShotTargets(
     })),
   })
 
+  if (weapon instanceof Hammer && slot.controller !== 'ai') {
+    return [...targets, ...weapon.getWorkTargets(state)]
+  }
   return targets.filter((target) => {
     if (target.kind === 'player') return true
     if (slot.controller === 'ai') return false
@@ -592,7 +598,7 @@ function applyFireDamage(state: GameState): void {
 }
 
 function advanceTurn(state: GameState, random: () => number = Math.random): void {
-  if (getGameResult(state.players)) return
+  if (getGameResult(state)) return
   state.activeItemIndex = null
   let nextIndex: number | null = null
   for (let offset = 1; offset <= state.players.length; offset += 1) {
@@ -626,7 +632,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   state.pendingCores = volleySize(state.turnNumber, state.turnsBeforeCataclysm)
   if (state.pendingCores) state.isBusy = true
   detonateTimedCores(state, random, ignited)
-  if (getGameResult(state.players)) {
+  if (getGameResult(state)) {
     state.pendingCores = 0
     state.isBusy = !!state.explosionEffect
   }
@@ -675,6 +681,7 @@ const gameSlice = createSlice({
       endTurnIfCurrentPlayerUnavailable(state)
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
+      state.initialStationCount = PowerStation.countWorking(action.payload)
       state.statics = resolveFireLayers(action.payload)
     },
     setTurnsBeforeCataclysm(state, action: PayloadAction<number>) {
@@ -1100,6 +1107,7 @@ const gameSlice = createSlice({
         kind: 'static' | 'player'
         bodyPart?: BodyPart | null
         healedBodyPart?: BodyPart | null
+        buildTemplate?: StaticData
       }>,
     ) {
       const slot = state.players[state.currentPlayerIndex]
@@ -1108,6 +1116,11 @@ const gameSlice = createSlice({
 
       const item = createItemFromJSON(slot.data.inventory[index])
       if (!(item instanceof Weapon)) return
+      if (item instanceof Hammer && action.payload.kind === 'static') {
+        const { target, damage, buildTemplate } = action.payload
+        if (!item.getWorkTargets(state).some((job) => isSameCell(job.position, target))) return
+        if (!item.performWork(state, target, damage, buildTemplate)) return
+      }
       item.spendCharge()
       recordItemUse(state, item.name)
       const player = Player.fromJSON(slot.data)
@@ -1132,6 +1145,7 @@ const gameSlice = createSlice({
       }
 
       const { target, damage, bodyPart } = action.payload
+      if (item instanceof Hammer && action.payload.kind === 'static') return
       if (action.payload.kind === 'player') {
         const victimIndex = state.players.findIndex(
           (candidate) =>

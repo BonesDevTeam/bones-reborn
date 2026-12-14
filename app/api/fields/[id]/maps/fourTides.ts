@@ -1,4 +1,5 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
+import mockItems from '../../../items/[name]/mockItems'
 
 const boxes: CellObject = { kind: 'static', name: 'boxes' }
 const box: CellObject = { kind: 'static', name: 'box' }
@@ -15,12 +16,17 @@ const armorChest: CellObject = {
   },
 }
 
+const possibleItems = Object.values(mockItems)
+  .filter((item) => item.stats.chargesPerGame !== undefined)
+  .map((item) => item.name)
+
 const supplyChest: CellObject = {
   kind: 'static',
   name: 'chest',
   chest: {
-    mode: 'fixed',
-    items: ['medkit', 'chicken', 'mineInstaller'],
+    mode: 'random',
+    itemCount: 2,
+    possibleItems,
     canInspect: true,
   },
 }
@@ -29,13 +35,18 @@ const centralChest: CellObject = {
   kind: 'static',
   name: 'chest',
   chest: {
-    mode: 'fixed',
-    items: ['fireGun', 'rifle', 'core', 'oilTanker'],
+    mode: 'random',
+    itemCount: 5,
+    possibleItems,
     canInspect: true,
   },
 }
 
 const cells: FieldCell[] = [
+  { x: 6, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 23, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 23, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 6, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 2, y: 2, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 27, y: 17, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 27, y: 2, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },

@@ -1,6 +1,8 @@
 import type { Point } from '../../../shared/types'
 
 export type StaticType =
+  | 'boards'
+  | 'powerStation'
   | 'fire'
   | 'box'
   | 'stairs'

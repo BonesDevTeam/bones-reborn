@@ -171,7 +171,8 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
               >
                 <img
                   src={createStaticFromJSON(data).image}
-                  style={data.type === 'fire' && (data.fireLevel ?? 1) > 1
+                  style={(data.type === 'fire' && (data.fireLevel ?? 1) > 1) ||
+                    (data.type === 'powerStation' && data.currentHp !== 0)
                     ? { objectFit: 'cover', objectPosition: 'left' } : undefined}
                   alt=""
                   draggable={false}
@@ -370,7 +371,8 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                 <div className="map-info-static">
                   <img
                     src={staticObject.image}
-                    style={staticObject.type === 'fire' && staticObject.state !== 'small'
+                    style={(staticObject.type === 'fire' && staticObject.state !== 'small') ||
+                      (staticObject.type === 'powerStation' && staticObject.state !== 'zero')
                       ? { objectFit: 'cover', objectPosition: 'left' } : undefined}
                     alt=""
                     draggable={false}

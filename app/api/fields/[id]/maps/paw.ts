@@ -14,6 +14,7 @@ const chest = {
       'chicken',
       'rumBottle',
       'oilTanker',
+      'hammer',
       'fireGun',
     ],
     canInspect: true,
@@ -30,6 +31,8 @@ const armorChest = {
 }
 
 const cells: FieldCell[] = [
+  { x: 6, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 23, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 2, y: 1, objects: [armorChest] },
   { x: 8, y: 1, objects: [chest] },
   { x: 16, y: 1, objects: [chest] },

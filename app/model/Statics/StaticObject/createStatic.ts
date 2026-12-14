@@ -1,4 +1,5 @@
 import Box from '../Box/Box'
+import Boards from '../Boards/Boards'
 import Barrel from '../Barrel/Barrel'
 import Boxes from '../Boxes/Boxes'
 import Mine from '../Mine/Mine'
@@ -7,6 +8,7 @@ import Chest from '../Chest/Chest'
 import Core from '../Core/Core'
 import Oil from '../Oil/Oil'
 import Fire from '../Fire/Fire'
+import PowerStation from '../PowerStation/PowerStation'
 import randomElement from '../../../lib/randomElement/randomElement'
 import type StaticObject from './StaticObject'
 import type { ChestConfig, StaticApiData, StaticData } from './types'
@@ -15,6 +17,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
   switch (data.type) {
     case 'box':
       return new Box(data)
+    case 'boards':
+      return new Boards(data)
     case 'barrel':
       return new Barrel(data)
     case 'boxes':
@@ -31,6 +35,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Oil(data)
     case 'fire':
       return new Fire(data)
+    case 'powerStation':
+      return new PowerStation(data)
     default:
       throw new Error(`Невідомий тип статичного об'єкта: ${String(data.type)}`)
   }

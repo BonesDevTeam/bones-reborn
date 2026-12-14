@@ -3,6 +3,8 @@ import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field
 const limits = {
   box: 60, boxes: 48, barrel: 32, stairs: 10, chest: 24,
   chArmor: 12, mine: 14, core: 8, oil: 32, fire: 24,
+  powerStation: 4,
+  boards: 8,
 }
 
 export default function randomField(id: string, seed: number, botCount: number): FieldConfig {
@@ -34,7 +36,7 @@ export default function randomField(id: string, seed: number, botCount: number):
       if (name === 'chest') {
         place({ kind: 'static', name, chest: {
           mode: 'random', itemCount: 1 + pick(4), canInspect: true,
-          possibleItems: ['mineInstaller', 'core', 'medkit', 'rifle', 'chicken',
+          possibleItems: ['hammer', 'mineInstaller', 'core', 'medkit', 'rifle', 'chicken',
             'rumBottle', 'oilTanker', 'fireGun', 'matches', 'map', 'cleaver', 'pistol'],
         } })
       } else if (name === 'chArmor') {
