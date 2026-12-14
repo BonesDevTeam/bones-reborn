@@ -52,6 +52,10 @@
   transition: transform 150ms ease, border-color 150ms ease;
 }
 
+.game-menu-mode.game-menu-rats {
+  background-image: url('/assets/Modes/Covers/RatsHunt.png');
+}
+
 .game-menu-mode span {
   width: 100%;
   padding: 0.8rem;
@@ -151,6 +155,7 @@
 }
 
 .game-menu-map-name {
+  grid-column: 2;
   min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;

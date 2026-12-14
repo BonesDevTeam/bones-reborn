@@ -1,6 +1,18 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  ratsNest: {
+    name: 'ratsNest',
+    type: 'ratsNest',
+    displayName: 'Щуряче гніздо',
+    description: 'Під дошками щось шарудить. Схоже, на кораблі з’явилася ще одна команда.',
+    images: {
+      empty: '/assets/Statics/Images/ratsNest/empty.png',
+      full: '/assets/Statics/Images/ratsNest/full.png',
+      zero: '/assets/Statics/Images/ratsNest/zero.png',
+    },
+    stats: { hp: 30, movementPenalty: 0 },
+  },
   boards: {
     name: 'boards',
     displayName: 'Дошки',

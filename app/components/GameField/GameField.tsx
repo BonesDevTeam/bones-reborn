@@ -42,6 +42,7 @@ import {
   clearOilStepEffect,
   clearFireStepEffect,
   endTurn,
+  performRatAction,
   getItemBlockReason,
   getChestBlockReason,
   getMoveCost,
@@ -84,7 +85,9 @@ import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
 import GameStatistics from '../GameStatistics/GameStatistics'
-import getGameResult from '../../model/Field/gameResult'
+import getGameResult, { CHEST_LIMIT } from '../../model/Field/gameResult'
+import { planRatAction } from '../../model/Characters/Rat/Rat'
+import RatsNest from '../../model/Statics/RatsNest/RatsNest'
 import PowerStation from '../../model/Statics/PowerStation/PowerStation'
 import type { MapInspection } from '../MapInfo/types'
 import PlayerStatus from '../PlayerStatus/PlayerStatus'
@@ -99,6 +102,7 @@ const TAP_DISTANCE = 6
 const LONG_PRESS_MS = 450
 const STAIRS_ANIMATION_PHASE_MS = 350
 const AI_ACTION_DELAY_MS = 125
+const RAT_ACTION_DELAY_MS = 180
 const BOARDING_BOT_NAME = 'sailor'
 
 type SpawnStrategy = 'random' | 'map'
@@ -110,7 +114,7 @@ interface Spawn {
 }
 
 function getSpawnStrategy(mode: string): SpawnStrategy {
-  if (mode === 'boarding') return 'random'
+  if (mode === 'boarding' || mode === 'rats') return 'random'
   throw new Error(`Невідомий режим гри: "${mode}".`)
 }
 
@@ -121,6 +125,7 @@ function getBotSpawns(
   statics: StaticSlot[],
   botCount: number,
 ): Spawn[] {
+  if (botCount === 0) return []
   if (!Number.isInteger(botCount) || botCount < 1) {
     throw new Error('Кількість ботів має бути додатним цілим числом.')
   }
@@ -259,7 +264,8 @@ export default function GameField({
       )
       const staticObject = createStaticFromJSON(slot.data)
       return {
-        src: staticObject.image,
+        src: staticObject instanceof RatsNest && staticObject.currentHp && RatsNest.isReady(game, slot.position)
+          ? staticObject.images.full : staticObject.image,
         powerStation: staticObject.type === 'powerStation' && staticObject.state !== 'zero',
         fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
@@ -761,12 +767,12 @@ export default function GameField({
   gameRef.current = game
   const announced = useRef(false)
   useEffect(() => {
-    if (game.turnNumber <= game.turnsBeforeCataclysm || announced.current || result) return
+    if (mode === 'rats' || game.turnNumber <= game.turnsBeforeCataclysm || announced.current || result) return
     announced.current = true
     showMessage('Катаклізм! З туману виринув чорний фрегат. Гармати вже б’ють по палубі! Залпи стають все щільнішими!', {
       duration: 6500,
     })
-  }, [game.turnNumber, game.turnsBeforeCataclysm, result])
+  }, [mode, game.turnNumber, game.turnsBeforeCataclysm, result])
 
   useEffect(() => {
     const data = staticTemplates.core
@@ -868,6 +874,7 @@ export default function GameField({
 
     for (const [playerIndex, slot] of state.players.entries()) {
       if (slot.data.lives <= 0 || slot.isRespawning) continue
+      if (slot.rat) continue
       const destination = Stairs.getDestination(state, slot.position, playerIndex)
       if (!destination) continue
 
@@ -909,6 +916,15 @@ export default function GameField({
           candidate.controller !== 'ai' && candidate.data.lives > 0,
       )
       if (!hasLivingHuman) return
+
+      if (slot.rat) {
+        const action = planRatAction(state)
+        if (action.kind === 'wait') dispatch(endTurn())
+        else if (action.kind !== 'move') dispatch(performRatAction(action))
+        else if (getMoveTarget(state, action.delta)) dispatch(movePlayer({ delta: action.delta }))
+        else dispatch(endTurn())
+        return
+      }
 
       const hasRangedAmmo = slot.data.inventory.some((itemData) => {
         const item = createItemFromJSON(itemData)
@@ -974,7 +990,7 @@ export default function GameField({
       }
 
       dispatch(endTurn())
-    }, AI_ACTION_DELAY_MS)
+    }, game.players[game.currentPlayerIndex]?.rat ? RAT_ACTION_DELAY_MS : AI_ACTION_DELAY_MS)
 
     return () => window.clearTimeout(timeoutId)
   }, [game, dispatch, statsOpen, result])
@@ -1358,12 +1374,14 @@ export default function GameField({
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
         )}
       </div>
-      {config && slots.length > 0 && mode === 'boarding' && (
+      {config && slots.length > 0 && (
         <button
           type="button"
           className="game-bot-count"
           aria-haspopup="dialog"
-          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. Справних електростанцій: ${workingStations}. Хід: ${game.turnNumber}`}
+          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. ${game.stolenChests != null
+            ? 'Винесено скринь: ' + game.stolenChests + ' з ' + CHEST_LIMIT
+            : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}`}
           onClick={() => setShowStats(true)}
         >
           <img
@@ -1372,6 +1390,14 @@ export default function GameField({
             draggable={false}
           />
           <span>{livingBotCount}</span>
+          {game.stolenChests != null && (
+            <>
+              <img src="/assets/Modes/Icons/amountRatsNests.png" alt="Гнізд" />
+              <span>{staticSlots.filter(s => s.data.type === 'ratsNest' && s.data.currentHp).length}</span>
+              <img src="/assets/Modes/Icons/runRats.png" alt="Винесено скринь" />
+              <span>{game.stolenChests}/{CHEST_LIMIT}</span>
+            </>
+          )}
           {game.initialStationCount > 0 && (
             <>
               <img src="/assets/Modes/Icons/amountPowerStations.png" alt="Електростанції" draggable={false} />

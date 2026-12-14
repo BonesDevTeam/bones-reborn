@@ -1,0 +1,53 @@
+import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
+
+export default function ratRun(id: string, seed: number, nests: number): FieldConfig {
+  const columns = 30
+  const rows = 20
+  const cells: FieldCell[] = []
+  const occupied = new Set<number>()
+  const place = (x: number, y: number, object: CellObject) => {
+    occupied.add(y * columns + x)
+    cells.push({ x, y, objects: [object] })
+  }
+
+  for (const [x, y] of [[3, 3], [26, 16], [26, 3], [3, 16]]) {
+    place(x, y, { kind: 'playerSpawn', name: 'sailor' })
+  }
+  for (const x of [1, 28]) {
+    for (const y of [5, 14]) place(x, y, { kind: 'static', name: 'stairs' })
+  }
+  for (const x of [11, 18]) {
+    for (const y of [6, 13]) {
+      place(x, y, {
+        kind: 'static', name: 'chest',
+        chest: { mode: 'fixed', items: ['rifle', 'medkit', 'hammer'], canInspect: true },
+      })
+    }
+  }
+  // Two cargo holds with side entrances and a clear central aisle.
+  for (const x of [7, 22]) {
+    for (const y of [2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16, 17]) {
+      place(x, y, { kind: 'static', name: 'boxes' })
+    }
+  }
+  for (const y of [4, 8, 11, 15]) {
+    for (const x of [10, 11, 12, 13, 16, 17, 18, 19]) {
+      place(x, y, { kind: 'static', name: 'box' })
+    }
+    for (const x of [5, 24]) place(x, y, { kind: 'static', name: 'barrel' })
+  }
+
+  // Keep the preview and the match identical, including nest locations.
+  const pool = Array.from({ length: columns * rows }, (_, i) => i)
+    .filter(i => !occupied.has(i))
+  for (let i = 0; i < nests; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const [index] = pool.splice(Math.floor(seed / 4294967296 * pool.length), 1)
+    place(index % columns, Math.floor(index / columns), { kind: 'static', name: 'ratsNest' })
+  }
+  return {
+    id, grid: { columns, rows }, cells,
+    background: { src: '/assets/Environments/Images/Ship.png', width: 3000, height: 2000 },
+    gridOffset: { x: 600, y: 400 },
+  }
+}

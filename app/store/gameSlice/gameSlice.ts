@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import RatsNest from '../../model/Statics/RatsNest/RatsNest'
+import { escapeWithChest, interactRat } from '../../model/Characters/Rat/Rat'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
 import MovementRestorer from '../../model/Items/MovementRestorer/MovementRestorer'
@@ -40,6 +42,7 @@ export type { GameState, MoveBlockReason, ShotTarget }
 
 // The store holds plain data only (toJSON()) so the state stays serializable.
 const initialState: GameState = {
+  stolenChests: null,
   players: [],
   statics: [],
   initialStationCount: 0,
@@ -119,6 +122,8 @@ export function getMoveCost(
   destination: Point,
   player: Player,
 ): number {
+  // Rats use the turn counter as a flat action budget, even on difficult terrain.
+  if (state.players[state.currentPlayerIndex]?.rat) return 1
   const penalty = state.statics.reduce(
     (sum, slot) => isSameCell(slot.position, destination)
       ? sum + (slot.data.movementPenalty ?? 0)
@@ -610,6 +615,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
     state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
     dryOilPatches(state)
+    if (state.stolenChests != null) RatsNest.spawn(state)
   }
   state.currentPlayerIndex = nextIndex
   const slot = state.players[state.currentPlayerIndex]
@@ -622,7 +628,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   player.refillItems()
   slot.data = player.toJSON()
   applyFireDamage(state)
-  state.pendingCores = volleySize(state.turnNumber, state.turnsBeforeCataclysm)
+  state.pendingCores = state.stolenChests != null ? 0 : volleySize(state.turnNumber, state.turnsBeforeCataclysm)
   if (state.pendingCores) state.isBusy = true
   detonateTimedCores(state, random, ignited)
   if (getGameResult(state)) {
@@ -674,6 +680,7 @@ const gameSlice = createSlice({
       endTurnIfCurrentPlayerUnavailable(state)
     },
     setStatics(state, action: PayloadAction<StaticSlot[]>) {
+      state.stolenChests = action.payload.some(s => s.data.type === 'ratsNest') ? 0 : null
       state.initialStationCount = PowerStation.countWorking(action.payload)
       state.statics = resolveFireLayers(action.payload)
     },
@@ -705,6 +712,7 @@ const gameSlice = createSlice({
         player.spendMovePoints(getMoveCost(state, target, player))
         slot.data = player.toJSON()
         slot.position = target
+        escapeWithChest(state, slot)
         applyFireDamage(state)
         if (
           state.statics.some(
@@ -1253,6 +1261,11 @@ const gameSlice = createSlice({
       state.isBusy = true
       state.movementRestorationEffect = { ...slot.position }
     },
+    performRatAction(state, action: PayloadAction<Parameters<typeof interactRat>[1]>) {
+      if (state.isBusy || !state.players[state.currentPlayerIndex]?.rat) return
+      const usedItem = interactRat(state, action.payload)
+      if (usedItem) recordItemUse(state, usedItem)
+    },
     endTurn(state) {
       if (!state.players.length || state.isBusy) return
 
@@ -1262,6 +1275,7 @@ const gameSlice = createSlice({
 })
 
 export const {
+  performRatAction,
   landVolley,
   setPlayers,
   setStatics,

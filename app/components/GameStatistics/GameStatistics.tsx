@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../../store/gameSlice/types'
 import type { GameResult } from '../../model/Field/gameResult'
-import { stationsLost } from '../../model/Field/gameResult'
+import { CHEST_LIMIT, stationsLost } from '../../model/Field/gameResult'
 import type { ItemData } from '../../model/Items/Item/types'
 import './GameStatistics.css'
 import getCombatStats from './getCombatStats'
+import { ratTeeth } from '../../model/Characters/Rat/ratTeeth'
 
 const groups = ['Усі', 'Гравці', 'Ворожа команда'] as const
 
@@ -37,7 +38,7 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
       if (!inGroup(player.controller === 'ai')) return total
       return total + (counts[index] ?? 0)
     }, 0)
-    const item = items.get(name)
+    const item = items.get(name) ?? (name === ratTeeth.name ? ratTeeth : undefined)
     return { name, label: item?.displayName ?? name, image: item?.image, count }
   }).filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'uk'))
@@ -62,7 +63,9 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' ? 'Ворожу команду переможено.'
+            <span>{result === 'victory' ? (game.stolenChests != null
+              ? 'Гнізда знищено, палубу звільнено!' : 'Ворожу команду переможено.')
+              : (game.stolenChests ?? 0) >= CHEST_LIMIT ? 'Щури винесли п’ять скринь!'
               : stationsLost(game) ? 'Усі електростанції зруйновано. Корабель знеструмлено!'
               : 'У команди не залишилося життів.'}</span>
           </div>

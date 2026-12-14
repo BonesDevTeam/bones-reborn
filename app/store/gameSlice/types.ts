@@ -19,6 +19,7 @@ export interface ExplosionEvent {
 }
 
 export interface GameState {
+  stolenChests: number | null
   players: PlayerSlot[]
   statics: StaticSlot[]
   initialStationCount: number

@@ -35,6 +35,7 @@ export interface PlayerData {
 }
 
 export interface PlayerSlot {
+  rat?: { nest: string; carriers?: number[] }
   data: PlayerData
   position: Point
   spawnPosition: Point

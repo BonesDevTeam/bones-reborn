@@ -39,6 +39,8 @@ export default function GameMenu({
   const [layoutSeed, setLayoutSeed] = useState(0)
   const [mode, setMode] = useState<string | null>(null)
   const [botCount, setBotCount] = useState('8')
+  const [nestCount, setNestCount] = useState('3')
+  const rats = mode === 'rats'
   const [turns, setTurns] = useState(String(DEFAULT_TURNS_BEFORE_CATACLYSM))
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [characterError, setCharacterError] = useState<string | null>(null)
@@ -49,8 +51,13 @@ export default function GameMenu({
     null,
   ])
   const numericBotCount = Number(botCount)
-  const minBots = 1
-  const layoutId = fieldId === 'random'
+  const minBots = rats ? 0 : 1
+  const setting = rats ? nestCount : turns
+  const setSetting = rats ? setNestCount : setTurns
+  const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів до катаклізму'
+  const layoutId = rats
+    ? `rats-${layoutSeed}-${Math.max(1, Math.min(10, Math.floor(Number(nestCount)) || 1))}`
+    : fieldId === 'random'
     ? `random-${layoutSeed}-${Math.max(1, Math.min(20, Math.floor(numericBotCount) || 1))}`
     : fieldId
 
@@ -140,17 +147,37 @@ export default function GameMenu({
           <button
             type="button"
             className="game-menu-mode"
-            onClick={() => setMode('boarding')}
+            onClick={() => {
+              if (Number(botCount) < 1) setBotCount('1')
+              setMode('boarding')
+            }}
           >
             <span>Абордаж</span>
+          </button>
+          <button
+            type="button"
+            className="game-menu-mode game-menu-rats"
+            onClick={() => {
+              setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])
+              setMode('rats')
+            }}
+          >
+            <span>Щурячий забіг</span>
           </button>
         </div>
       ) : (
         <form className="game-menu-form" onSubmit={startGame}>
           <div className="game-menu-map-section">
-            <h2 className="game-menu-mode-title">Абордаж</h2>
+            <h2 className="game-menu-mode-title">{rats ? 'Щурячий забіг' : 'Абордаж'}</h2>
             <MapPreview fieldId={layoutId} />
-            <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
+            {rats ? (
+              <div className="game-menu-map-control">
+                <span className="game-menu-map-name">Щурячий трюм</span>
+                <button type="button" className="game-menu-arrow-button"
+                  aria-label="Змінити розташування гнізд"
+                  onClick={() => setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])}>↻</button>
+              </div>
+            ) : <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button
                 type="button"
                 className="game-menu-arrow-button"
@@ -170,15 +197,15 @@ export default function GameMenu({
               >
                 <span aria-hidden="true">→</span>
               </button>
-            </div>
+            </div>}
           </div>
           <div className="game-menu-settings">
             <label>
-              <span>Ворожа команда</span>
+              <span>{rats ? "П’яні матроси" : 'Ворожа команда'}</span>
               <div className="game-menu-number-control">
                 <button
                   type="button"
-                  aria-label="Зменшити ворожу команду"
+                  aria-label={rats ? 'Зменшити кількість матросів' : 'Зменшити ворожу команду'}
                   disabled={numericBotCount <= minBots}
                   onClick={() => adjustBotCount(-1)}
                 >
@@ -191,29 +218,29 @@ export default function GameMenu({
                   max="20"
                   step="1"
                   required
-                  aria-label={`Ворожа команда, від ${minBots} до 20`}
+                  aria-label={`${rats ? 'П’яні матроси' : 'Ворожа команда'}, від ${minBots} до 20`}
                   value={botCount}
                   onChange={(event) => setBotCount(event.target.value)}
                 />
                 <button
                   type="button"
-                  aria-label="Збільшити ворожу команду"
+                  aria-label={rats ? 'Збільшити кількість матросів' : 'Збільшити ворожу команду'}
                   disabled={numericBotCount >= 20}
                   onClick={() => adjustBotCount(1)}
                 >
                   <span aria-hidden="true">+</span>
                 </button>
               </div>
-              <span className="game-menu-field-hint">Від 1 до 20</span>
+              <span className="game-menu-field-hint">Від {minBots} до 20</span>
             </label>
             <label>
-              <span>Ходів до катаклізму</span>
+              <span>{settingLabel}</span>
               <div className="game-menu-number-control">
                 <button
                   type="button"
-                  aria-label="Зменшити кількість ходів до катаклізму"
-                  disabled={Number(turns) <= 1}
-                  onClick={() => setTurns(String(Math.max(1, Math.floor(Number(turns)) - 1)))}
+                  aria-label={`Зменшити — ${settingLabel}`}
+                  disabled={Number(setting) <= 1}
+                  onClick={() => setSetting(String(Math.max(1, Math.floor(Number(setting)) - 1)))}
                 >
                   <span aria-hidden="true">−</span>
                 </button>
@@ -223,19 +250,25 @@ export default function GameMenu({
                   min="1"
                   step="1"
                   required
-                  aria-label="Ходів до катаклізму"
-                  value={turns}
-                  onChange={(event) => setTurns(event.target.value)}
+                  max={rats ? 10 : undefined}
+                  aria-label={settingLabel}
+                  value={setting}
+                  onChange={(event) => setSetting(event.target.value)}
                 />
                 <button
                   type="button"
-                  aria-label="Збільшити кількість ходів до катаклізму"
-                  onClick={() => setTurns(String(Math.max(1, Math.floor(Number(turns)) + 1)))}
+                  aria-label={`Збільшити — ${settingLabel}`}
+                  disabled={rats && Number(setting) >= 10}
+                  onClick={() => setSetting(String(Math.max(1, Math.floor(Number(setting)) + 1)))}
                 >
                   <span aria-hidden="true">+</span>
                 </button>
               </div>
+              {rats && <span className="game-menu-field-hint">Від 1 до 10</span>}
             </label>
+            <p>{rats
+              ? 'Знищте гнізда й усіх ворогів, доки щури не винесли 5 скринь.'
+              : 'Здолайте ворожу команду й збережіть хоча б одну електростанцію, якщо вони є на карті. Коли почнеться катаклізм, палубу накриють дедалі щільніші залпи ядер.'}</p>
           </div>
           <section className="game-menu-players" aria-labelledby="team-two-title">
             <h2 id="team-two-title">Команда</h2>

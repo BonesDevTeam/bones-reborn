@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server'
 import mockFields from './mockFields'
 import randomField from './maps/randomField'
+import ratRun from './maps/ratRun'
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params
+  const rats = /^rats-(\d{1,10})-([1-9]|10)$/.exec(id)
+  if (rats) return NextResponse.json(ratRun(id, Number(rats[1]), Number(rats[2])))
   const layout = /^random-(\d{1,10})-([1-9]|1\d|20)$/.exec(id)
   if (layout) {
     return NextResponse.json(randomField(id, Number(layout[1]), Number(layout[2])))
