@@ -57,7 +57,7 @@ const mockItems: Record<string, ItemData> = {
     name: 'map',
     displayName: 'Мапа',
     description:
-      'На старі мапі показані таємні шляхи: один стрибок — і будь-які перешкоди залишаться позаду.',
+      'На старій мапі показані таємні шляхи: один стрибок — і будь-які перешкоди залишаться позаду.',
     image: '/assets/Items/Images/MapTreasure/default.png',
     type: 'map',
     stats: {
@@ -94,7 +94,7 @@ const mockItems: Record<string, ItemData> = {
   },
   LegsArmorT1: {
     name: 'LegsArmorT1',
-    displayName: 'Диряві чоботи',
+    displayName: 'Діряві чоботи',
     description: 'Краще, ніж ходити босим.',
     image: '/assets/Items/Images/LegsArmorT1/default.png',
     type: 'armor',
