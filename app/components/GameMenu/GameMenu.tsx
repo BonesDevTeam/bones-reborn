@@ -60,7 +60,7 @@ export default function GameMenu({
   const setSetting = rats ? setNestCount : setTurns
   const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів до катаклізму'
   const layoutId = rats
-    ? `${narrows ? 'narrows' : 'rats'}-${layoutSeed}-${Math.max(1, Math.min(10, Math.floor(Number(nestCount)) || 1))}`
+    ? (narrows ? 'narrows' : 'rats')
     : fieldId === 'random'
     ? `random-${layoutSeed}-${Math.max(1, Math.min(20, Math.floor(numericBotCount) || 1))}`
     : fieldId
@@ -131,7 +131,9 @@ export default function GameMenu({
     }
     onStart({
       mode,
-      fieldId: layoutId,
+      fieldId: rats
+        ? `${layoutId}-${crypto.getRandomValues(new Uint32Array(1))[0]}-${Number(nestCount)}`
+        : layoutId,
       botCount: Number(botCount),
       turnsBeforeCataclysm: Number(turns),
       playerNames: playerNames.map((name) => {
@@ -162,10 +164,7 @@ export default function GameMenu({
           <button
             type="button"
             className="game-menu-mode game-menu-rats"
-            onClick={() => {
-              setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])
-              setMode('rats')
-            }}
+            onClick={() => setMode('rats')}
           >
             <span>Щурячий забіг</span>
           </button>
@@ -196,11 +195,6 @@ export default function GameMenu({
                 <span aria-hidden="true">→</span>
               </button>
             </div>
-            {rats && (
-              <button type="button" className="game-menu-arrow-button" style={{ justifySelf: 'center' }}
-                aria-label="Змінити розташування гнізд"
-                onClick={() => setLayoutSeed(crypto.getRandomValues(new Uint32Array(1))[0])}>↻</button>
-            )}
           </div>
           <div className="game-menu-settings">
             <label>

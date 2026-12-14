@@ -34,8 +34,8 @@ export default class RatsNest extends StaticObject {
   }
 
   static spawn(game: GameState) {
-    if (game.stolenChests == null || !game.fieldSize) return
-    // The round counter has already advanced at this point.
+    if (!game.fieldSize || !game.statics.some(s => s.data.type === 'ratsNest')) return
+    // Round zero is the initial wave on boarding maps with nests.
     const round = game.turnNumber - 1
     const occupied = new Set(game.statics.map(s => cellKey(s.position)))
     for (const p of game.players) {

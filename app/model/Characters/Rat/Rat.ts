@@ -87,9 +87,9 @@ function setCargo(slot: PlayerSlot, carriers?: number[]) {
 }
 
 export function escapeWithChest(state: GameState, slot: PlayerSlot) {
-  if (!slot.rat?.carriers || slot.data.lives <= 0 || state.stolenChests == null ||
+  if (!slot.rat?.carriers || slot.data.lives <= 0 ||
     !Stairs.isActive(state, slot.position)) return
-  state.stolenChests++
+  if (state.stolenChests != null) state.stolenChests++
   setCargo(slot)
   // Preserve slot indices without recording a combat death.
   slot.data.lives = 0
@@ -97,7 +97,7 @@ export function escapeWithChest(state: GameState, slot: PlayerSlot) {
 
 export function interactRat(state: GameState, action: Exclude<RatAction, { kind: 'move' | 'wait' }>) {
   const slot = state.players[state.currentPlayerIndex]
-  if (!slot.rat || state.stolenChests == null || !slot.data.currentMovePoints) return
+  if (!slot.rat || !slot.data.currentMovePoints) return
   slot.data.currentMovePoints--
   switch (action.kind) {
     case 'pickup':

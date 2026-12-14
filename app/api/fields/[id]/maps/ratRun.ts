@@ -5,7 +5,7 @@ const possibleItems = Object.values(mockItems)
   .filter(item => item.stats.chargesPerGame !== undefined)
   .map(item => item.name)
 
-export default function ratRun(id: string, seed: number, nests: number): FieldConfig {
+export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
   const columns = 30
   const rows = 20
   const cells: FieldCell[] = []
@@ -15,28 +15,26 @@ export default function ratRun(id: string, seed: number, nests: number): FieldCo
     cells.push({ x, y, objects: [object] })
   }
 
-  const nestSites: number[] = []
-  if (id.startsWith('narrows-')) {
-    // Mirror the northwest quarter. N marks a side bay off the main route.
+  if (id === 'narrows' || id.startsWith('narrows-')) {
+    // Mirror the northwest quarter.
     const quarter = [
-      '.....#...N...#.',
+      '.....#.......#.',
       '.S.#.#.#####.#.',
       '.###...#...#...',
-      '...P.#.#.N.###.',
+      '...P.#.#...###.',
       '##.###.###...#.',
-      'N..#.....#.C.#.',
+      '...#.....#.C.#.',
       '##.#.###.#####.',
       '...#...#.......',
       '.#####.#.##b##.',
-      '...N...#...C...',
+      '.......#...C...',
     ]
     quarter.forEach((row, y) => [...row].forEach((tile, x) => {
       if (tile === '.') return
       const right = columns - 1 - x
       const bottom = rows - 1 - y
       for (const [cx, cy] of [[x, y], [right, bottom], [right, y], [x, bottom]]) {
-        if (tile === 'N') nestSites.push(cy * columns + cx)
-        else if (tile === 'P') place(cx, cy, { kind: 'playerSpawn', name: 'sailor' })
+        if (tile === 'P') place(cx, cy, { kind: 'playerSpawn', name: 'sailor' })
         else if (tile === 'C') place(cx, cy, {
           kind: 'static', name: 'chest',
           chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
@@ -73,8 +71,7 @@ export default function ratRun(id: string, seed: number, nests: number): FieldCo
     }
   }
 
-  // Keep the preview and the match identical, including nest locations.
-  const pool = nestSites.length ? nestSites : Array.from({ length: columns * rows }, (_, i) => i)
+  const pool = Array.from({ length: columns * rows }, (_, i) => i)
     .filter(i => !occupied.has(i))
   for (let i = 0; i < nests; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0

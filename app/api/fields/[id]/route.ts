@@ -8,6 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params
+  if (id === 'rats' || id === 'narrows') return NextResponse.json(ratRun(id))
   const rats = /^(?:rats|narrows)-(\d{1,10})-([1-9]|10)$/.exec(id)
   if (rats) return NextResponse.json(ratRun(id, Number(rats[1]), Number(rats[2])))
   const layout = /^random-(\d{1,10})-([1-9]|1\d|20)$/.exec(id)

@@ -1249,7 +1249,7 @@ export default function GameField({
                     spawn.kind === 'aiSpawn' && botSpawns.includes(spawn),
                 ),
               ]
-          dispatch(setStatics(statics))
+          dispatch(setStatics({ statics, ratRun: mode === 'rats' }))
           dispatch(
             setPlayers(
               spawns.map(({ name, position, kind }) => {

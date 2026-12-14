@@ -615,7 +615,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
     state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
     dryOilPatches(state)
-    if (state.stolenChests != null) RatsNest.spawn(state)
+    RatsNest.spawn(state)
   }
   state.currentPlayerIndex = nextIndex
   const slot = state.players[state.currentPlayerIndex]
@@ -672,6 +672,7 @@ const gameSlice = createSlice({
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
       state.turnNumber = 1
+      if (state.stolenChests == null) RatsNest.spawn(state)
       state.pendingCores = 0
       state.itemsUsed = {}
       state.fatalities = []
@@ -679,10 +680,11 @@ const gameSlice = createSlice({
       applyFireDamage(state)
       endTurnIfCurrentPlayerUnavailable(state)
     },
-    setStatics(state, action: PayloadAction<StaticSlot[]>) {
-      state.stolenChests = action.payload.some(s => s.data.type === 'ratsNest') ? 0 : null
-      state.initialStationCount = PowerStation.countWorking(action.payload)
-      state.statics = resolveFireLayers(action.payload)
+    setStatics(state, action: PayloadAction<{ statics: StaticSlot[]; ratRun: boolean }>) {
+      const { statics, ratRun } = action.payload
+      state.stolenChests = ratRun ? 0 : null
+      state.initialStationCount = PowerStation.countWorking(statics)
+      state.statics = resolveFireLayers(statics)
     },
     setTurnsBeforeCataclysm(state, action: PayloadAction<number>) {
       state.turnsBeforeCataclysm = action.payload
