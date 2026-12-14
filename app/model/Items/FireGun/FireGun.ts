@@ -23,6 +23,9 @@ export default class FireGun extends StaticInstaller {
         const y = origin.y + direction.y * step
         if (x < 0 || y < 0 || x >= size.columns || y >= size.rows) break
         end = { x, y }
+        if (state.players.some(({ position, data, isRespawning }) =>
+          data.lives > 0 && !isRespawning && position.x === x && position.y === y,
+        )) break
         if (state.statics.some(({ position, data }) =>
           position.x === x && position.y === y && !createStaticFromJSON(data).isPassable,
         )) break

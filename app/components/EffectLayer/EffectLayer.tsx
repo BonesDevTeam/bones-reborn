@@ -98,10 +98,13 @@ export default function EffectLayer({
     const reactionPoints = reactionCenters ?? [to]
     const events = effect.events ?? []
     const eventImages = new Map<string, HTMLImageElement>()
-    const pendingImages = [...new Set(events.flatMap((event) => [
+    const impactHits = effect.impactHits ?? []
+    const imageSources = new Set(events.flatMap((event) => [
       ...(event.reaction ? [event.reaction.image] : []),
       ...(event.hitBodyPart ? [BODY_PART_ICONS[event.hitBodyPart]] : []),
-    ]))].map(async (src) => eventImages.set(src, await loadImage(src)))
+    ]))
+    for (const { part } of impactHits) imageSources.add(BODY_PART_ICONS[part])
+    const pendingImages = [...imageSources].map(async (src) => eventImages.set(src, await loadImage(src)))
     let nextEvent = 0
     const applyThrough = (elapsed: number) => {
       while (nextEvent < events.length && events[nextEvent].at <= elapsed) {
@@ -122,6 +125,9 @@ export default function EffectLayer({
         image: eventImages.get(BODY_PART_ICONS[event.hitBodyPart])!,
       }] : [])
       if (hitIconImage) badges.push({ at: bulletTime, position: to, image: hitIconImage })
+      for (const { position, part } of impactHits) {
+        badges.push({ at: bulletTime, position, image: eventImages.get(BODY_PART_ICONS[part])! })
+      }
       const endTime = Math.max(bulletTime + reactionTime, ...badges.map(({ at }) => at + hitIconDuration))
       let hasImpacted = false
 

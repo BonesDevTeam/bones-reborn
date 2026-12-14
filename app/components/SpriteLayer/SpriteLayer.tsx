@@ -292,10 +292,10 @@ export default function SpriteLayer({
         }
       })
 
-      spritesRef.current.forEach(({ position, target }) => {
+      spritesRef.current.forEach(({ position, target, placementMarker }) => {
         const x = geometry.gridX + position.x * geometry.cellSize
         const y = geometry.gridY + position.y * geometry.cellSize
-        if (target) drawTarget(context, x, y, geometry.cellSize)
+        if (target && !placementMarker) drawTarget(context, x, y, geometry.cellSize)
       })
 
       // Draw labels last so neighbouring sprites never cover them.

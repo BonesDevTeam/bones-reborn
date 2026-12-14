@@ -284,7 +284,8 @@ export default function GameField({
       }
     })
     if (activeItem instanceof RocketLauncher) {
-      return [...sprites, ...targets.map(({ position }) => ({ position, placementMarker: true }))]
+      return [...sprites, ...targets.filter(({ kind }) => kind === 'static')
+        .map(({ position }) => ({ position, target: {} }))]
     }
     if (activeItem?.type === 'hammer') {
       return [
@@ -312,10 +313,9 @@ export default function GameField({
 
     return [
       ...sprites,
-      ...getStaticInstallerPlacementTargets(game).map((position) => ({
-        position,
-        placementMarker: true,
-      })),
+      ...getStaticInstallerPlacementTargets(game).map((position) =>
+        activeItem.stats.playerDamage ? { position, target: {} } : { position, placementMarker: true },
+      ),
     ]
   }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, canAct])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
@@ -671,15 +671,17 @@ export default function GameField({
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     if (!(item instanceof Weapon)) return
     if (item instanceof RocketLauncher) {
+      const rocketHits = item.rollHits(game, target.position)
       dispatch(setBusy(true))
       setEffect({
+        impactHits: rocketHits,
         from: slot.position,
         to: target.position,
         arcHeight: 1.5,
         bullet: item.bullet,
         reaction: item.reactions.static,
         onImpact: () => dispatch(applyShot({
-          target: target.position, kind: 'static', damage: 0, explosionSeed: Math.random(),
+          target: target.position, kind: 'static', damage: 0, explosionSeed: Math.random(), rocketHits,
         })),
         onDone: () => {
           setEffect(null)

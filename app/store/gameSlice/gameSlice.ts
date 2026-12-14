@@ -12,7 +12,7 @@ import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import Hammer from '../../model/Items/Hammer/Hammer'
 import RazeGun, { type RocketEvent } from '../../model/Items/RazeGun/RazeGun'
-import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
+import RocketLauncher, { type RocketHit } from '../../model/Items/RocketLauncher/RocketLauncher'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import damagePlayer from '../../model/Characters/Player/damagePlayer'
@@ -1115,6 +1115,7 @@ const gameSlice = createSlice({
         healedBodyPart?: BodyPart | null
         buildTemplate?: StaticData
         explosionSeed?: number
+        rocketHits?: RocketHit[]
       }>,
     ) {
       const slot = state.players[state.currentPlayerIndex]
@@ -1154,7 +1155,7 @@ const gameSlice = createSlice({
       const { target, damage, bodyPart } = action.payload
       if (item instanceof RazeGun) return
       if (item instanceof RocketLauncher) {
-        item.explode(state, target, createSeededRandom(action.payload.explosionSeed ?? 0))
+        item.explode(state, target, createSeededRandom(action.payload.explosionSeed ?? 0), action.payload.rocketHits)
         return
       }
       if (item instanceof Hammer && action.payload.kind === 'static') return

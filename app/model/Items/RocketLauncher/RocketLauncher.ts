@@ -2,11 +2,14 @@ import RangedWeapon from '../RangedWeapon/RangedWeapon'
 import type { ItemTargetingContext, ShotTarget } from '../Item/types'
 import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
+import type { BodyPart } from '../../Characters/Player/types'
 import damagePlayer from '../../Characters/Player/damagePlayer'
 import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
 import { rollBodyPartByWeight } from '../Weapon/bodyPartRoll'
 
 const splashWeights = { head: 0, body: 3, arms: 3, legs: 2 }
+
+export type RocketHit = { index: number; position: Point; part: BodyPart }
 
 export default class RocketLauncher extends RangedWeapon {
   readonly type = 'rocketLauncher'
@@ -32,23 +35,32 @@ export default class RocketLauncher extends RangedWeapon {
     })
   }
 
-  explode(state: GameState, center: Point, random: () => number) {
-    const inBlast = (point: Point) =>
-      Math.abs(point.x - center.x) <= this.blastRadius &&
+  private inBlast(point: Point, center: Point) {
+    return Math.abs(point.x - center.x) <= this.blastRadius &&
       Math.abs(point.y - center.y) <= this.blastRadius
+  }
 
+  rollHits(state: GameState, center: Point, random = Math.random) {
+    const hits: RocketHit[] = []
     state.players.forEach((slot, index) => {
-      if (!inBlast(slot.position) || slot.isRespawning || slot.data.lives <= 0) return
+      if (!this.inBlast(slot.position, center) || slot.isRespawning || slot.data.lives <= 0) return
       const direct = slot.position.x === center.x && slot.position.y === center.y
       const part = rollBodyPartByWeight(direct ? this.stats.bodyPartWeights : splashWeights, random)
-      if (part) damagePlayer(state, index, part, this.stats.playerDamage, state.currentPlayerIndex)
+      if (part) hits.push({ index, position: slot.position, part })
     })
+    return hits
+  }
+
+  explode(state: GameState, center: Point, random: () => number, hits = this.rollHits(state, center, random)) {
+    for (const { index, part } of hits) {
+      damagePlayer(state, index, part, this.stats.playerDamage, state.currentPlayerIndex)
+    }
 
     state.statics = state.statics.filter(({ position, data }) =>
-      !inBlast(position) || data.currentHp !== 0 || data.type === 'mine' || data.type === 'core',
+      !this.inBlast(position, center) || data.currentHp !== 0 || data.type === 'mine' || data.type === 'core',
     )
     for (const slot of state.statics) {
-      if (!inBlast(slot.position) || !slot.data.currentHp) continue
+      if (!this.inBlast(slot.position, center) || !slot.data.currentHp) continue
       const object = createStaticFromJSON(slot.data)
       const diagonal = slot.position.x !== center.x && slot.position.y !== center.y
       const damage = this.rollDamage(random)
