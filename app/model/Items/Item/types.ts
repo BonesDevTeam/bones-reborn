@@ -3,6 +3,7 @@ import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
 
 export type ItemType =
+  | 'rocketLauncher'
   | 'hammer'
   | 'fireGun'
   | 'matches'
@@ -103,6 +104,7 @@ export interface ItemTargetingContext {
     position: Point
     blocksShots: boolean
     isFire?: boolean
+    currentHp?: number
   }[]
 }
 

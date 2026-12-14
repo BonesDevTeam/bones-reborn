@@ -6,6 +6,15 @@ import { rollBodyPartByWeight } from '../../Items/Weapon/bodyPartRoll'
 import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
 
 export default class Mine extends StaticObject {
+  static activeAt(statics: import('../StaticObject/types').StaticSlot[], center: Point) {
+    for (let i = statics.length - 1; i >= 0; i--) {
+      const slot = statics[i]
+      if (slot.position.x !== center.x || slot.position.y !== center.y) continue
+      if (slot.data.type === 'oil') return
+      if (slot.data.type === 'mine') return slot
+    }
+  }
+
   static readonly BLAST_RADIUS = 1
   static readonly PLAYER_DAMAGE = 1
   static readonly STATIC_DAMAGE = 20

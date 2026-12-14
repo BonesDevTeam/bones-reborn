@@ -2,6 +2,24 @@ import type { ItemData } from '../../../model/Items/Item/types'
 import { mockBullets, mockReactions } from '../../animations/mockAnimations'
 
 const mockItems: Record<string, ItemData> = {
+  rocketLauncher: {
+    name: 'rocketLauncher',
+    displayName: 'Ракетниця «Дробарка»',
+    description: 'Її снаряд трощить все на своєму шляху. А хто вціліє, той полетить слідом!',
+    image: '/assets/Items/Images/RocketLauncher/default.png',
+    type: 'rocketLauncher',
+    stats: {
+      radius: 10, useCost: 12, maxCharges: 2,
+      minDamage: 0, maxDamage: 90, playerDamage: 1,
+      bodyPartWeights: { head: 1, body: 3, legs: 1, arms: 1 },
+    },
+    bullet: mockBullets.razeRocket,
+    reactions: {
+      static: { ...mockReactions.explosion, splashRange: 0.35 },
+      player: mockReactions.blood,
+      miss: mockReactions.airPoof,
+    },
+  },
   hammer: {
     name: 'hammer',
     displayName: 'Молоток',

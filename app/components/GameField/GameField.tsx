@@ -11,6 +11,7 @@ import FireGun from '../../model/Items/FireGun/FireGun'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Weapon from '../../model/Items/Weapon/Weapon'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
+import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Player from '../../model/Characters/Player/Player'
 import type { PlayerApiData } from '../../model/Characters/Player/types'
@@ -33,6 +34,8 @@ import {
   landVolley,
   activateStairs,
   applyShot,
+  rocketEvent,
+  finishRocket,
   clearExplosionEffect,
   clearMovementRestorationEffect,
   clearOilStepEffect,
@@ -273,7 +276,8 @@ export default function GameField({
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target:
           target?.kind === 'static' && !target.work && slot.data.type !== 'oil'
-            ? { label: `${target.minDamage}–${target.maxDamage}` }
+            ? { label: target.minDamage === target.maxDamage
+                ? String(target.maxDamage) : `${target.minDamage}–${target.maxDamage}` }
             : undefined,
       }
     })
@@ -661,6 +665,30 @@ export default function GameField({
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     if (!(item instanceof Weapon)) return
+    if (item instanceof RocketLauncher) {
+      const { end, events } = item.plan(game, target.position)
+      dispatch(setBusy(true))
+      dispatch(applyShot({ target: target.position, kind: target.kind, damage: 0 }))
+      setEffect({
+        from: slot.position,
+        to: end,
+        bullet: item.bullet,
+        reaction: item.reactions.player,
+        reactionCenters: [],
+        events: events.map((event) => ({
+          at: event.at,
+          position: event.position,
+          reaction: event.kind === 'push' ? undefined : item.reactions[event.kind],
+          apply: () => dispatch(rocketEvent(event)),
+        })),
+        onImpact: () => {},
+        onDone: () => {
+          setEffect(null)
+          dispatch(finishRocket(Math.random()))
+        },
+      })
+      return
+    }
     const buildTemplate = target.work === 'boards' || target.work === 'box'
       ? staticTemplates[target.work] : undefined
     const distance =

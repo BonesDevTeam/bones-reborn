@@ -1,6 +1,14 @@
 import type { PlayerApiData } from '../../../../model/Characters/Player/types'
 
 const mockPlayers: Record<string, PlayerApiData> = {
+  gunner: {
+    name: 'gunner',
+    displayName: 'Канонір',
+    description: 'Корабельний артилерист. Перед його "Дробакою" точно не встоїш на місці.',
+    image: '/assets/Characters/Images/player/gunnerDefault.png',
+    stats: { movePoints: 16 },
+    startingInventory: ['rocketLauncher'],
+  },
   pyromaniac: {
     name: 'pyromaniac',
     displayName: 'Піроман',

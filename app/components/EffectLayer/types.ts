@@ -4,6 +4,12 @@ import type { FieldConfig } from '../../model/Field/types'
 import type { Point, View } from '../../shared/types'
 
 export interface ShotEffect {
+  events?: {
+    at: number
+    position: Point
+    reaction?: ReactionConfig
+    apply: () => void
+  }[]
   from: Point
   to: Point
   flightPath?: Point[]

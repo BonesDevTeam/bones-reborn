@@ -96,6 +96,17 @@ export default function EffectLayer({
       ? loadImage(BODY_PART_ICONS[hitBodyPart])
       : Promise.resolve(null)
     const reactionPoints = reactionCenters ?? [to]
+    const events = effect.events ?? []
+    const eventImages = new Map<string, HTMLImageElement>()
+    const pendingImages = [...new Set(events.flatMap((event) =>
+      event.reaction ? [event.reaction.image] : [],
+    ))].map(async (src) => eventImages.set(src, await loadImage(src)))
+    let nextEvent = 0
+    const applyThrough = (elapsed: number) => {
+      while (nextEvent < events.length && events[nextEvent].at <= elapsed) {
+        events[nextEvent++].apply()
+      }
+    }
 
     const run = (
       bulletImage: HTMLImageElement | null,
@@ -118,6 +129,23 @@ export default function EffectLayer({
         })
         const finish = center(to)
         const reactionFinishes = reactionPoints.map(center)
+        applyThrough(elapsed)
+        for (const event of events) {
+          const animation = event.reaction
+          if (!animation || elapsed < event.at) continue
+          const frame = Math.floor((elapsed - event.at) / animation.timeForFrame)
+          if (frame >= animation.frames) continue
+          const image = eventImages.get(animation.image)!
+          const width = image.naturalWidth / animation.frames
+          const size = geometry.cellSize * (1 + 2 * animation.splashRange)
+          const point = center(event.position)
+          context.save()
+          context.translate(point.x, point.y)
+          if (isRotatedRef.current) context.rotate(-Math.PI / 2)
+          context.drawImage(image, frame * width, 0, width, image.naturalHeight,
+            -size / 2, -size / 2, size, size)
+          context.restore()
+        }
 
         if (bullet && bulletImage && elapsed < bulletTime) {
           const progress = elapsed / bulletTime
@@ -272,6 +300,7 @@ export default function EffectLayer({
       bullet ? loadImage(bullet.image) : Promise.resolve(null),
       loadImage(reaction.image),
       hitBodyPartImage,
+      Promise.all(pendingImages),
     ])
       .then(([bulletImage, reactionImage, hitIconImage]) => {
         if (!isCancelled) run(bulletImage, reactionImage, hitIconImage)
@@ -279,6 +308,7 @@ export default function EffectLayer({
       .catch(() => {
         // Without sprites the shot still lands, just without animation.
         if (isCancelled) return
+        applyThrough(Infinity)
         effect.onImpact()
         effect.onDone()
       })

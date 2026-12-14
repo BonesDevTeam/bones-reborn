@@ -138,7 +138,13 @@ export default function ItemInfo({
             <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
           </>
         )}
-        {hasDamageRange && item.type !== 'hammer' && (
+        {item.type === 'rocketLauncher' && (
+          <>
+            <div><dt>Пробиття</dt><dd>До 10 клітинок по прямій</dd></div>
+            <div><dt>Відштовхування</dt><dd>До 2 клітинок</dd></div>
+          </>
+        )}
+        {hasDamageRange && item.type !== 'hammer' && item.type !== 'rocketLauncher' && (
           <div>
             <dt>Шкода об'єктам</dt>
             <dd>{stats?.minDamage}–{stats?.maxDamage}</dd>

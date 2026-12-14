@@ -11,6 +11,7 @@ import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import Hammer from '../../model/Items/Hammer/Hammer'
+import RocketLauncher, { type RocketEvent } from '../../model/Items/RocketLauncher/RocketLauncher'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
 import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Player'
 import damagePlayer from '../../model/Characters/Player/damagePlayer'
@@ -484,18 +485,7 @@ function detonateMineAt(
   center: Point,
   random: () => number,
 ): void {
-  // Only oil above the mine prevents a step from triggering it.
-  let triggersMine = false
-  for (let i = state.statics.length - 1; i >= 0; i--) {
-    const { data, position } = state.statics[i]
-    if (!isSameCell(position, center)) continue
-    if (data.type === 'oil') break
-    if (data.type === 'mine') {
-      triggersMine = true
-      break
-    }
-  }
-  if (triggersMine) detonateExplosives(state, [center], random)
+  if (Mine.activeAt(state.statics, center)) detonateExplosives(state, [center], random)
   else endTurnIfCurrentPlayerUnavailable(state)
 }
 
@@ -566,6 +556,7 @@ export function getShotTargets(
     })),
     statics: state.statics.map((object) => ({
       position: object.position,
+      currentHp: object.data.currentHp,
       blocksShots: createStaticFromJSON(object.data).blocksShots,
       isFire: object.data.type === 'fire',
     })),
@@ -1098,7 +1089,20 @@ const gameSlice = createSlice({
     clearFireStepEffect(state) {
       state.fireStepEffect = null
     },
-    // Applied on impact, including misses, so every shot spends its cost and charge.
+    rocketEvent(state, action: PayloadAction<RocketEvent>) {
+      if (state.isBusy) RocketLauncher.applyEvent(state, action.payload)
+    },
+    finishRocket(state, action: PayloadAction<number>) {
+      const centers = state.statics.filter(({ data }) =>
+        (data.type === 'mine' || data.type === 'core') && data.currentHp === 0,
+      ).map(({ position }) => position)
+      if (centers.length) detonateExplosives(state, centers, createSeededRandom(action.payload))
+      else {
+        state.isBusy = false
+        endTurnIfCurrentPlayerUnavailable(state)
+      }
+    },
+    // Every shot spends its cost and charge once, including misses.
     applyShot(
       state,
       action: PayloadAction<{
@@ -1145,6 +1149,7 @@ const gameSlice = createSlice({
       }
 
       const { target, damage, bodyPart } = action.payload
+      if (item instanceof RocketLauncher) return
       if (item instanceof Hammer && action.payload.kind === 'static') return
       if (action.payload.kind === 'player') {
         const victimIndex = state.players.findIndex(
@@ -1268,6 +1273,8 @@ export const {
   openChest,
   equipArmor,
   applyShot,
+  rocketEvent,
+  finishRocket,
   useHealingItem,
   useMovementRestorer,
   endTurn,
