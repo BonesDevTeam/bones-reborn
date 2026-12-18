@@ -12,6 +12,8 @@ export interface SpriteTeleportAnimation {
 }
 
 export interface Sprite {
+  water?: Record<string, string>
+  turns?: number
   powerStation?: boolean
   fire?: number
   src?: string

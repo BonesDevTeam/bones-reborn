@@ -38,6 +38,8 @@ import {
   applyShot,
   rocketEvent,
   finishImpact,
+  floodTile,
+  finishFlood,
   clearExplosionEffect,
   clearMovementRestorationEffect,
   clearOilStepEffect,
@@ -234,7 +236,15 @@ export default function GameField({
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
   const result = getGameResult(game)
   const workingStations = PowerStation.countWorking(game.statics)
-  const canAct = !result && !isAiTurn
+  const canAct = !result && !isAiTurn && !game.flood
+  const drownRound = currentPlayerSlot?.nextDrownRound
+  useEffect(() => {
+    if (!canAct || drownRound === undefined) return
+    const warning = drownRound === game.turnNumber + 1
+      ? 'Вода підступає! Виберіться до наступного ходу, інакше почнете тонути.'
+      : 'Ви тонете! Виберіться на суху палубу.'
+    showMessage(warning, { type: 'error', duration: 3500 })
+  }, [canAct, currentIndex, drownRound, game.turnNumber])
   const livingBotCount = slots.filter(
     (slot) => slot.controller === 'ai' && slot.data.lives > 0,
   ).length
@@ -270,6 +280,7 @@ export default function GameField({
         src: staticObject instanceof RatsNest && staticObject.currentHp && RatsNest.isReady(game, slot.position)
           ? staticObject.images.full : staticObject.image,
         powerStation: staticObject.type === 'powerStation' && staticObject.state !== 'zero',
+        water: staticObject.type === 'water' ? staticObject.images : undefined,
         fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
         size: staticObject.size,
@@ -313,6 +324,7 @@ export default function GameField({
           placementMarker: true,
           target: {
             label: work === 'boards' ? 'Дошки' : work === 'box' ? 'Ящик'
+              : work === 'patch' ? 'Залатати'
               : minDamage === maxDamage ? `+${minDamage}` : `+${minDamage}–${maxDamage}`,
           },
         })),
@@ -702,7 +714,7 @@ export default function GameField({
       setEffect({
         from: slot.position,
         to: target.position,
-        reaction: mockReactions.airPoof,
+        reaction: item.reactions![target.kind],
         onImpact: () => dispatch(applyShot({ target: target.position, kind: target.kind, damage: 0 })),
         onDone: () => {
           setEffect(null)
@@ -802,14 +814,52 @@ export default function GameField({
 
   const gameRef = useRef(game)
   gameRef.current = game
-  const announced = useRef(false)
-  useEffect(() => {
-    if (mode === 'rats' || game.turnNumber <= game.turnsBeforeCataclysm || announced.current || result) return
-    announced.current = true
-    showMessage('Катаклізм! З туману виринув чорний фрегат. Гармати вже б’ють по палубі! Залпи стають все щільнішими!', {
-      duration: 6500,
+  const holes = game.flood?.holes
+  const paths = game.flood?.paths
+  const floodEffect = useMemo<ShotEffect | null>(() => {
+    if (!holes?.length || !paths) return null
+    const events: NonNullable<ShotEffect['events']> = []
+    const bubbles = new Set<string>()
+    paths.forEach((path, index) => {
+      const interval = 300 * Math.min(1, 8 / path.length)
+      for (let i = 1; i < path.length; i++) {
+        const position = path[i]
+        const at = 780 + (i - 1) * interval
+        const last = i === path.length - 1
+        const key = `${position.x},${position.y},${at}`
+        if (!last && bubbles.has(key)) continue
+        bubbles.add(key)
+        events.push({
+          at, position, reaction: mockReactions.waterBubble,
+          apply: last ? () => dispatch(floodTile(index)) : undefined,
+        })
+      }
     })
-  }, [mode, game.turnNumber, game.turnsBeforeCataclysm, result])
+    return {
+      from: holes[0], to: holes[0],
+      reaction: mockReactions.holeWater,
+      reactionCenters: holes,
+      events: events.sort((a, b) => a.at - b.at),
+      onImpact: () => {},
+      onDone: () => dispatch(finishFlood(Math.random())),
+    }
+  }, [holes, paths, dispatch])
+  const announced = useRef(0)
+  const disasters = game.cataclysms
+  useEffect(() => {
+    const latest = disasters[disasters.length - 1]
+    if (!latest || latest.round === announced.current || result) return
+    announced.current = latest.round
+    const count = disasters.filter(event => event.kind === latest.kind).length
+    const message = latest.kind === 'reef'
+      ? count === 1
+        ? 'Рифи! Кіль зі скреготом налетів на скелі. Крізь пробоїну в трюм ринула вода!'
+        : 'Знову рифи! Днище тріснуло ще в одному місці. Вода прибуває!'
+      : count === 1
+        ? 'З туману виринув чорний фрегат. Ядро летить просто на палубу! Пригніться!'
+        : `Ще один фрегат зайшов нам за корму! Пригніться, матроси! Ворожих кораблів уже ${count}!`
+    showMessage(message, { duration: 6500 })
+  }, [disasters, result])
 
   useEffect(() => {
     const data = staticTemplates.core
@@ -1218,7 +1268,7 @@ export default function GameField({
               (item): item is StaticInstaller =>
                 item instanceof StaticInstaller,
             )
-          const templates: StaticType[] = ['core']
+          const templates: StaticType[] = ['core', 'water', 'waterHole']
           if (itemDefs.has('hammer')) templates.push('boards', 'box')
           const installerStaticDefs = await loadUnique<StaticApiData>(
             [...templates.map((name) => ({ name })), ...installers.map(({ staticName }) => ({ name: staticName }))],
@@ -1271,7 +1321,13 @@ export default function GameField({
                     spawn.kind === 'aiSpawn' && botSpawns.includes(spawn),
                 ),
               ]
-          dispatch(setStatics({ statics, ratRun: mode === 'rats' }))
+          dispatch(setStatics({
+            statics, ratRun: mode === 'rats',
+            waterTemplates: {
+              water: loadedStaticTemplates.water!,
+              waterHole: loadedStaticTemplates.waterHole!,
+            },
+          }))
           dispatch(
             setPlayers(
               spawns.map(({ name, position, kind }) => {
@@ -1398,6 +1454,9 @@ export default function GameField({
               effect={effect}
               isRotated={isRotated}
             />
+            {floodEffect && (
+              <EffectLayer config={config} view={view} effect={floodEffect} isRotated={isRotated} />
+            )}
             {fireStep && (
               <EffectLayer
                 config={config}

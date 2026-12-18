@@ -1,6 +1,44 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  water: {
+    name: 'water',
+    displayName: 'Морська вода',
+    type: 'water',
+    description: 'Чому на палубі мокро?',
+    images: {
+      solo: '/assets/Statics/Images/water/solo.png',
+      ledge: '/assets/Statics/Images/water/ledge.png',
+      straight: '/assets/Statics/Images/water/straight.png',
+      cornerBorder: '/assets/Statics/Images/water/cornerBorder.png',
+      corner: '/assets/Statics/Images/water/corner.png',
+      edgeBorderLR: '/assets/Statics/Images/water/edgeBorderLR.png',
+      edgeBorderR: '/assets/Statics/Images/water/edgeBorderR.png',
+      edgeBorderL: '/assets/Statics/Images/water/edgeBorderL.png',
+      edge: '/assets/Statics/Images/water/edge.png',
+      cross: '/assets/Statics/Images/water/cross.png',
+      tripleBorder: '/assets/Statics/Images/water/tripleBorder.png',
+      diagonalBorder: '/assets/Statics/Images/water/diagonalBorder.png',
+      doubleBorder: '/assets/Statics/Images/water/doubleBorder.png',
+      border: '/assets/Statics/Images/water/border.png',
+      overall: '/assets/Statics/Images/water/overall.png',
+    },
+    size: 1.02,
+    stats: { movementPenalty: 0 },
+  },
+  waterHole: {
+    name: 'waterHole',
+    displayName: 'Пробоїна',
+    type: 'waterHole',
+    description: 'Якщо її не залатати, корабель піде на дно.',
+    images: {
+      empty: '/assets/Statics/Images/waterHole/emptyHole.png',
+      little: '/assets/Statics/Images/waterHole/littleFilledHole.png',
+      half: '/assets/Statics/Images/waterHole/halfFilledHole.png',
+      full: '/assets/Statics/Images/waterHole/fullFilledHole.png',
+    },
+    stats: { movementPenalty: 0 },
+  },
   ratsNest: {
     name: 'ratsNest',
     type: 'ratsNest',

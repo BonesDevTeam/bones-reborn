@@ -19,6 +19,7 @@ const MAP_OPTIONS = [
   { id: 'paw', label: 'Лапа' },
   { id: 'center', label: 'Центр' },
   { id: 'fourTides', label: 'Чотири припливи' },
+  { id: 'floodTest', label: 'Тест · Тече трюм' },
   { id: 'random', label: 'Випадкова карта' },
 ]
 
@@ -58,7 +59,7 @@ export default function GameMenu({
   const minBots = rats ? 0 : 1
   const setting = rats ? nestCount : turns
   const setSetting = rats ? setNestCount : setTurns
-  const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів до катаклізму'
+  const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів між катаклізмами'
   const layoutId = rats
     ? (narrows ? 'narrows' : 'rats')
     : fieldId === 'random'
@@ -265,7 +266,7 @@ export default function GameMenu({
             </label>
             <p>{rats
               ? 'Знищте гнізда й усіх ворогів, доки щури не винесли 5 скринь.'
-              : 'Здолайте ворожу команду й збережіть хоча б одну електростанцію, якщо вони є на карті. Коли почнеться катаклізм, палубу накриють дедалі щільніші залпи ядер.'}</p>
+              : 'Здолайте ворожу команду й збережіть хоча б одну електростанцію, якщо вони є на карті. Через кожен заданий проміжок часу по вас відкриє вогонь новий фрегат або рифи проб’ють днище. Обстріли й затоплення тривають до кінця бою.'}</p>
           </div>
           <section className="game-menu-players" aria-labelledby="team-two-title">
             <h2 id="team-two-title">Команда</h2>

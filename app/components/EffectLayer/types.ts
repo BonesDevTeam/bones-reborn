@@ -10,7 +10,7 @@ export interface ShotEffect {
     position: Point
     reaction?: ReactionConfig
     hitBodyPart?: BodyPart
-    apply: () => void
+    apply?: () => void
   }[]
   from: Point
   to: Point

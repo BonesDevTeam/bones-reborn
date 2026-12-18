@@ -44,6 +44,8 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'uk'))
 
   const total = rows.reduce((sum, row) => sum + row.count, 0)
+  const holes = game.statics.filter(({ data }) => data.type === 'waterHole').length
+  const ships = game.cataclysms.filter(event => event.kind === 'ship').length
   const best = rows[0]
   const confirming = confirmExit && !result
   const dismiss = () => confirming ? setConfirmExit(false) : onClose()
@@ -93,6 +95,12 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
             </>
           )}
         </div>
+        {game.stolenChests == null && (
+          <div className="game-stats-summary">
+            <div><strong>{holes}</strong>Відкритих пробоїн</div>
+            <div><strong>{ships}</strong>Ворожих кораблів</div>
+          </div>
+        )}
         <div className="game-stats-groups" role="group" aria-label="Учасники">
           {groups.map((label) => (
             <button key={label} type="button" aria-pressed={group === label}

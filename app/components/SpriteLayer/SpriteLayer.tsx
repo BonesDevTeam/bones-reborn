@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import getFieldGeometry from '../../lib/fieldGeometry/fieldGeometry'
 import type { SpriteLayerProps } from './types'
+import Water from '../../model/Statics/Water/Water'
 import './SpriteLayer.css'
 
 export default function SpriteLayer({
@@ -23,7 +24,12 @@ export default function SpriteLayer({
   const isRotatedRef = useRef(isRotated)
   const [error, setError] = useState('')
   viewRef.current = view
-  spritesRef.current = [...sprites].sort((first, second) => {
+  const wet = new Set(sprites.filter(s => s.water).map(({ position }) => `${position.x},${position.y}`))
+  spritesRef.current = sprites.map(sprite => {
+    if (!sprite.water) return sprite
+    const { name, turns } = Water.tile(sprite.position, wet)
+    return { ...sprite, src: sprite.water[name], turns }
+  }).sort((first, second) => {
     if (first.position.x === second.position.x && first.position.y === second.position.y) {
       if (first.placementMarker || second.placementMarker) {
         return Number(Boolean(first.placementMarker)) - Number(Boolean(second.placementMarker))
@@ -237,11 +243,12 @@ export default function SpriteLayer({
           const image = getImage(sprite.src)
           if (image.complete && image.naturalWidth && spriteSize > 0) {
             context.save()
-            if (isRotatedRef.current) {
+            const turns = sprite.turns ?? (isRotatedRef.current ? -1 : 0)
+            if (turns) {
               const centerX = cellX + geometry.cellSize / 2
               const centerY = cellY + geometry.cellSize / 2
               context.translate(centerX, centerY)
-              context.rotate(-Math.PI / 2)
+              context.rotate(turns * Math.PI / 2)
               context.translate(-centerX, -centerY)
             }
             const highlight = sprite.hostile

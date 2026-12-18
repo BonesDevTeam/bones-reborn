@@ -9,6 +9,7 @@ export interface BulletConfig {
 }
 
 export interface ReactionConfig {
+  offsetY?: number
   name: string
   // Horizontal sprite sheet with `frames` equal frames.
   image: string

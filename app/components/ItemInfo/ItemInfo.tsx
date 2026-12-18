@@ -134,6 +134,9 @@ export default function ItemInfo({
         {stats.missChance !== undefined && (
           <div><dt>Промах по персонажу</dt><dd>{Math.round(stats.missChance * 100)}%</dd></div>
         )}
+        {stats.patchesHoles && (
+          <div><dt>Латання пробоїни</dt><dd>1 удар</dd></div>
+        )}
         {stats.buildsSmallBox && (
           <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
         )}

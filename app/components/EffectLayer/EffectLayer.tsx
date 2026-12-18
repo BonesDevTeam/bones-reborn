@@ -108,7 +108,7 @@ export default function EffectLayer({
     let nextEvent = 0
     const applyThrough = (elapsed: number) => {
       while (nextEvent < events.length && events[nextEvent].at <= elapsed) {
-        events[nextEvent++].apply()
+        events[nextEvent++].apply?.()
       }
     }
 
@@ -128,7 +128,11 @@ export default function EffectLayer({
       for (const { position, part } of impactHits) {
         badges.push({ at: bulletTime, position, image: eventImages.get(BODY_PART_ICONS[part])! })
       }
-      const endTime = Math.max(bulletTime + reactionTime, ...badges.map(({ at }) => at + hitIconDuration))
+      const endTime = Math.max(
+        bulletTime + reactionTime,
+        ...badges.map(({ at }) => at + hitIconDuration),
+        ...events.map(({ at, reaction }) => at + (reaction ? reaction.frames * reaction.timeForFrame : 0)),
+      )
       let hasImpacted = false
 
       const tick = (now: number) => {
@@ -248,6 +252,7 @@ export default function EffectLayer({
               context.save()
               context.translate(reactionFinish.x, reactionFinish.y)
               if (isRotatedRef.current) context.rotate(-Math.PI / 2)
+              if (reaction.offsetY) context.translate(0, reaction.offsetY * geometry.cellSize)
               context.drawImage(
                 reactionImage,
                 frame * frameWidth,

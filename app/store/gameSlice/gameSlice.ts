@@ -1,5 +1,6 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createNextState, createSlice, type PayloadAction, type UnknownAction } from '@reduxjs/toolkit'
 import RatsNest from '../../model/Statics/RatsNest/RatsNest'
+import { planFlood, landWater, applyDrowning } from '../../model/Statics/Water/advanceWater'
 import { escapeWithChest, interactRat } from '../../model/Characters/Rat/Rat'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import HealingItem from '../../model/Items/HealingItem/HealingItem'
@@ -31,7 +32,8 @@ import type {
 } from '../../model/Statics/StaticObject/types'
 import Mine from '../../model/Statics/Mine/Mine'
 import Core from '../../model/Statics/Core/Core'
-import { DEFAULT_TURNS_BEFORE_CATACLYSM, volleySize } from '../../model/Statics/Core/bombardment'
+import { DEFAULT_TURNS_BEFORE_CATACLYSM } from '../../model/Statics/Core/bombardment'
+import { advanceCataclysms, fleetVolleySize } from '../../model/Field/cataclysms'
 import Oil from '../../model/Statics/Oil/Oil'
 import Stairs from '../../model/Statics/Stairs/Stairs'
 import advanceFire from '../../model/Statics/Fire/advanceFire'
@@ -50,6 +52,7 @@ const initialState: GameState = {
   currentPlayerIndex: 0,
   turnNumber: 1,
   turnsBeforeCataclysm: DEFAULT_TURNS_BEFORE_CATACLYSM,
+  cataclysms: [],
   pendingCores: 0,
   itemsUsed: {},
   fatalities: [],
@@ -368,13 +371,15 @@ function detonateExplosives(
   state: GameState,
   initialCenters: Point[],
   random: () => number,
+  stations: Point[] = [],
 ): void {
   const fieldSize = state.fieldSize
-  if (!fieldSize || !initialCenters.length) return
+  if (!fieldSize || (!initialCenters.length && !stations.length)) return
 
-  const pendingCenters = [...initialCenters]
+  const stationKeys = new Set(stations.map(p => `${p.x},${p.y}`))
+  const pendingCenters = [...stations, ...initialCenters]
   const queuedCenters = new Set(
-    initialCenters.map(({ x, y }) => `${x},${y}`),
+    pendingCenters.map(({ x, y }) => `${x},${y}`),
   )
   const detonatedCenters = new Set<string>()
   const blastCenters: Point[] = []
@@ -387,9 +392,10 @@ function detonateExplosives(
     const centerKey = `${blastCenter.x},${blastCenter.y}`
     if (detonatedCenters.has(centerKey)) continue
 
+    const isStation = stationKeys.has(centerKey)
     const explosiveSlot = state.statics.find(
       (slot) =>
-        (slot.data.type === 'mine' || slot.data.type === 'core') &&
+        (isStation ? slot.data.type === 'powerStation' : slot.data.type === 'mine' || slot.data.type === 'core') &&
         isSameCell(slot.position, blastCenter),
     )
     if (!explosiveSlot) continue
@@ -398,12 +404,9 @@ function detonateExplosives(
     blastCenters.push({ ...blastCenter })
     const isCore = explosiveSlot.data.type === 'core'
     includesCore ||= isCore
-    state.statics = state.statics.filter(
-      (slot) =>
-        !(
-          isSameCell(slot.position, blastCenter) &&
-          (slot.data.type === 'mine' || slot.data.type === 'core')
-        ),
+    state.statics = state.statics.filter(slot =>
+      !isSameCell(slot.position, blastCenter) ||
+      (isStation ? slot.data.type !== 'powerStation' : slot.data.type !== 'mine' && slot.data.type !== 'core'),
     )
 
     const blastCells = new Set(
@@ -432,13 +435,14 @@ function detonateExplosives(
         victimIndex,
         bodyPart,
         isCore ? Core.PLAYER_DAMAGE : Mine.PLAYER_DAMAGE,
-        explosiveSlot.ownerIndex,
+        isStation ? undefined : explosiveSlot.ownerIndex,
       )
     })
 
     state.statics.forEach((slot) => {
       if (!isInBlast(slot.position)) return
       const key = `${slot.position.x},${slot.position.y}`
+      if (slot.data.type === 'powerStation' && stationKeys.has(key)) return
       const isExplosive =
         slot.data.type === 'mine' || slot.data.type === 'core'
       if (isExplosive && (queuedCenters.has(key) || detonatedCenters.has(key))) {
@@ -516,7 +520,7 @@ function detonateTimedCores(
     slot.data.fuseTurnsRemaining = remaining - 1
   })
 
-  detonateExplosives(state, [...ignited, ...expiredCores], random)
+  detonateExplosives(state, [...ignited, ...expiredCores], random, surroundedStations(state))
 }
 
 function dryOilPatches(state: GameState): void {
@@ -617,11 +621,23 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
     state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
     dryOilPatches(state)
+    advanceCataclysms(state, random)
+    const flood = planFlood(state, random)
+    if (flood) {
+      state.flood = { ...flood, nextIndex, ignited }
+      state.isBusy = true
+      return
+    }
     RatsNest.spawn(state)
   }
+  startActivation(state, nextIndex, ignited, random)
+}
+
+function startActivation(state: GameState, nextIndex: number, ignited: Point[], random: () => number) {
   state.currentPlayerIndex = nextIndex
   const slot = state.players[state.currentPlayerIndex]
   if (slot.isRespawning) {
+    delete slot.nextDrownRound
     slot.position = { ...slot.spawnPosition }
     slot.isRespawning = false
   }
@@ -630,7 +646,8 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   player.refillItems()
   slot.data = player.toJSON()
   applyFireDamage(state)
-  state.pendingCores = state.stolenChests != null ? 0 : volleySize(state.turnNumber, state.turnsBeforeCataclysm)
+  if (!slot.isRespawning && slot.data.lives > 0) applyDrowning(state)
+  state.pendingCores = fleetVolleySize(state)
   if (state.pendingCores) state.isBusy = true
   detonateTimedCores(state, random, ignited)
   if (getGameResult(state)) {
@@ -674,6 +691,7 @@ const gameSlice = createSlice({
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
       state.turnNumber = 1
+      state.cataclysms = []
       if (state.stolenChests == null) RatsNest.spawn(state)
       state.pendingCores = 0
       state.itemsUsed = {}
@@ -682,7 +700,12 @@ const gameSlice = createSlice({
       applyFireDamage(state)
       endTurnIfCurrentPlayerUnavailable(state)
     },
-    setStatics(state, action: PayloadAction<{ statics: StaticSlot[]; ratRun: boolean }>) {
+    setStatics(state, action: PayloadAction<{
+      statics: StaticSlot[]
+      ratRun: boolean
+      waterTemplates: Record<'water' | 'waterHole', StaticData>
+    }>) {
+      state.waterTemplates = action.payload.waterTemplates
       const { statics, ratRun } = action.payload
       state.stolenChests = ratRun ? 0 : null
       state.initialStationCount = PowerStation.countWorking(statics)
@@ -1076,6 +1099,17 @@ const gameSlice = createSlice({
       state.isBusy = action.payload
       if (!state.isBusy) endTurnIfCurrentPlayerUnavailable(state)
     },
+    floodTile(state, action: PayloadAction<number>) {
+      landWater(state, action.payload)
+    },
+    finishFlood(state, action: PayloadAction<number>) {
+      if (!state.flood) return
+      const { nextIndex, ignited } = state.flood
+      delete state.flood
+      state.isBusy = false
+      RatsNest.spawn(state)
+      startActivation(state, nextIndex, ignited, createSeededRandom(action.payload))
+    },
     landVolley(state, action: PayloadAction<{
       data: StaticData
       shots: { position: Point; fuseTurnsRemaining: number }[]
@@ -1290,6 +1324,8 @@ const gameSlice = createSlice({
 })
 
 export const {
+  floodTile,
+  finishFlood,
   stompNest,
   performRatAction,
   landVolley,
@@ -1317,4 +1353,20 @@ export const {
   useMovementRestorer,
   endTurn,
 } = gameSlice.actions
-export default gameSlice.reducer
+function surroundedStations(state: GameState) {
+  if (!state.fieldSize || !state.initialStationCount) return []
+  return PowerStation.surrounded(state.statics, state.fieldSize,
+    slot => createStaticFromJSON(slot.data).isPassable)
+}
+
+// Resolve placement and repair only once their animation has released the field.
+export default function gameReducer(previous: GameState | undefined, action: UnknownAction): GameState {
+  const state = gameSlice.reducer(previous, action)
+  if (state.isBusy || !state.players.length || !state.initialStationCount ||
+    (previous?.statics === state.statics && !previous.isBusy && !setPlayers.match(action))) return state
+  const stations = surroundedStations(state)
+  if (!stations.length) return state
+  return createNextState(state, draft => {
+    detonateExplosives(draft, [], Math.random, stations)
+  })
+}

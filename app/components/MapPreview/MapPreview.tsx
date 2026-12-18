@@ -58,7 +58,8 @@ export default function MapPreview({ fieldId }: { fieldId: string }) {
           const object = createStaticFromApi(definition, chest)
           const fire = object.type === 'fire' ? fireLevel ?? 1 : undefined
           const src = fire === 3 ? definition.images.big : fire === 2 ? definition.images.mid : object.image
-          return { src, size: object.size, position, fire, powerStation: object.type === 'powerStation' }
+          const water = object.type === 'water' ? object.images : undefined
+          return { src, size: object.size, position, fire, water, powerStation: object.type === 'powerStation' }
         })
 
         if (!controller.signal.aborted) {

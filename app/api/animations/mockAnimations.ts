@@ -50,6 +50,14 @@ export const mockBullets: Record<string, BulletConfig> = {
 }
 
 export const mockReactions: Record<string, ReactionConfig> = {
+  holeWater: {
+    name: 'holeWater', image: '/assets/Animation/Reactions/Images/holeWater.png',
+    frames: 17, timeForFrame: 65, splashRange: 0.65, offsetY: -0.5,
+  },
+  waterBubble: {
+    name: 'waterBubble', image: '/assets/Animation/Reactions/Images/waterBubble.png',
+    frames: 11, timeForFrame: 45, splashRange: 0.25,
+  },
   buildingBoards: {
     name: 'buildingBoards',
     image: '/assets/Animation/Reactions/Images/buildingBoards.png',

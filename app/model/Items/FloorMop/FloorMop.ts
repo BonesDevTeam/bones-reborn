@@ -8,10 +8,6 @@ import { canPushTo, pushPlayer } from '../../Characters/Player/pushPlayer'
 export default class FloorMop extends Item {
   readonly type = 'floorMop' as const
 
-  get infoStats() {
-    return { ...this.stats, pushDistance: 1 }
-  }
-
   toJSON() {
     return { ...this.toBaseData(), type: this.type }
   }

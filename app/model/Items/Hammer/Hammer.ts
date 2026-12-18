@@ -17,6 +17,7 @@ export default class Hammer extends MeleeWeapon {
       repair: { min: minDamage, max: maxDamage },
       missChance: this.missChance,
       buildsSmallBox: true,
+      patchesHoles: true,
     }
   }
 
@@ -34,6 +35,7 @@ export default class Hammer extends MeleeWeapon {
     const stack = state.statics.filter((slot) => here(slot.position))
     const top = stack[stack.length - 1]
     if (!top) return { work: 'boards' as const }
+    if (top.data.type === 'waterHole') return { work: 'patch' as const, top }
     if (top.data.type === 'boards') return { work: 'box' as const, top }
     const { currentHp, maxHp } = top.data
     if (currentHp === undefined || maxHp === undefined || currentHp >= maxHp) return null
@@ -60,7 +62,9 @@ export default class Hammer extends MeleeWeapon {
   performWork(state: GameState, position: Point, amount: number, template?: StaticData) {
     const job = this.workAt(state, position)
     if (!job) return false
-    if (job.work === 'repair') {
+    if (job.work === 'patch') {
+      state.statics = state.statics.filter(slot => slot !== job.top)
+    } else if (job.work === 'repair') {
       job.top.data.currentHp = Math.min(job.maxHp, job.currentHp + amount)
     } else {
       if (!template || template.type !== job.work) return false

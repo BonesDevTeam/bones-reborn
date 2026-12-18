@@ -1,4 +1,6 @@
 import Box from '../Box/Box'
+import Water from '../Water/Water'
+import WaterHole from '../Water/WaterHole'
 import RatsNest from '../RatsNest/RatsNest'
 import Boards from '../Boards/Boards'
 import Barrel from '../Barrel/Barrel'
@@ -16,6 +18,10 @@ import type { ChestConfig, StaticApiData, StaticData } from './types'
 
 export function createStaticFromJSON(data: StaticData): StaticObject {
   switch (data.type) {
+    case 'water':
+      return new Water(data)
+    case 'waterHole':
+      return new WaterHole(data)
     case 'ratsNest':
       return new RatsNest(data)
     case 'box':

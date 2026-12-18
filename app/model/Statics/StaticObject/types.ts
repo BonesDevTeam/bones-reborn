@@ -1,6 +1,8 @@
 import type { Point } from '../../../shared/types'
 
 export type StaticType =
+  | 'water'
+  | 'waterHole'
   | 'ratsNest'
   | 'boards'
   | 'powerStation'
@@ -43,6 +45,8 @@ export interface StaticApiData {
 }
 
 export interface StaticData {
+  waterPool?: number
+  waterCapacity?: number
   fireLevel?: number
   unfueledRounds?: number
   name: string

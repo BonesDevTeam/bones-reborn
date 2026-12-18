@@ -41,6 +41,7 @@ export type WeaponItemType = Exclude<
 >
 
 export interface ItemStats {
+  pushDistance?: number
   cleanable?: { type: StaticType; destroyedOnly?: boolean }[]
   maxCharges: number
   // Action points spent per use.
@@ -64,9 +65,9 @@ export interface ItemInfoStats extends ItemStats {
   repair?: { min: number; max: number }
   missChance?: number
   buildsSmallBox?: boolean
+  patchesHoles?: boolean
   blastDiameter?: number
   penetrationRange?: number
-  pushDistance?: number
 }
 
 export interface ArmorItemStats extends ItemStats {
@@ -99,7 +100,7 @@ export interface ItemReactions {
 
 export interface ShotTarget {
   mopAction?: 'clean' | 'push'
-  work?: 'boards' | 'box' | 'repair'
+  work?: 'boards' | 'box' | 'repair' | 'patch'
   position: Point
   kind: 'static' | 'player'
   minDamage: number

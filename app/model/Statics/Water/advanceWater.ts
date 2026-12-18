@@ -1,0 +1,123 @@
+import type { GameState } from '../../../store/gameSlice/types'
+import type { Point } from '../../../shared/types'
+import type { StaticSlot } from '../StaticObject/types'
+import { createStaticFromJSON } from '../StaticObject/createStatic'
+import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
+import { canPushTo, pushPlayer } from '../../Characters/Player/pushPlayer'
+import damagePlayer from '../../Characters/Player/damagePlayer'
+
+const key = ({ x, y }: Point) => `${x},${y}`
+
+export function applyDrowning(state: GameState) {
+  const slot = state.players[state.currentPlayerIndex]
+  if (!state.statics.some(s => s.data.type === 'water' && key(s.position) === key(slot.position))) {
+    delete slot.nextDrownRound
+    return
+  }
+  slot.nextDrownRound ??= state.turnNumber + 1
+  if (state.turnNumber < slot.nextDrownRound) return
+  const hp = slot.data.bodyPartHp
+  const part = hp.legs > 0 ? 'legs' : hp.body > 1 ? 'body' : 'arms'
+  slot.nextDrownRound = state.turnNumber + 2
+  damagePlayer(state, state.currentPlayerIndex, part, 1)
+}
+
+export function planFlood(state: GameState, random: () => number) {
+  const size = state.fieldSize
+  const holes = state.statics.filter(s => s.data.type === 'waterHole')
+  if (!size || !holes.length) return
+
+  const wet = new Set<string>()
+  const walls = new Map<string, StaticSlot>()
+  const reserved = new Set<string>()
+  const paths: Point[][] = []
+  for (const s of state.statics) {
+    if (s.data.type === 'water') wet.add(key(s.position))
+    else if (s.data.type === 'fire' || !createStaticFromJSON(s.data).isPassable) {
+      walls.set(key(s.position), s)
+    }
+  }
+
+  for (const hole of holes) {
+    let pool = (hole.data.waterPool ?? 0) + 2
+    const queue = [hole.position]
+    const parent = new Map<string, Point>()
+    const seen = new Set([key(hole.position)])
+    const shore: Point[] = []
+    const barriers: StaticSlot[] = []
+    // Only follow connected water. Diagonals never let a leak cross a wall.
+    for (let i = 0; i < queue.length; i++) {
+      for (const next of getNeighboringCells(queue[i], size)) {
+        const id = key(next)
+        if (seen.has(id) || reserved.has(id)) continue
+        seen.add(id)
+        parent.set(id, queue[i])
+        const wall = walls.get(id)
+        if (wall) {
+          if (wall.data.currentHp) barriers.push(wall)
+        } else if (wet.has(id)) queue.push(next)
+        else shore.push(next)
+      }
+    }
+
+    while (pool && shore.length) {
+      const [position] = shore.splice(Math.floor(random() * shore.length), 1)
+      reserved.add(key(position))
+      const path = [position]
+      let previous = parent.get(key(position))
+      while (previous) {
+        path.push(previous)
+        previous = parent.get(key(previous))
+      }
+      paths.push(path.reverse())
+      pool--
+    }
+
+    const capacity = queue.length
+    hole.data.waterCapacity = capacity
+    hole.data.waterPool = Math.min(pool, capacity)
+    if (pool < capacity) continue
+    for (let i = 0; i < 2 && barriers.length; i++) {
+      const [wall] = barriers.splice(Math.floor(random() * barriers.length), 1)
+      const object = createStaticFromJSON(wall.data)
+      object.takeDamage(5)
+      wall.data = object.toJSON()
+      if (object.isPassable) walls.delete(key(wall.position))
+    }
+  }
+
+  return { holes: holes.map(h => ({ ...h.position })), paths }
+}
+
+export function landWater(state: GameState, pathIndex: number) {
+  const flood = state.flood
+  const path = flood?.paths[pathIndex]
+  if (!flood || !path || !state.waterTemplates) return
+  const position = path[path.length - 1]
+  const source = path[0]
+  if (state.statics.some(s => s.data.type === 'water' && key(s.position) === key(position))) return
+  state.statics.push({ position: { ...position }, data: { ...state.waterTemplates.water } })
+  for (const [index, slot] of state.players.entries()) {
+    if (slot.data.lives <= 0 || slot.isRespawning) continue
+    const { x, y } = slot.position
+    if (x !== position.x || y !== position.y) continue
+    const horizontal = Math.abs(x - source.x) >= Math.abs(y - source.y)
+    const dx = horizontal ? Math.sign(x - source.x) : 0
+    const dy = horizontal ? 0 : Math.sign(y - source.y)
+    const next = [
+      { x: x + dx, y: y + dy },
+      { x: x + dy, y: y - dx },
+      { x: x - dy, y: y + dx },
+      { x: x - dx, y: y - dy },
+    ].find(point => !flood.paths.some(route => key(route[route.length - 1]) === key(point)) &&
+      canPushTo(state, point) && !state.players.some(p =>
+      p.isRespawning && key(p.spawnPosition) === key(point)))
+    if (!next) {
+      slot.nextDrownRound = state.turnNumber + 1
+      continue
+    }
+    pushPlayer(state, index, next)
+    if (state.statics.some(s => s.data.type === 'mine' && s.data.currentHp === 0 &&
+      key(s.position) === key(next))) flood.ignited.push(next)
+  }
+}
