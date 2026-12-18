@@ -10,6 +10,7 @@ import CoreThrower from '../../model/Items/CoreThrower/CoreThrower'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import Weapon from '../../model/Items/Weapon/Weapon'
+import FloorMop from '../../model/Items/FloorMop/FloorMop'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
 import RazeGun from '../../model/Items/RazeGun/RazeGun'
@@ -36,7 +37,7 @@ import {
   activateStairs,
   applyShot,
   rocketEvent,
-  finishRocket,
+  finishImpact,
   clearExplosionEffect,
   clearMovementRestorationEffect,
   clearOilStepEffect,
@@ -287,7 +288,7 @@ export default function GameField({
           !getChestBlockReason(game, slot.position) &&
           itemTemplates.has(slot.data.chest.remainingItems[0]),
         target:
-          target?.kind === 'static' && !target.work && slot.data.type !== 'oil' &&
+          target?.kind === 'static' && !target.work && !target.mopAction && slot.data.type !== 'oil' &&
           !(activeItem instanceof RocketLauncher)
             ? { label: target.minDamage === target.maxDamage
                 ? String(target.maxDamage) : `${target.minDamage}–${target.maxDamage}` }
@@ -297,6 +298,12 @@ export default function GameField({
     if (activeItem instanceof RocketLauncher) {
       return [...sprites, ...targets.filter(({ kind }) => kind === 'static')
         .map(({ position }) => ({ position, target: {} }))]
+    }
+    if (activeItem instanceof FloorMop) {
+      return [...sprites, ...targets.map(({ position, mopAction }) => ({
+        position, placementMarker: true,
+        target: { label: mopAction === 'clean' ? 'Прибрати' : 'Штовхнути' },
+      }))]
     }
     if (activeItem?.type === 'hammer') {
       return [
@@ -351,7 +358,7 @@ export default function GameField({
           index === currentIndex &&
           slot.controller !== 'ai' &&
           stairsAnimation?.playerIndex !== index,
-        target: target
+        target: target && !target.mopAction
           ? target.kind === 'static'
             ? { label: `${target.minDamage}–${target.maxDamage}` }
             : {}
@@ -690,6 +697,21 @@ export default function GameField({
     if (!slot || game.isBusy || game.activeItemIndex === null) return
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
+    if (item instanceof FloorMop) {
+      dispatch(setBusy(true))
+      setEffect({
+        from: slot.position,
+        to: target.position,
+        reaction: mockReactions.airPoof,
+        onImpact: () => dispatch(applyShot({ target: target.position, kind: target.kind, damage: 0 })),
+        onDone: () => {
+          setEffect(null)
+          if (target.kind === 'player') dispatch(finishImpact(Math.random()))
+          else dispatch(setBusy(false))
+        },
+      })
+      return
+    }
     if (!(item instanceof Weapon)) return
     if (item instanceof RocketLauncher) {
       const rocketHits = item.rollHits(game, target.position)
@@ -706,7 +728,7 @@ export default function GameField({
         })),
         onDone: () => {
           setEffect(null)
-          dispatch(finishRocket(Math.random()))
+          dispatch(finishImpact(Math.random()))
         },
       })
       return
@@ -731,7 +753,7 @@ export default function GameField({
         onImpact: () => {},
         onDone: () => {
           setEffect(null)
-          dispatch(finishRocket(Math.random()))
+          dispatch(finishImpact(Math.random()))
         },
       })
       return

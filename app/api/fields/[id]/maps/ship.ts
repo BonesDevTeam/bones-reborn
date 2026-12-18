@@ -19,6 +19,7 @@ const chest = {
       'rumBottle',
       'oilTanker',
       'hammer',
+      'floorMop',
       'rocketLauncher',
       'fireGun',
     ],

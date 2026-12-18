@@ -1,8 +1,10 @@
 import type { BulletConfig, ReactionConfig } from '../../Animation/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import type { Point } from '../../../shared/types'
+import type { StaticType } from '../../Statics/StaticObject/types'
 
 export type ItemType =
+  | 'floorMop'
   | 'rocketLauncher'
   | 'razeGun'
   | 'hammer'
@@ -29,6 +31,7 @@ export type MovementRestorerItemType = 'chicken'
 export type ArmorItemType = 'armor'
 export type WeaponItemType = Exclude<
   ItemType,
+  | 'floorMop'
   | 'armor'
   | 'map'
   | 'medkit'
@@ -38,6 +41,7 @@ export type WeaponItemType = Exclude<
 >
 
 export interface ItemStats {
+  cleanable?: { type: StaticType; destroyedOnly?: boolean }[]
   maxCharges: number
   // Action points spent per use.
   useCost: number
@@ -94,6 +98,7 @@ export interface ItemReactions {
 }
 
 export interface ShotTarget {
+  mopAction?: 'clean' | 'push'
   work?: 'boards' | 'box' | 'repair'
   position: Point
   kind: 'static' | 'player'
@@ -167,6 +172,7 @@ export interface StaticInstallerItemData extends ItemDataBase {
 }
 
 export type ItemData =
+  | (ItemDataBase & { type: 'floorMop' })
   | WeaponItemData
   | HealingItemData
   | MovementRestorerItemData

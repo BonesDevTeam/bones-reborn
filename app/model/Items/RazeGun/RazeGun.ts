@@ -6,7 +6,7 @@ import type { BodyPart } from '../../Characters/Player/types'
 import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
 import damagePlayer from '../../Characters/Player/damagePlayer'
 import Player from '../../Characters/Player/Player'
-import Mine from '../../Statics/Mine/Mine'
+import { pushPlayer } from '../../Characters/Player/pushPlayer'
 
 export type RocketEvent =
   | { kind: 'static'; position: Point; damage: number; at: number }
@@ -103,21 +103,9 @@ export default class RazeGun extends RangedWeapon {
       damagePlayer(state, event.index, event.part, 1, state.currentPlayerIndex)
       return
     }
-    const x = event.position.x + event.direction.x
-    const y = event.position.y + event.direction.y
-    const size = state.fieldSize
-    if (!size || x < 0 || y < 0 || x >= size.columns || y >= size.rows) return
-    const next = { x, y }
-    if (state.players.some((p) => p.data.lives > 0 && !p.isRespawning && same(p.position, next))) return
-    const stack = state.statics.filter((s) => same(s.position, next))
-    if (stack.some((s) => !createStaticFromJSON(s.data).isPassable)) return
-    player.position = next
-    const mine = Mine.activeAt(stack, next)
-    if (mine) mine.data.currentHp = 0
-    const fire = stack.find((s) => s.data.type === 'fire')
-    if (fire) {
-      state.fireStepEffect = next
-      damagePlayer(state, event.index, 'legs', 1, fire.ownerIndex)
-    }
+    pushPlayer(state, event.index, {
+      x: event.position.x + event.direction.x,
+      y: event.position.y + event.direction.y,
+    })
   }
 }

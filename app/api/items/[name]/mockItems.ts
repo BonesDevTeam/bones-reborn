@@ -38,6 +38,24 @@ const mockItems: Record<string, ItemData> = {
       miss: mockReactions.airPoof,
     },
   },
+  floorMop: {
+    name: 'floorMop',
+    displayName: 'Швабра',
+    description: 'Щепки за борт, мазут геть! А хто заважає прибирати, нехай посунеться. Навіть якщо це міна чи ядро.',
+    image: '/assets/Items/Images/FloorMop/default.png',
+    type: 'floorMop',
+    stats: {
+      radius: 1, useCost: 1, maxCharges: 3, chargesPerGame: 15,
+      cleanable: [
+        { type: 'oil' },
+        { type: 'box', destroyedOnly: true },
+        { type: 'boxes', destroyedOnly: true },
+        { type: 'barrel', destroyedOnly: true },
+        { type: 'powerStation', destroyedOnly: true },
+        { type: 'ratsNest', destroyedOnly: true },
+      ],
+    },
+  },
   hammer: {
     name: 'hammer',
     displayName: 'Молоток',

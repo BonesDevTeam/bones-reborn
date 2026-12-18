@@ -13,6 +13,7 @@ import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import OilTanker from '../../model/Items/OilTanker/OilTanker'
 import FireGun from '../../model/Items/FireGun/FireGun'
 import Hammer from '../../model/Items/Hammer/Hammer'
+import FloorMop from '../../model/Items/FloorMop/FloorMop'
 import RazeGun, { type RocketEvent } from '../../model/Items/RazeGun/RazeGun'
 import RocketLauncher, { type RocketHit } from '../../model/Items/RocketLauncher/RocketLauncher'
 import getNeighboringCells from '../../lib/grid/getNeighboringCells'
@@ -545,6 +546,7 @@ export function getShotTargets(
   if (slot.data.lives <= 0 || getItemBlockReason(state, itemIndex)) return []
 
   const weapon = createItemFromJSON(item)
+  if (weapon instanceof FloorMop) return weapon.getTargets(state)
   if (!(weapon instanceof Weapon)) return []
 
   const targets = weapon.getTargets({
@@ -1104,7 +1106,7 @@ const gameSlice = createSlice({
     rocketEvent(state, action: PayloadAction<RocketEvent>) {
       if (state.isBusy) RazeGun.applyEvent(state, action.payload)
     },
-    finishRocket(state, action: PayloadAction<number>) {
+    finishImpact(state, action: PayloadAction<number>) {
       const centers = state.statics.filter(({ data }) =>
         (data.type === 'mine' || data.type === 'core') && data.currentHp === 0,
       ).map(({ position }) => position)
@@ -1133,7 +1135,9 @@ const gameSlice = createSlice({
       if (!slot || index === null) return
 
       const item = createItemFromJSON(slot.data.inventory[index])
-      if (!(item instanceof Weapon)) return
+      if (item instanceof FloorMop) {
+        if (getItemBlockReason(state, index) || !item.useAt(state, action.payload.target)) return
+      } else if (!(item instanceof Weapon)) return
       if (item instanceof Hammer && action.payload.kind === 'static') {
         const { target, damage, buildTemplate } = action.payload
         if (!item.getWorkTargets(state).some((job) => isSameCell(job.position, target))) return
@@ -1163,7 +1167,7 @@ const gameSlice = createSlice({
       }
 
       const { target, damage, bodyPart } = action.payload
-      if (item instanceof RazeGun) return
+      if (item instanceof RazeGun || item instanceof FloorMop) return
       if (item instanceof RocketLauncher) {
         item.explode(state, target, createSeededRandom(action.payload.explosionSeed ?? 0), action.payload.rocketHits)
         return
@@ -1308,7 +1312,7 @@ export const {
   equipArmor,
   applyShot,
   rocketEvent,
-  finishRocket,
+  finishImpact,
   useHealingItem,
   useMovementRestorer,
   endTurn,

@@ -98,7 +98,10 @@ export default function ItemInfo({
           <summary>Опис</summary>
           <div className="item-info-description-content">
             <img src={item.image} alt="" draggable={false} />
-            <p>{item.description}</p>
+            <p>{item.description.split(/(?<!\p{L})(клітин(?:ок|к(?:а|и|у|ою|ам|ами|ах)|ці))(?!\p{L})/iu)
+              .map((part, index) => index % 2
+                ? <img key={index} src={CELL_ICON} alt={part} />
+                : part)}</p>
           </div>
         </details>
       )}
@@ -135,13 +138,16 @@ export default function ItemInfo({
           <div><dt>Будівництво</dt><dd>Дошки → малий ящик</dd></div>
         )}
         {stats.blastDiameter !== undefined && (
-          <div><dt>Зона вибуху</dt><dd>{stats.blastDiameter} × {stats.blastDiameter} клітинки</dd></div>
+          <div><dt>Зона вибуху</dt><dd>{stats.blastDiameter} × {stats.blastDiameter} <img src={CELL_ICON} alt="клітинки" /></dd></div>
         )}
         {stats.penetrationRange !== undefined && (
-          <div><dt>Пробиття</dt><dd>До {stats.penetrationRange} клітинок по прямій</dd></div>
+          <div><dt>Пробиття</dt><dd>До {stats.penetrationRange} <img src={CELL_ICON} alt="клітинок" /> по прямій</dd></div>
         )}
         {stats.pushDistance !== undefined && (
-          <div><dt>Відштовхування</dt><dd>До {stats.pushDistance} клітинок</dd></div>
+          <div><dt>Відштовхування</dt><dd>
+            {stats.pushDistance === 1 ? '1' : `До ${stats.pushDistance}`}
+            <img src={CELL_ICON} alt={stats.pushDistance === 1 ? 'клітинка' : 'клітинок'} />
+          </dd></div>
         )}
         {hasDamageRange && (
           <div>

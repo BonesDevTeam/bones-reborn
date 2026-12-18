@@ -4,6 +4,7 @@ import Medkit from '../Medkit/Medkit'
 import MineInstaller from '../MineInstaller/MineInstaller'
 import Matches from '../Matches/Matches'
 import Hammer from '../Hammer/Hammer'
+import FloorMop from '../FloorMop/FloorMop'
 import RocketLauncher from '../RocketLauncher/RocketLauncher'
 import RazeGun from '../RazeGun/RazeGun'
 import FireGun from '../FireGun/FireGun'
@@ -35,6 +36,8 @@ export function createItemFromJSON(data: ItemData): Item {
       return new Matches(data)
     case 'hammer':
       return new Hammer(data)
+    case 'floorMop':
+      return new FloorMop(data)
     case 'rocketLauncher':
       return new RocketLauncher(data)
     case 'razeGun':
