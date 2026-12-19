@@ -1219,10 +1219,10 @@ export default function GameField({
     )
   }, [config, game.activeItemIndex, isRotated, revealPoints, stageRef])
 
-  useEffect(() => {
+  function centerOnPlayer() {
     const stage = stageRef.current
     const entry = playersRef.current[currentIndex]
-    if (!config || !stage || !entry || gameRef.current.activeItemIndex !== null) return
+    if (!config || !stage || !entry) return
 
     const geometry = getFieldGeometry(
       config,
@@ -1233,6 +1233,10 @@ export default function GameField({
       x: geometry.gridX + (entry.position.x + 0.5) * geometry.cellSize,
       y: geometry.gridY + (entry.position.y + 0.5) * geometry.cellSize,
     })
+  }
+
+  useEffect(() => {
+    if (gameRef.current.activeItemIndex === null) centerOnPlayer()
     // Center when the active player or map orientation changes, not on every step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, isRotated])
@@ -1650,6 +1654,7 @@ export default function GameField({
       )}
       {config && player && canAct && !overview && !statsOpen && !stompTarget && (
         <ControlPad
+          onCenterPlayer={centerOnPlayer}
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           isRotated={isRotated}
           onShoot={fireAt}

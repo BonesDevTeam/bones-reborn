@@ -68,6 +68,7 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 
 export default function ControlPad({
   movePoints,
+  onCenterPlayer,
   isRotated,
   onShoot,
   onInstallStatic,
@@ -116,7 +117,7 @@ export default function ControlPad({
     const wasHolding = holdTimerRef.current !== null
     cancelHold()
     if (hasNoPoints) dispatch(endTurn())
-    else if (wasHolding) showMessage('Утримуйте, щоб завершити хід')
+    else if (wasHolding) onCenterPlayer()
   }
 
   const onShootRef = useRef(onShoot)
@@ -313,7 +314,7 @@ export default function ControlPad({
         className={`control-points${isHolding ? ' is-holding' : ''}${
           hasNoPoints ? ' is-empty' : ''
         }`}
-        aria-label="Очки руху. Утримуйте, щоб завершити хід"
+        aria-label={hasNoPoints ? 'Завершити хід' : 'Центрувати на гравці. Утримуйте, щоб завершити хід'}
         onPointerDown={startHold}
         onPointerUp={releaseHold}
         onPointerLeave={cancelHold}

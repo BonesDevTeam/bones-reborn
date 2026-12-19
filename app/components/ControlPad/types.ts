@@ -11,6 +11,7 @@ export interface DirectionConfig {
 
 export interface ControlPadProps {
   movePoints: string
+  onCenterPlayer: () => void
   isRotated: boolean
   // Called when an arrow is pressed while an item is active.
   onShoot: (target: ShotTarget) => void
