@@ -176,6 +176,13 @@ export default function GameMenu({
             </button>
           )}
           <h2>Вибір режиму</h2>
+          <button type="button" className="game-menu-continue game-menu-training"
+            onClick={() => onStart({
+              mode: 'training', fieldId: 'training', playerNames: ['sailor'],
+              botCount: 1, turnsBeforeCataclysm: 0,
+            })}>
+            <strong>Навчання</strong>
+          </button>
           <button
             type="button"
             className="game-menu-mode"

@@ -17,6 +17,7 @@ function StatIcon({ name }: { name: string }) {
 }
 
 interface Props {
+  training?: boolean
   result: GameResult
   onMenu: () => void
   game: GameState
@@ -24,7 +25,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function GameStatistics({ game, items, result, onMenu, onClose }: Props) {
+export default function GameStatistics({ game, items, result, onMenu, onClose, training }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [confirmExit, setConfirmExit] = useState(false)
   const [group, setGroup] = useState<typeof groups[number]>('Усі')
@@ -90,7 +91,8 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         <div className="game-stats-actions">
           {confirming ? (
             <>
-              <span role="alert">Вийти в меню? Продовжити можна з початку останнього ходу гравця. Дії після збереження буде втрачено.</span>
+              <span role="alert">{training ? 'Завершити навчання? Тренувальний бій не зберігається.'
+                : 'Вийти в меню? Продовжити можна з початку останнього ходу гравця. Дії після збереження буде втрачено.'}</span>
               <button type="button" onClick={() => setConfirmExit(false)}>Скасувати</button>
               <button type="button" className="exit-game" onClick={onMenu}>Вийти в меню</button>
             </>

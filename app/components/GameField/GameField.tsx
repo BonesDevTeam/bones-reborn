@@ -83,6 +83,7 @@ import fetchJson from '../../lib/fetchJson/fetchJson'
 import randomElement from '../../lib/randomElement/randomElement'
 import { getMessages, showMessage, subscribeMessages } from '../../lib/messages/messages'
 import ControlPad from '../ControlPad/ControlPad'
+import TrainingGuide from '../TrainingGuide/TrainingGuide'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import Dialog from '../Dialog/Dialog'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
@@ -122,6 +123,7 @@ interface Spawn {
 }
 
 function getSpawnStrategy(mode: string): SpawnStrategy {
+  if (mode === 'training') return 'map'
   if (mode === 'boarding' || mode === 'rats') return 'random'
   throw new Error(`Невідомий режим гри: "${mode}".`)
 }
@@ -1057,6 +1059,7 @@ export default function GameField({
   const savedTurn = useRef(saved ? `${saved.game.turnNumber}/${saved.game.currentPlayerIndex}` : '')
   useEffect(() => {
     // Stairs and other automatic actions can dispatch earlier in this same render.
+    if (mode === 'training') return
     if (!config || game !== store.getState().game || game.isBusy || !currentPlayerSlot) return
     if (result) {
       if (savedTurn.current !== 'finished') {
@@ -1626,8 +1629,12 @@ export default function GameField({
           </svg>
         </button>
       )}
+      {mode === 'training' && config && slots.length > 0 && !result && (
+        <TrainingGuide game={game} />
+      )}
       {statsOpen && (
         <GameStatistics
+          training={mode === 'training'}
           game={game}
           items={itemTemplates}
           result={result}

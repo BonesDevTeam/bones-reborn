@@ -24,7 +24,8 @@ function strikeReef(state: GameState, random: () => number) {
 
 export function advanceCataclysms(state: GameState, random: () => number) {
   const round = state.turnNumber
-  if (state.stolenChests != null || (round - 1) % state.turnsBeforeCataclysm !== 0) return
+  if (state.stolenChests != null || state.turnsBeforeCataclysm <= 0 ||
+      (round - 1) % state.turnsBeforeCataclysm !== 0) return
   const reef = random() < 0.5 && strikeReef(state, random)
   state.cataclysms.push({ kind: reef ? 'reef' : 'ship', round })
 }

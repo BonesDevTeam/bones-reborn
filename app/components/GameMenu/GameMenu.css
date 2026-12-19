@@ -50,6 +50,10 @@
 
 .game-menu-continue span { font-size: .85rem; }
 .game-menu-continue:hover { background: #215667; }
+.game-menu-training {
+  background: linear-gradient(#0b2246aa, #081a36eb), url('/assets/Modes/Covers/Storm.png') center/cover;
+  border-color: #87b3d9;
+}
 
 .game-menu-modes h2 {
   margin: 0;

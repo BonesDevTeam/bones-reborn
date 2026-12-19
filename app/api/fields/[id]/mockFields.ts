@@ -1,4 +1,5 @@
 import ship from './maps/ship'
+import training from './maps/training'
 import paw from './maps/paw'
 import center from './maps/center'
 import fourTides from './maps/fourTides'
@@ -7,6 +8,7 @@ import type { FieldConfig } from '../../../model/Field/types'
 
 const mockFields: Record<string, FieldConfig> = {
   ship,
+  training,
   paw,
   center,
   fourTides,

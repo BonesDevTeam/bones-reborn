@@ -1,0 +1,42 @@
+.training-guide {
+  position: fixed;
+  z-index: 21;
+  top: calc(max(.75rem, env(safe-area-inset-top)) + 3.45rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  max-height: 42dvh;
+  overflow: auto;
+  color: white;
+  background: linear-gradient(160deg, #19395df7, #091a32fa);
+  border: 1px solid #87b3d9;
+  border-radius: .85rem;
+  box-shadow: 0 .4rem 1rem #00112655;
+  font-size: .92rem;
+}
+.training-guide button {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  padding: .55rem .85rem;
+  border-radius: .55rem;
+  color: white;
+  background: #29567f;
+}
+.training-guide button:disabled { opacity: .45; cursor: default; }
+.training-guide .training-toggle {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  background: transparent;
+  color: #ffdb90;
+}
+.training-toggle img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
+.training-toggle span { margin-left: auto; font-size: 1.2rem; }
+.training-lesson { width: min(29rem, 92vw); padding: 0 .9rem .8rem; box-sizing: border-box; }
+.training-lesson p { margin: 0 0 .7rem; line-height: 1.4; }
+.training-lesson footer { display: flex; align-items: center; justify-content: space-between; color: #a7edbe; }
+.training-lesson footer button:last-child { background: #ffdb90; color: #112946; }
