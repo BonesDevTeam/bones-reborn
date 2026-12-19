@@ -3,11 +3,13 @@ import gameReducer from './gameSlice/gameSlice'
 
 export const rootReducer = combineReducers({ game: gameReducer })
 
-export const makeStore = () =>
+export type RootState = ReturnType<typeof rootReducer>
+
+export const makeStore = (preloadedState?: RootState) =>
   configureStore({
     reducer: rootReducer,
+    preloadedState,
   })
 
 export type AppStore = ReturnType<typeof makeStore>
-export type RootState = ReturnType<AppStore['getState']>
 export type AppDispatch = AppStore['dispatch']

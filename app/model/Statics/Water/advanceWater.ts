@@ -99,6 +99,7 @@ export function landWater(state: GameState, pathIndex: number, step: number) {
   if (last) {
     if (state.statics.some(s => s.data.type === 'water' && key(s.position) === key(position))) return
     state.statics.push({ position: { ...position }, data: { ...state.waterTemplates.water } })
+    state.waterGenerated = (state.waterGenerated ?? 0) + 1
   }
   // Move with this wave only, including through turns and shared path segments.
   const rider = flood.riders[pathIndex]

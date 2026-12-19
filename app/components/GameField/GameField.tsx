@@ -102,6 +102,7 @@ import SpriteLayer from '../SpriteLayer/SpriteLayer'
 import type { Sprite } from '../SpriteLayer/types'
 import getFieldGeometry from '../../lib/fieldGeometry/fieldGeometry'
 import useCanvasViewport from '../../hooks/useCanvasViewport/useCanvasViewport'
+import { clearSavedGame, saveGame, type SavedGame } from '../../lib/savedGame'
 import './GameField.css'
 
 const FOLLOW_MARGIN = 0.25
@@ -203,6 +204,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 export default function GameField({
+  saved,
   mode,
   fieldId,
   botCount,
@@ -216,8 +218,9 @@ export default function GameField({
   turnsBeforeCataclysm: number
   playerNames: (string | null)[]
   onMenu: () => void
+  saved?: SavedGame
 }) {
-  const [config, setConfig] = useState<FieldConfig | null>(null)
+  const [config, setConfig] = useState<FieldConfig | null>(saved?.config ?? null)
   const dispatch = useDispatch<AppDispatch>()
   const store = useStore<RootState>()
   const slots = useSelector((state: RootState) => state.game.players)
@@ -262,8 +265,8 @@ export default function GameField({
   const staticSlots = useSelector((state: RootState) => state.game.statics)
   const [staticTemplates, setStaticTemplates] = useState<
     Partial<Record<StaticType, StaticData>>
-  >({})
-  const [itemTemplates, setItemTemplates] = useState<Map<string, ItemData>>(new Map())
+  >(saved?.statics ?? {})
+  const [itemTemplates, setItemTemplates] = useState<Map<string, ItemData>>(() => new Map(saved?.items))
   const [stairsAnimation, setStairsAnimation] =
     useState<StairsAnimationState | null>(null)
   const stairsAnimationIdRef = useRef(0)
@@ -856,7 +859,7 @@ export default function GameField({
       onDone: () => dispatch(finishFlood(Math.random())),
     }
   }, [holes, paths, dispatch])
-  const announced = useRef(0)
+  const announced = useRef(saved?.game.cataclysms.at(-1)?.round ?? 0)
   const disasters = game.cataclysms
   useEffect(() => {
     const latest = disasters[disasters.length - 1]
@@ -1050,6 +1053,34 @@ export default function GameField({
       break
     }
   }, [config, game, dispatch, store, result, statsOpen])
+
+  const savedTurn = useRef(saved ? `${saved.game.turnNumber}/${saved.game.currentPlayerIndex}` : '')
+  useEffect(() => {
+    // Stairs and other automatic actions can dispatch earlier in this same render.
+    if (!config || game !== store.getState().game || game.isBusy || !currentPlayerSlot) return
+    if (result) {
+      if (savedTurn.current !== 'finished') {
+        savedTurn.current = 'finished'
+        if (!clearSavedGame()) showMessage('Не вдалося видалити збереження.', { type: 'error' })
+      }
+      return
+    }
+    const turn = `${game.turnNumber}/${game.currentPlayerIndex}`
+    if (savedTurn.current === turn || isAiTurn || currentPlayerSlot.isRespawning ||
+        currentPlayerSlot.data.lives <= 0 || game.flood || game.pendingCores || game.cannonShot ||
+        !staticTemplates.core || !itemTemplates.size) return
+    savedTurn.current = turn
+    const ok = saveGame({
+      setup: { mode, fieldId, botCount, playerNames, turnsBeforeCataclysm },
+      config, items: [...itemTemplates], statics: staticTemplates,
+      game: {
+        ...game, activeItemIndex: null, cannonWarning: undefined,
+        fireStepEffect: null, oilStepEffect: null, movementRestorationEffect: null,
+      },
+    })
+    if (!ok) showMessage('Не вдалося зберегти гру в браузері.', { type: 'error' })
+  }, [game, config, store, currentPlayerSlot, result, isAiTurn, mode, fieldId, botCount,
+    playerNames, turnsBeforeCataclysm, itemTemplates, staticTemplates])
 
   useEffect(() => {
     if (
@@ -1256,6 +1287,7 @@ export default function GameField({
   }, [config, currentPosition, warnings, overview, isRotated, revealPoints, stageRef])
 
   useEffect(() => {
+    if (saved) return
     const controller = new AbortController()
 
     async function loadConfig() {
@@ -1456,7 +1488,7 @@ export default function GameField({
     loadConfig()
 
     return () => controller.abort()
-  }, [dispatch, mode, fieldId, botCount, playerNames, turnsBeforeCataclysm])
+  }, [saved, dispatch, mode, fieldId, botCount, playerNames, turnsBeforeCataclysm])
 
   if (error) {
     return <p className="game-error" role="alert">{error}</p>

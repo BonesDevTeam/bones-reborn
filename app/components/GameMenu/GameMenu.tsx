@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
+import { loadGame, type SavedGame } from '../../lib/savedGame'
 import { MAX_SAILORS } from '../../model/Field/limits'
 import { DEFAULT_TURNS_BEFORE_CATACLYSM } from '../../model/Statics/Core/bombardment'
 import fetchJson from '../../lib/fetchJson/fetchJson'
@@ -41,8 +42,13 @@ export interface GameSetup {
 export default function GameMenu({
   onStart,
 }: {
-  onStart: (setup: GameSetup) => void
+  onStart: (setup: GameSetup, saved?: SavedGame) => void
 }) {
+  const [{ saved, notice }, setResume] = useState<ReturnType<typeof loadGame>>({})
+  useEffect(() => {
+    const resume = loadGame()
+    if (resume.saved || resume.notice) setResume(resume)
+  }, [])
   const [fieldId, setFieldId] = useState('ship')
   const [layoutSeed, setLayoutSeed] = useState(0)
   const [mode, setMode] = useState<string | null>(null)
@@ -161,6 +167,14 @@ export default function GameMenu({
       <h1 id="game-menu-title" className="game-menu-title">Bones</h1>
       {mode === null ? (
         <div className="game-menu-modes">
+          {notice && <div role="alert">{notice}</div>}
+          {saved && (
+            <button type="button" className="game-menu-continue"
+              onClick={() => onStart(saved.setup, saved)}>
+              <strong>Продовжити гру</strong>
+              <span>{saved.setup.mode === 'rats' ? 'Щурячий забіг' : 'Абордаж'} · Хід {saved.game.turnNumber} · Гравець {saved.game.currentPlayerIndex + 1}</span>
+            </button>
+          )}
           <h2>Вибір режиму</h2>
           <button
             type="button"
@@ -340,6 +354,7 @@ export default function GameMenu({
             )}
           </section>
           <div className="game-menu-actions">
+            {saved && <small>Нова партія замінить поточне збереження.</small>}
             <button type="button" onClick={() => setMode(null)}>Назад</button>
             <button
               type="submit"

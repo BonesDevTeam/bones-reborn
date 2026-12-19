@@ -5,25 +5,23 @@ import StoreProvider from './store/StoreProvider/StoreProvider'
 import GameField from './components/GameField/GameField'
 import GameMenu from './components/GameMenu/GameMenu'
 import type { GameSetup } from './components/GameMenu/GameMenu'
+import type { SavedGame } from './lib/savedGame'
 
 export default function Home() {
-  const [setup, setSetup] = useState<GameSetup | null>(null)
+  const [session, setSession] = useState<{ setup: GameSetup; saved?: SavedGame } | null>(null)
 
   return (
     <main className="game-screen">
-      {setup ? (
-        <StoreProvider>
+      {session ? (
+        <StoreProvider initialGame={session.saved?.game}>
           <GameField
-            mode={setup.mode}
-            fieldId={setup.fieldId}
-            botCount={setup.botCount}
-            turnsBeforeCataclysm={setup.turnsBeforeCataclysm}
-            playerNames={setup.playerNames}
-            onMenu={() => setSetup(null)}
+            {...session.setup}
+            saved={session.saved}
+            onMenu={() => setSession(null)}
           />
         </StoreProvider>
       ) : (
-        <GameMenu onStart={setSetup} />
+        <GameMenu onStart={(setup, saved) => setSession({ setup, saved })} />
       )}
     </main>
   )

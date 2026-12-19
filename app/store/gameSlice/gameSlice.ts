@@ -58,6 +58,8 @@ const initialState: GameState = {
   cataclysms: [],
   pendingCores: 0,
   itemsUsed: {},
+  steps: {},
+  waterGenerated: 0,
   fatalities: [],
   activeItemIndex: null,
   isBusy: false,
@@ -710,6 +712,8 @@ const gameSlice = createSlice({
       if (state.stolenChests == null) RatsNest.spawn(state)
       state.pendingCores = 0
       state.itemsUsed = {}
+      state.steps = {}
+      state.waterGenerated = 0
       state.fatalities = []
       state.activeItemIndex = null
       applyFireDamage(state)
@@ -722,6 +726,10 @@ const gameSlice = createSlice({
     }>) {
       state.waterTemplates = action.payload.waterTemplates
       const { statics, ratRun } = action.payload
+      const cannon = statics.find(slot => slot.data.cannon)
+      if (cannon) {
+        state.cannonStats = { image: createStaticFromJSON(cannon.data).image, destroyed: 0, shots: {} }
+      } else delete state.cannonStats
       state.stolenChests = ratRun ? 0 : null
       state.initialStationCount = PowerStation.countWorking(statics)
       state.statics = resolveFireLayers(statics)
@@ -752,6 +760,8 @@ const gameSlice = createSlice({
         const slot = state.players[state.currentPlayerIndex]
         const player = Player.fromJSON(slot.data)
         player.spendMovePoints(getMoveCost(state, target, player))
+        state.steps ??= {}
+        state.steps[state.currentPlayerIndex] = (state.steps[state.currentPlayerIndex] ?? 0) + 1
         slot.data = player.toJSON()
         slot.position = target
         escapeWithChest(state, slot)
@@ -1153,13 +1163,13 @@ const gameSlice = createSlice({
       const weapon = createItemFromJSON(item)
       const random = createSeededRandom(seed)
       if (weapon instanceof RocketLauncher) {
-        weapon.explode(state, shot.to, random, hits, null)
+        weapon.explode(state, shot.to, random, hits, 'cannon')
       } else if (weapon instanceof OilTanker && oil && drops) {
         for (const point of drops) placeOil(state, point, oil)
         state.statics = resolveFireLayers(state.statics)
       } else if (weapon instanceof Rifle) {
         const hit = hits?.[0]
-        if (hit) damagePlayer(state, hit.index, hit.part, weapon.stats.playerDamage)
+        if (hit) damagePlayer(state, hit.index, hit.part, weapon.stats.playerDamage, 'cannon')
         else {
           const wall = state.statics.find(s => isSameCell(s.position, shot.to) &&
             s.data.currentHp && createStaticFromJSON(s.data).blocksShots)
@@ -1396,6 +1406,16 @@ function surroundedStations(state: GameState) {
 
 // Resolve placement and repair only once their animation has released the field.
 export default function gameReducer(previous: GameState | undefined, action: UnknownAction): GameState {
+  const state = resolveGameAction(previous, action)
+  if (!previous || !state.cannonStats || previous.statics === state.statics || setStatics.match(action)) return state
+  // Count each destruction even if a hammer later restores the cannon.
+  const working = (game: GameState) => game.statics.filter(s => s.data.cannon && s.data.currentHp).length
+  const destroyed = working(previous) - working(state)
+  if (destroyed <= 0) return state
+  return { ...state, cannonStats: { ...state.cannonStats, destroyed: state.cannonStats.destroyed + destroyed } }
+}
+
+function resolveGameAction(previous: GameState | undefined, action: UnknownAction): GameState {
   let state = gameSlice.reducer(previous, action)
   if (previous && !setPlayers.match(action) && state.players.length &&
       (previous.players !== state.players || state.cannonQueue.length) &&

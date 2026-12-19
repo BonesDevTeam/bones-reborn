@@ -35,7 +35,7 @@
 .game-stats button:hover { box-shadow: inset 0 0 0 1px #ffd480; }
 .game-stats-summary { align-items: stretch; flex-wrap: wrap; }
 .game-stats-summary > div {
-  flex: 1;
+  flex: 1 1 7rem;
   padding: .75rem;
   background: #102947 url('/assets/UI/Gradients/BlueMounts.png') center/cover;
   border-radius: .65rem;
@@ -52,6 +52,10 @@
 }
 .game-stats-best strong { font-size: 1rem; }
 .game-stats img { width: 3rem; height: 3rem; object-fit: contain; }
+.game-stats-summary > div > strong { display: flex; align-items: center; gap: .45rem; margin-bottom: .25rem; }
+.game-stats img.stat-icon { width: 2rem; height: 2rem; vertical-align: middle; }
+.game-stats-best img.stat-icon { width: 1.4rem; height: 1.4rem; margin-right: .3rem; }
+.combat-stats img.stat-icon { display: block; margin: 0 auto .15rem; width: 1.5rem; height: 1.5rem; }
 .game-stats h3 { margin: 1rem 0 .65rem; font-size: 1rem; }
 .game-stats ol {
   display: grid;
@@ -80,6 +84,11 @@
 .combat-stats img { width: 2.25rem; height: 2.25rem; }
 .combat-stats td { font-weight: 700; }
 .combat-stats td:nth-child(2) { color: #ffda89; }
+@media (max-width: 480px) {
+  .combat-stats { font-size: .8rem; }
+  .combat-stats :is(th, td) { padding: .3rem .15rem; }
+  .combat-stats tbody img { display: none; }
+}
 .game-stats-summary { margin-bottom: .7rem; }
 .game-stats-result {
   display: grid;
@@ -97,7 +106,7 @@
   background: linear-gradient(#39102455, #2c0c21ad), url('/assets/UI/Gradients/BlurredRed.png') center/cover;
 }
 .game-stats-result.defeat strong { color: #ffe4de; }
-.game-stats-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; }
+.game-stats-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .5rem 0 .6rem; }
 .game-stats-actions span { flex-basis: 100%; color: #ffe2ab; }
 .game-stats-actions button { flex: 1; border: 1px solid #8cb6da88; font-weight: 700; }
 .game-stats-actions .resume-game { background: #244e78; }

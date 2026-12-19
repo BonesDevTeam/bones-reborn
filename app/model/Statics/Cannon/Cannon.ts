@@ -82,6 +82,8 @@ export default class Cannon extends DamagedStaticObject {
         to = nearby[Math.floor(random() * nearby.length)] ?? to
       }
       gun.ammo--
+      const shots = state.cannonStats?.shots
+      if (shots) shots[gun.weapon] = (shots[gun.weapon] ?? 0) + 1
       if (!gun.ammo) gun.cooldown = gun.reload
       state.cannonShot = { from: { ...from }, to: { ...to }, weapon: gun.weapon }
       state.isBusy = true

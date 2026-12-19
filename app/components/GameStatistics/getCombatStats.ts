@@ -7,6 +7,7 @@ interface CombatRow {
   bot: boolean
   kills: number
   deaths: number
+  steps: number | null
 }
 
 export default function getCombatStats(game: GameState) {
@@ -15,18 +16,28 @@ export default function getCombatStats(game: GameState) {
     const bot = controller === 'ai'
     const key = bot ? `bot-${data.name}` : `player-${index}`
     const existing = rows.get(key)
-    if (existing) return existing
+    const steps = game.steps?.[index] ?? 0
+    if (existing) {
+      existing.steps = (existing.steps ?? 0) + steps
+      return existing
+    }
     const row = {
       key, bot, image: data.image,
       label: bot ? data.displayName : `${index + 1}. ${data.displayName}`,
-      kills: 0, deaths: 0,
+      kills: 0, deaths: 0, steps,
     }
     rows.set(key, row)
     return row
   })
+  const guns: CombatRow = {
+    key: 'cannon', label: 'Гармати', bot: true, image: game.cannonStats?.image ?? '',
+    kills: 0, deaths: game.cannonStats?.destroyed ?? 0, steps: null,
+  }
+  if (game.cannonStats) rows.set(guns.key, guns)
   for (const { victimIndex, killerIndex } of game.fatalities ?? []) {
     bySlot[victimIndex].deaths++
-    if (killerIndex !== null) bySlot[killerIndex].kills++
+    if (killerIndex === 'cannon') guns.kills++
+    else if (killerIndex !== null) bySlot[killerIndex].kills++
   }
   return [...rows.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
 }

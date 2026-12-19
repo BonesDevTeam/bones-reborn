@@ -7,7 +7,7 @@ export default function damagePlayer(
   victimIndex: number,
   part: BodyPart,
   amount: number,
-  ownerIndex?: number,
+  ownerIndex?: number | 'cannon',
 ) {
   const slot = state.players[victimIndex]
   if (!slot || slot.isRespawning || slot.data.lives <= 0) return

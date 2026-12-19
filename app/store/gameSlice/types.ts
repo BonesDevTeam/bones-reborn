@@ -36,7 +36,10 @@ export interface GameState {
   pendingCores: number
   // Item name -> player slot -> uses in the current game.
   itemsUsed: Record<string, Record<number, number>>
-  fatalities: { victimIndex: number; killerIndex: number | null; accident: boolean }[]
+  steps: Record<number, number>
+  waterGenerated: number
+  cannonStats?: { image: string; destroyed: number; shots: Record<string, number> }
+  fatalities: { victimIndex: number; killerIndex: number | 'cannon' | null; accident: boolean }[]
   // Index into the current player's inventory; null when no item is selected.
   activeItemIndex: number | null
   // True while an animation plays; input is ignored.

@@ -9,6 +9,13 @@ import { ratTeeth } from '../../model/Characters/Rat/ratTeeth'
 
 const groups = ['Усі', 'Гравці', 'Ворожа команда'] as const
 
+function StatIcon({ name }: { name: string }) {
+  const src = name === 'amountWaterHoles'
+    ? '/assets/Modes/Icons/amountWaterHoles.png'
+    : `/assets/UI/Icons/Params/${name}.png`
+  return <img className="stat-icon" src={src} alt="" draggable={false} />
+}
+
 interface Props {
   result: GameResult
   onMenu: () => void
@@ -33,11 +40,14 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
   const accidents = (game.fatalities ?? []).filter(({ accident, victimIndex }) =>
     accident && inGroup(game.players[victimIndex].controller === 'ai'),
   ).length
-  const rows = Object.entries(game.itemsUsed ?? {}).map(([name, counts]) => {
+  const shots = inGroup(true) ? game.cannonStats?.shots : undefined
+  const names = new Set([...Object.keys(game.itemsUsed ?? {}), ...Object.keys(shots ?? {})])
+  const rows = [...names].map(name => {
+    const counts = game.itemsUsed?.[name] ?? {}
     const count = game.players.reduce((total, player, index) => {
       if (!inGroup(player.controller === 'ai')) return total
       return total + (counts[index] ?? 0)
-    }, 0)
+    }, shots?.[name] ?? 0)
     const item = items.get(name) ?? (name === ratTeeth.name ? ratTeeth : undefined)
     return { name, label: item?.displayName ?? name, image: item?.image, count }
   }).filter(({ count }) => count > 0)
@@ -80,9 +90,9 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         <div className="game-stats-actions">
           {confirming ? (
             <>
-              <span role="alert">Припинити гру? Поточну партію буде втрачено.</span>
+              <span role="alert">Вийти в меню? Продовжити можна з початку останнього ходу гравця. Дії після збереження буде втрачено.</span>
               <button type="button" onClick={() => setConfirmExit(false)}>Скасувати</button>
-              <button type="button" className="exit-game" onClick={onMenu}>Припинити гру</button>
+              <button type="button" className="exit-game" onClick={onMenu}>Вийти в меню</button>
             </>
           ) : (
             <>
@@ -95,12 +105,15 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
             </>
           )}
         </div>
-        {game.stolenChests == null && (
-          <div className="game-stats-summary">
-            <div><strong>{holes}</strong>Відкритих пробоїн</div>
-            <div><strong>{ships}</strong>Ворожих кораблів</div>
-          </div>
-        )}
+        <div className="game-stats-summary">
+          <div><strong><StatIcon name="footprint" />{game.players.reduce((sum, slot, index) =>
+            slot.controller === 'ai' ? sum : sum + (game.steps?.[index] ?? 0), 0)}</strong>Клітинок пройшли гравці</div>
+          <div><strong><StatIcon name="waterDrop" />{game.waterGenerated ?? 0}</strong>Клітинок води утворилося</div>
+          {game.stolenChests == null && <>
+            <div><strong><StatIcon name="amountWaterHoles" />{holes}</strong>Відкритих пробоїн</div>
+            <div><strong><StatIcon name="bullet" />{ships}</strong>Ворожих кораблів</div>
+          </>}
+        </div>
         <div className="game-stats-groups" role="group" aria-label="Учасники">
           {groups.map((label) => (
             <button key={label} type="button" aria-pressed={group === label}
@@ -109,7 +122,12 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
         </div>
         <table className="combat-stats">
           <thead>
-            <tr><th scope="col">Учасник</th><th scope="col">Вбивства</th><th scope="col">Смерті</th></tr>
+            <tr>
+              <th scope="col">Учасник</th>
+              <th scope="col"><StatIcon name="goal" />Вбивства</th>
+              <th scope="col"><StatIcon name="skull" />Смерті</th>
+              <th scope="col"><StatIcon name="footprint" />Кроки</th>
+            </tr>
           </thead>
           <tbody>
             {combat.map((row) => (
@@ -119,6 +137,7 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
                 </th>
                 <td>{row.kills}</td>
                 <td>{row.deaths}</td>
+                <td>{row.steps ?? '—'}</td>
               </tr>
             ))}
             {accidents > 0 && (
@@ -126,18 +145,19 @@ export default function GameStatistics({ game, items, result, onMenu, onClose }:
                 <th scope="row">Нещасний випадок</th>
                 <td>{accidents}</td>
                 <td>—</td>
+                <td>—</td>
               </tr>
             )}
           </tbody>
         </table>
         <h3>Використані предмети</h3>
         <div className="game-stats-summary" aria-live="polite">
-          <div><strong>{total}</strong>Використань</div>
-          <div><strong>{rows.length}</strong>Видів предметів</div>
+          <div><strong><StatIcon name="hand" />{total}</strong>Використань</div>
+          <div><strong><StatIcon name="bag" />{rows.length}</strong>Видів предметів</div>
           {best && (
             <div className="game-stats-best">
               {best.image && <img src={best.image} alt="" />}
-              <span>Найчастіше<strong>{best.label} ×{best.count}</strong></span>
+              <span><StatIcon name="award" />Найчастіше<strong>{best.label} ×{best.count}</strong></span>
             </div>
           )}
         </div>

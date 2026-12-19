@@ -30,6 +30,27 @@
   gap: 1rem;
 }
 
+.game-menu-continue {
+  display: grid;
+  gap: .3rem;
+  width: min(100%, 20rem);
+  padding: .85rem;
+  border: 1px solid #ffda87;
+  border-radius: .8rem;
+  background: #173e4c;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.game-menu-continue strong {
+  color: #ffda87;
+  font-size: 1.15rem;
+}
+
+.game-menu-continue span { font-size: .85rem; }
+.game-menu-continue:hover { background: #215667; }
+
 .game-menu-modes h2 {
   margin: 0;
   font-size: 1.15rem;
