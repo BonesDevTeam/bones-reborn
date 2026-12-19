@@ -62,6 +62,23 @@
   transform: rotate(90deg);
 }
 
+.game-event-caption {
+  position: fixed;
+  top: max(.75rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  padding: .6rem 1.2rem;
+  border: 1px solid #ffd480;
+  border-radius: .6rem;
+  background: rgb(12 18 39 / 92%);
+  color: #ffdf97;
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .game-bot-count {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));

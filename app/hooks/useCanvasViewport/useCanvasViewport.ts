@@ -26,7 +26,7 @@ function getCenter(first: Point, second: Point): Point {
   }
 }
 
-export default function useCanvasViewport(isRotated = false): CanvasViewport {
+export default function useCanvasViewport(isRotated = false, overview = false): CanvasViewport {
   const stageRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<View>(INITIAL_VIEW)
   const pointersRef = useRef(new Map<number, Point>())
@@ -86,7 +86,7 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
     gestureRef.current = { mode: 'idle' }
     setIsDragging(false)
     updateView(viewRef.current)
-  }, [isRotated, cancelAnimation, updateView])
+  }, [isRotated, overview, cancelAnimation, updateView])
 
   const animateTo = useCallback(
     (to: View) => {
@@ -116,13 +116,14 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
       if (!stage) return
 
       const { scale } = viewRef.current
-      animateTo({
+      const moveCamera = overview ? updateView : animateTo
+      moveCamera({
         scale,
         x: stage.clientWidth / 2 - point.x * scale,
         y: stage.clientHeight / 2 - point.y * scale,
       })
     },
-    [animateTo],
+    [animateTo, overview, updateView],
   )
 
   // Zooms out (and pans) only if some of the points are outside the visible area.
@@ -179,6 +180,7 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
 
     function handleWheel(event: WheelEvent) {
       event.preventDefault()
+      if (overview) return
       cancelAnimation()
 
       const currentView = viewRef.current
@@ -201,7 +203,7 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
 
     stage.addEventListener('wheel', handleWheel, { passive: false })
     return () => stage.removeEventListener('wheel', handleWheel)
-  }, [updateView, cancelAnimation, getStagePoint])
+  }, [updateView, cancelAnimation, getStagePoint, overview])
 
   function startPan(point: Point) {
     gestureRef.current = {
@@ -224,7 +226,7 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return
+    if (overview || event.button !== 0) return
 
     cancelAnimation()
     event.preventDefault()
@@ -299,7 +301,8 @@ export default function useCanvasViewport(isRotated = false): CanvasViewport {
 
   return {
     stageRef,
-    view,
+    // The field geometry already fits and centers the map at unit scale.
+    view: overview ? INITIAL_VIEW : view,
     isDragging,
     centerOn,
     revealPoints,

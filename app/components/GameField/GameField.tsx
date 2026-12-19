@@ -412,6 +412,11 @@ export default function GameField({
   )
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
+  const [effect, setEffect] = useState<ShotEffect | null>(null)
+  const caption = game.flood ? 'Вода прибуває'
+    : effect?.coreFlight || (game.pendingCores > 0 && !game.explosionEffect)
+      ? 'Летить ядро' : null
+  const overview = !!caption || game.pendingCores > 0
   const {
     stageRef,
     view,
@@ -420,10 +425,9 @@ export default function GameField({
     revealPoints,
     getStagePoint,
     handlers,
-  } = useCanvasViewport(isRotated)
+  } = useCanvasViewport(isRotated, overview)
   const playersRef = useRef(players)
   playersRef.current = players
-  const [effect, setEffect] = useState<ShotEffect | null>(null)
   const fireStep = useMemo<ShotEffect | null>(() => {
     const position = game.fireStepEffect
     if (!position) return null
@@ -504,6 +508,7 @@ export default function GameField({
     const fuseTurnsRemaining = coreFuse(state)
     dispatch(setBusy(true))
     setEffect({
+      coreFlight: true,
       from: slot.position,
       to: destination,
       flightPath: bounce
@@ -827,11 +832,11 @@ export default function GameField({
         const at = 780 + (i - 1) * interval
         const last = i === path.length - 1
         const key = `${position.x},${position.y},${at}`
-        if (!last && bubbles.has(key)) continue
+        const reaction = !last && bubbles.has(key) ? undefined : mockReactions.waterBubble
         bubbles.add(key)
         events.push({
-          at, position, reaction: mockReactions.waterBubble,
-          apply: last ? () => dispatch(floodTile(index)) : undefined,
+          at, position, reaction,
+          apply: () => dispatch(floodTile({ pathIndex: index, step: i })),
         })
       }
     })
@@ -872,6 +877,7 @@ export default function GameField({
       return
     }
     setEffect({
+      coreFlight: true,
       from: first.path[0],
       to: first.position,
       volleyPaths: shots.map(({ path }) => path),
@@ -1096,7 +1102,7 @@ export default function GameField({
     const stage = stageRef.current
     const state = gameRef.current
     const slot = state.players[state.currentPlayerIndex]
-    if (!config || !stage || !slot || state.activeItemIndex === null) return
+    if (!config || !stage || !slot || state.activeItemIndex === null || state.isBusy) return
 
     const geometry = getFieldGeometry(
       config,
@@ -1387,6 +1393,7 @@ export default function GameField({
         className={`game-stage${isDragging ? ' is-dragging' : ''}${isRotated ? ' is-rotated' : ''}`}
         {...handlers}
         onPointerDown={(event) => {
+          if (overview) return
           const isPrimaryPress = event.isPrimary && event.button === 0
           const { clientX, clientY } = event
           tapRef.current = isPrimaryPress
@@ -1470,7 +1477,8 @@ export default function GameField({
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
         )}
       </div>
-      {config && slots.length > 0 && (
+      {caption && <div className="game-event-caption" role="status">{caption}</div>}
+      {config && slots.length > 0 && !overview && (
         <button
           type="button"
           className="game-bot-count"
@@ -1532,7 +1540,7 @@ export default function GameField({
           <span aria-hidden="true">↻</span>
         </button>
       )}
-      {config && player && canAct && !statsOpen && !stompTarget && (
+      {config && player && canAct && !overview && !statsOpen && !stompTarget && (
         <ControlPad
           movePoints={`${player.currentMovePoints}/${player.maxMovePoints}`}
           isRotated={isRotated}
@@ -1581,7 +1589,7 @@ export default function GameField({
           }}>Розтоптати</button>
         </Dialog>
       )}
-      {config && player && canAct && !statsOpen && !stompTarget && <ItemWheel />}
+      {config && player && canAct && !overview && !statsOpen && !stompTarget && <ItemWheel />}
       <MessageLayer />
       {playerError && <p className="game-error" role="alert">{playerError}</p>}
     </>

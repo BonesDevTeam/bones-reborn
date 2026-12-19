@@ -20,7 +20,7 @@ export interface ExplosionEvent {
 
 export interface GameState {
   waterTemplates?: Record<'water' | 'waterHole', StaticData>
-  flood?: { holes: Point[]; paths: Point[][]; nextIndex: number; ignited: Point[] }
+  flood?: { holes: Point[]; paths: Point[][]; riders: Record<number, number>; nextIndex: number; ignited: Point[] }
   stolenChests: number | null
   players: PlayerSlot[]
   statics: StaticSlot[]

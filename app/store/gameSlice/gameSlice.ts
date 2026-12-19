@@ -624,7 +624,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
     advanceCataclysms(state, random)
     const flood = planFlood(state, random)
     if (flood) {
-      state.flood = { ...flood, nextIndex, ignited }
+      state.flood = { ...flood, riders: {}, nextIndex, ignited }
       state.isBusy = true
       return
     }
@@ -1099,8 +1099,8 @@ const gameSlice = createSlice({
       state.isBusy = action.payload
       if (!state.isBusy) endTurnIfCurrentPlayerUnavailable(state)
     },
-    floodTile(state, action: PayloadAction<number>) {
-      landWater(state, action.payload)
+    floodTile(state, action: PayloadAction<{ pathIndex: number; step: number }>) {
+      landWater(state, action.payload.pathIndex, action.payload.step)
     },
     finishFlood(state, action: PayloadAction<number>) {
       if (!state.flood) return

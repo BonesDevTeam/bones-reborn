@@ -89,34 +89,56 @@ export function planFlood(state: GameState, random: () => number) {
   return { holes: holes.map(h => ({ ...h.position })), paths }
 }
 
-export function landWater(state: GameState, pathIndex: number) {
+export function landWater(state: GameState, pathIndex: number, step: number) {
   const flood = state.flood
   const path = flood?.paths[pathIndex]
-  if (!flood || !path || !state.waterTemplates) return
-  const position = path[path.length - 1]
+  if (!flood || !path || !path[step] || step < 1 || !state.waterTemplates) return
+  const position = path[step]
+  const last = step === path.length - 1
   const source = path[0]
-  if (state.statics.some(s => s.data.type === 'water' && key(s.position) === key(position))) return
-  state.statics.push({ position: { ...position }, data: { ...state.waterTemplates.water } })
+  if (last) {
+    if (state.statics.some(s => s.data.type === 'water' && key(s.position) === key(position))) return
+    state.statics.push({ position: { ...position }, data: { ...state.waterTemplates.water } })
+  }
+  // Move with this wave only, including through turns and shared path segments.
+  const rider = flood.riders[pathIndex]
+  if (rider !== undefined) {
+    const slot = state.players[rider]
+    const occupied = state.players.some(p => p.data.lives > 0 &&
+      key(p.isRespawning ? p.spawnPosition : p.position) === key(position))
+    if (!occupied && slot.data.lives > 0 && !slot.isRespawning &&
+        key(slot.position) === key(path[step - 1])) {
+      slot.position = { ...position }
+      return
+    }
+    delete flood.riders[pathIndex]
+  }
   for (const [index, slot] of state.players.entries()) {
     if (slot.data.lives <= 0 || slot.isRespawning) continue
     const { x, y } = slot.position
     if (x !== position.x || y !== position.y) continue
+    if (!last) {
+      if (!Object.values(flood.riders).includes(index)) flood.riders[pathIndex] = index
+      return
+    }
     const horizontal = Math.abs(x - source.x) >= Math.abs(y - source.y)
     const dx = horizontal ? Math.sign(x - source.x) : 0
     const dy = horizontal ? 0 : Math.sign(y - source.y)
+    const reserved = new Set(flood.paths.map(route => key(route[route.length - 1])))
     const next = [
       { x: x + dx, y: y + dy },
       { x: x + dy, y: y - dx },
       { x: x - dy, y: y + dx },
       { x: x - dx, y: y - dy },
-    ].find(point => !flood.paths.some(route => key(route[route.length - 1]) === key(point)) &&
+    ].find(point => !reserved.has(key(point)) &&
       canPushTo(state, point) && !state.players.some(p =>
       p.isRespawning && key(p.spawnPosition) === key(point)))
     if (!next) {
-      slot.nextDrownRound = state.turnNumber + 1
+      slot.nextDrownRound ??= state.turnNumber + 1
       continue
     }
     pushPlayer(state, index, next)
+    delete slot.nextDrownRound
     if (state.statics.some(s => s.data.type === 'mine' && s.data.currentHp === 0 &&
       key(s.position) === key(next))) flood.ignited.push(next)
   }

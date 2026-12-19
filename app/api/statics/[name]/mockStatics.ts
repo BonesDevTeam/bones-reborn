@@ -49,7 +49,7 @@ const mockStatics: Record<string, StaticApiData> = {
       full: '/assets/Statics/Images/ratsNest/full.png',
       zero: '/assets/Statics/Images/ratsNest/zero.png',
     },
-    stats: { hp: 30, movementPenalty: 0 },
+    stats: { hp: 30, movementPenalty: 2 },
   },
   boards: {
     name: 'boards',
@@ -165,7 +165,7 @@ const mockStatics: Record<string, StaticApiData> = {
       full: '/assets/Statics/Images/dynamite/full.png',
     },
     size: 0.75,
-    stats: { hp: 1, movementPenalty: 0 },
+    stats: { hp: 1, movementPenalty: 2 },
   },
   oil: {
     name: 'oil',
