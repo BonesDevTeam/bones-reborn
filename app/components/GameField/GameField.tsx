@@ -596,7 +596,8 @@ export default function GameField({
     const reason = getChestBlockReason(state, cell)
     if (reason) {
       const objectName =
-        chest.data.name === 'chArmor' ? 'стійки з одягом' : 'скрині'
+        chest.data.name === 'instruments' ? 'верстака' :
+          chest.data.name === 'chArmor' ? 'стійки з одягом' : 'скрині'
       const messages = {
         busy: 'Зачекайте…',
         dead: 'Персонаж вибув з гри',
@@ -619,18 +620,9 @@ export default function GameField({
       showMessage('Не вдалося завантажити предмет зі скрині', { type: 'error' })
       return
     }
-    const remainingBefore = chest.data.chest?.remainingItems.length ?? 0
+    const inventoryBefore = state.players[currentIndex].data.inventory.length
     dispatch(openChest({ position: cell, item }))
-    const chestAfter = store.getState().game.statics.find(
-      (candidate) =>
-        candidate.data.type === 'chest' &&
-        candidate.position.x === cell.x &&
-        candidate.position.y === cell.y,
-    )
-    if (
-      (chestAfter?.data.chest?.remainingItems.length ?? remainingBefore) <
-      remainingBefore
-    ) {
+    if (store.getState().game.players[currentIndex].data.inventory.length > inventoryBefore) {
       showMessage('Отримано:', {
         image: { src: item.image, alt: item.displayName },
       })

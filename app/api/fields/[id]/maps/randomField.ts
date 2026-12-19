@@ -1,15 +1,7 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
 import mockItems from '../../../items/[name]/mockItems'
-
-const possibleItems = Object.keys(mockItems)
-
-const limits = {
-  box: 60, boxes: 48, barrel: 32, stairs: 10, chest: 24,
-  chArmor: 12, mine: 14, core: 8, oil: 32, fire: 24,
-  powerStation: 4,
-  boards: 8,
-  ratsNest: 4,
-}
+import mockStatics from '../../../statics/[name]/mockStatics'
+import { instruments } from './instruments'
 
 export default function randomField(id: string, seed: number, botCount: number): FieldConfig {
   // Replay the same layout for the preview and the game.
@@ -31,30 +23,44 @@ export default function randomField(id: string, seed: number, botCount: number):
   }
 
   for (let i = 0; i < 4; i++) place({ kind: 'playerSpawn', name: 'sailor' })
-  const types = Object.keys(limits) as (keyof typeof limits)[]
-  let spare = pool.length - botCount - 2 * types.length
-  for (const name of types) {
-    const extra = pick(Math.min(spare, limits[name] - 2) + 1)
-    spare -= extra
-    for (let i = 0; i < 2 + extra; i++) {
-      if (name === 'chest') {
-        place({ kind: 'static', name, chest: {
-          mode: 'random', itemCount: 1 + pick(4), canInspect: true,
-          possibleItems,
-        } })
-      } else if (name === 'chArmor') {
-        place({ kind: 'static', name, chest: {
-          mode: 'fixed', canInspect: true,
-          items: ['LegsArmorT1', 'BodyArmorT1', 'ArmsArmorT1', 'HeadArmorT1'],
-        } })
-      } else if (name === 'fire') {
-        place({ kind: 'static', name, fireLevel: ([1, 2, 3] as const)[pick(3)] })
-      } else if (name === 'core') {
-        place({ kind: 'static', name, fuseRounds: 1 + pick(3) })
-      } else {
-        place({ kind: 'static', name })
-      }
+  // Reserve one slot per definition before drawing any duplicates.
+  const names = Object.keys(mockStatics)
+  const capacity = pool.length - botCount
+  if (names.length > capacity) throw new Error('Not enough cells for all statics and bots.')
+  const placements = [...names]
+  const total = names.length + pick(capacity - names.length + 1)
+  while (placements.length < total) placements.push(names[pick(names.length)])
+
+  const items = Object.keys(mockItems)
+  const armor = items.filter(name => mockItems[name].type === 'armor')
+  const chests: string[][] = []
+  for (const name of placements) {
+    const { type } = mockStatics[name]
+    if (name === instruments.name) {
+      place(instruments)
+    } else if (type === 'chest') {
+      const contents: string[] = []
+      if (name === 'chArmor' && armor.length) contents.push(...armor)
+      else chests.push(contents)
+      place({ kind: 'static', name, chest: { mode: 'fixed', canInspect: true, items: contents } })
+    } else if (type === 'fire') {
+      place({ kind: 'static', name, fireLevel: ([1, 2, 3] as const)[pick(3)] })
+    } else if (type === 'core') {
+      place({ kind: 'static', name, fuseRounds: 1 + pick(3) })
+    } else {
+      place({ kind: 'static', name })
     }
+  }
+
+  // Deal the whole catalog once before filling any remaining loot slots.
+  const remaining = [...items]
+  for (let i = 0; remaining.length; i++) {
+    const [item] = remaining.splice(pick(remaining.length), 1)
+    chests[i % chests.length].push(item)
+  }
+  for (const contents of chests) {
+    const count = 1 + pick(4)
+    while (contents.length < count) contents.push(items[pick(items.length)])
   }
   return {
     id, grid: { columns, rows }, cells,

@@ -29,6 +29,13 @@ export default class Chest extends StaticObject {
     return this.chest.remainingItems.length ? 'full' : 'empty'
   }
 
+  takeItem() {
+    const item = this.chest.remainingItems.shift()
+    if (item && this.chest.mode === 'fixed' && this.chest.replenish) {
+      this.chest.remainingItems.push(item)
+    }
+  }
+
   toJSON(): StaticData {
     return { ...super.toJSON(), chest: this.chest }
   }

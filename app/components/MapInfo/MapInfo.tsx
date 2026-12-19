@@ -420,7 +420,9 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                       (staticObject.chest.canInspect ? (
                         <div>
                           <strong>
-                            {staticObject.name === 'chArmor'
+                            {staticObject.name === 'instruments'
+                              ? 'Інструменти видаються по черзі'
+                              : staticObject.name === 'chArmor'
                               ? 'Одяг на стійці'
                               : 'Вміст скрині'}
                           </strong>
@@ -428,7 +430,8 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                             <div className="map-info-inventory-items map-info-chest-items">
                               {[...new Set(staticObject.chest.remainingItems)].map((name) => {
                                 const item = itemTemplates.get(name)
-                                const count = staticObject.chest.remainingItems.filter(
+                                const count = staticObject.chest.mode === 'fixed' && staticObject.chest.replenish
+                                  ? '∞' : staticObject.chest.remainingItems.filter(
                                   (itemName) => itemName === name,
                                 ).length
                                 if (!item) {

@@ -83,6 +83,15 @@ const mockStatics: Record<string, StaticApiData> = {
     },
     stats: { movementPenalty: 0 },
   },
+  instruments: {
+    name: 'instruments',
+    displayName: 'Теслярський верстак',
+    type: 'chest',
+    description: 'На кораблі дві роботи — латати пробоїни й витирати за тими, хто запізнився з молотком.',
+    images: { full: '/assets/Statics/Images/instruments/full.png' },
+    size: 1.3,
+    stats: { movementPenalty: 0 },
+  },
   chArmor: {
     name: 'chArmor',
     displayName: 'Стійка з одягом',

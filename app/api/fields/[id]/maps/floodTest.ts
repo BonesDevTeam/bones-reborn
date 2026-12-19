@@ -1,4 +1,5 @@
 import type { FieldCell, FieldConfig } from '../../../../model/Field/types'
+import { instruments } from './instruments'
 
 const cells: FieldCell[] = []
 function place(x: number, y: number, name: string) {
@@ -7,6 +8,7 @@ function place(x: number, y: number, name: string) {
 
 for (const [x, y] of [[3, 3], [26, 16], [26, 3], [3, 16]]) {
   cells.push({ x, y, objects: [{ kind: 'playerSpawn', name: 'sailor' }] })
+  cells.push({ x: x < 15 ? x + 1 : x - 1, y, objects: [instruments] })
   cells.push({ x, y: y < 10 ? y + 1 : y - 1, objects: [{
     kind: 'static', name: 'chest',
     chest: { mode: 'fixed', items: ['floorMop', 'floorMop', 'hammer', 'rifle'], canInspect: true },

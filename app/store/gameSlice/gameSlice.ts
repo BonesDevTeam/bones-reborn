@@ -780,7 +780,7 @@ const gameSlice = createSlice({
       const player = Player.fromJSON(playerSlot.data)
       player.spendMovePoints(CHEST_OPEN_COST + player.itemUseWoundPenalty)
       player.inventory = [...player.inventory, createItemFromJSON(item).toJSON()]
-      chest.chest.remainingItems.shift()
+      chest.takeItem()
       playerSlot.data = player.toJSON()
       chestSlot.data = chest.toJSON()
     },

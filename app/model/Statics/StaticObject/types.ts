@@ -26,6 +26,7 @@ export type ChestConfig =
     }
   | {
       mode: 'fixed'
+      replenish?: boolean
       items: string[]
       canInspect: boolean
     }
