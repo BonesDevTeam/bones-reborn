@@ -12,6 +12,7 @@ export interface SpriteTeleportAnimation {
 }
 
 export interface Sprite {
+  controlZone?: { minRange: number; maxRange: number }
   water?: Record<string, string>
   turns?: number
   powerStation?: boolean

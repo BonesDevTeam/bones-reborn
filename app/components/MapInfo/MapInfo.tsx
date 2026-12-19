@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
 import Chest from '../../model/Statics/Chest/Chest'
+import Cannon from '../../model/Statics/Cannon/Cannon'
 import Player from '../../model/Characters/Player/Player'
 import { HealthFigure } from '../PlayerStatus/PlayerStatus'
 import Dialog from '../Dialog/Dialog'
@@ -409,6 +410,14 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                     </p>
                     {staticObject.isPassable && (
                       <p>Штраф руху: {staticObject.movementPenalty}</p>
+                    )}
+                    {staticObject instanceof Cannon && staticObject.state !== 'zero' && (
+                      <>
+                        <p>Зона вогню: {staticObject.cannon.minRange}–{staticObject.cannon.maxRange} клітинок</p>
+                        <p>Боєзапас: {staticObject.cannon.ammo}/{staticObject.cannon.magazine}</p>
+                        <p>Перезарядка: {staticObject.cannon.reload} ходів</p>
+                        {staticObject.cannon.cooldown > 0 && <p>До готовності: {staticObject.cannon.cooldown}</p>}
+                      </>
                     )}
                     {staticObject.type === 'oil' &&
                       staticObject.fuseTurnsRemaining !== undefined && (

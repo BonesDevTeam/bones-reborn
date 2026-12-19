@@ -1,4 +1,5 @@
 import Box from '../Box/Box'
+import Cannon from '../Cannon/Cannon'
 import Water from '../Water/Water'
 import WaterHole from '../Water/WaterHole'
 import RatsNest from '../RatsNest/RatsNest'
@@ -18,6 +19,8 @@ import type { ChestConfig, StaticApiData, StaticData } from './types'
 
 export function createStaticFromJSON(data: StaticData): StaticObject {
   switch (data.type) {
+    case 'cannon':
+      return new Cannon(data)
     case 'water':
       return new Water(data)
     case 'waterHole':
@@ -71,6 +74,7 @@ export function createStaticFromApi(
   }
 
   return createStaticFromJSON({
+    ...(data.cannon ? { cannon: { ...data.cannon, ammo: data.cannon.magazine, cooldown: 0 } } : {}),
     name: data.name,
     displayName: data.displayName,
     type: data.type,

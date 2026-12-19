@@ -2,6 +2,7 @@ import type { PlayerSlot } from '../../model/Characters/Player/types'
 import type { ReactionConfig } from '../../model/Animation/types'
 import type { StaticData, StaticSlot } from '../../model/Statics/StaticObject/types'
 import type { Point } from '../../shared/types'
+import type { CannonShot, CannonTarget } from '../../model/Statics/Cannon/Cannon'
 
 export type { ShotTarget } from '../../model/Items/Item/types'
 
@@ -19,6 +20,9 @@ export interface ExplosionEvent {
 }
 
 export interface GameState {
+  cannonQueue: CannonTarget[]
+  cannonShot?: CannonShot
+  cannonWarning?: { name: string; position: Point }[]
   waterTemplates?: Record<'water' | 'waterHole', StaticData>
   flood?: { holes: Point[]; paths: Point[][]; riders: Record<number, number>; nextIndex: number; ignited: Point[] }
   stolenChests: number | null

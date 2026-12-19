@@ -299,6 +299,30 @@ export default function SpriteLayer({
         }
       })
 
+      const cannon = spritesRef.current.find(sprite => sprite.controlZone)
+      if (cannon?.controlZone) {
+        const { gridX, gridY, cellSize } = geometry
+        const { minRange, maxRange } = cannon.controlZone
+        context.save()
+        context.beginPath()
+        context.rect(gridX, gridY, config.grid.columns * cellSize, config.grid.rows * cellSize)
+        context.clip()
+        context.beginPath()
+        // Chebyshev distance gives a square ring with a blind spot in the middle.
+        for (const radius of [maxRange, minRange - 1]) {
+          if (radius < 0) continue
+          const side = (radius * 2 + 1) * cellSize
+          context.rect(gridX + (cannon.position.x - radius) * cellSize,
+            gridY + (cannon.position.y - radius) * cellSize, side, side)
+        }
+        context.fillStyle = 'rgb(255 40 40 / 20%)'
+        context.fill('evenodd')
+        context.strokeStyle = '#ff5656'
+        context.lineWidth = Math.max(1, cellSize * 0.06)
+        context.stroke()
+        context.restore()
+      }
+
       spritesRef.current.forEach(({ position, target, placementMarker }) => {
         const x = geometry.gridX + position.x * geometry.cellSize
         const y = geometry.gridY + position.y * geometry.cellSize

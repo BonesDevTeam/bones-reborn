@@ -51,9 +51,10 @@ export default class RocketLauncher extends RangedWeapon {
     return hits
   }
 
-  explode(state: GameState, center: Point, random: () => number, hits = this.rollHits(state, center, random)) {
+  explode(state: GameState, center: Point, random: () => number, hits = this.rollHits(state, center, random),
+    owner: number | null = state.currentPlayerIndex) {
     for (const { index, part } of hits) {
-      damagePlayer(state, index, part, this.stats.playerDamage, state.currentPlayerIndex)
+      damagePlayer(state, index, part, this.stats.playerDamage, owner ?? undefined)
     }
 
     state.statics = state.statics.filter(({ position, data }) =>

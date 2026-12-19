@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
+import { MAX_SAILORS } from '../../model/Field/limits'
 import { DEFAULT_TURNS_BEFORE_CATACLYSM } from '../../model/Statics/Core/bombardment'
 import fetchJson from '../../lib/fetchJson/fetchJson'
 import randomElement from '../../lib/randomElement/randomElement'
@@ -19,8 +20,14 @@ const MAP_OPTIONS = [
   { id: 'paw', label: 'Лапа' },
   { id: 'center', label: 'Центр' },
   { id: 'fourTides', label: 'Чотири припливи' },
-  { id: 'floodTest', label: 'Тест · Тече трюм' },
+  { id: 'gunDeck', label: 'Гарматна палуба' },
   { id: 'random', label: 'Випадкова карта' },
+]
+
+const RAT_MAP_OPTIONS = [
+  { id: 'rats', label: 'Щурячий трюм' },
+  { id: 'narrows', label: 'Вузькі лазівки' },
+  { id: 'smugglers', label: 'Контрабандні ходи' },
 ]
 
 export interface GameSetup {
@@ -42,7 +49,7 @@ export default function GameMenu({
   const [boardingBots, setBoardingBots] = useState('10')
   const [ratModeSailors, setRatModeSailors] = useState('8')
   const [nestCount, setNestCount] = useState('3')
-  const [narrows, setNarrows] = useState(false)
+  const [ratMapIndex, setRatMapIndex] = useState(0)
   const rats = mode === 'rats'
   const botCount = rats ? ratModeSailors : boardingBots
   const setBotCount = rats ? setRatModeSailors : setBoardingBots
@@ -61,9 +68,9 @@ export default function GameMenu({
   const setSetting = rats ? setNestCount : setTurns
   const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів між катаклізмами'
   const layoutId = rats
-    ? (narrows ? 'narrows' : 'rats')
+    ? RAT_MAP_OPTIONS[ratMapIndex].id
     : fieldId === 'random'
-    ? `random-${layoutSeed}-${Math.max(1, Math.min(20, Math.floor(numericBotCount) || 1))}`
+    ? `random-${layoutSeed}-${Math.max(1, Math.min(MAX_SAILORS, Math.floor(numericBotCount) || 1))}`
     : fieldId
 
   useEffect(() => {
@@ -86,14 +93,14 @@ export default function GameMenu({
   const adjustBotCount = (amount: number) => {
     setBotCount((current) => {
       const value = Number(current)
-      if (!Number.isInteger(value) || value < minBots || value > 20) return String(minBots)
-      return String(Math.max(minBots, Math.min(20, value + amount)))
+      if (!Number.isInteger(value) || value < minBots || value > MAX_SAILORS) return String(minBots)
+      return String(Math.max(minBots, Math.min(MAX_SAILORS, value + amount)))
     })
   }
 
   const adjustMap = (amount: number) => {
     if (rats) {
-      setNarrows(current => !current)
+      setRatMapIndex(current => (current + amount + RAT_MAP_OPTIONS.length) % RAT_MAP_OPTIONS.length)
       return
     }
     const currentIndex = MAP_OPTIONS.findIndex(({ id }) => id === fieldId)
@@ -185,7 +192,7 @@ export default function GameMenu({
                 <span aria-hidden="true">←</span>
               </button>
               <span className="game-menu-map-name" aria-live="polite">
-                {rats ? (narrows ? 'Вузькі лазівки' : 'Щурячий трюм') : selectedMap?.label ?? MAP_OPTIONS[0].label}
+                {rats ? RAT_MAP_OPTIONS[ratMapIndex].label : selectedMap?.label ?? MAP_OPTIONS[0].label}
               </span>
               <button
                 type="button"
@@ -213,23 +220,23 @@ export default function GameMenu({
                   type="number"
                   inputMode="numeric"
                   min={minBots}
-                  max="20"
+                  max={MAX_SAILORS}
                   step="1"
                   required
-                  aria-label={`${rats ? 'П’яні матроси' : 'Ворожа команда'}, від ${minBots} до 20`}
+                  aria-label={`${rats ? 'П’яні матроси' : 'Ворожа команда'}, від ${minBots} до ${MAX_SAILORS}`}
                   value={botCount}
                   onChange={(event) => setBotCount(event.target.value)}
                 />
                 <button
                   type="button"
                   aria-label={rats ? 'Збільшити кількість матросів' : 'Збільшити ворожу команду'}
-                  disabled={numericBotCount >= 20}
+                  disabled={numericBotCount >= MAX_SAILORS}
                   onClick={() => adjustBotCount(1)}
                 >
                   <span aria-hidden="true">+</span>
                 </button>
               </div>
-              <span className="game-menu-field-hint">Від {minBots} до 20</span>
+              <span className="game-menu-field-hint">Від {minBots} до {MAX_SAILORS}</span>
             </label>
             <label>
               <span>{settingLabel}</span>

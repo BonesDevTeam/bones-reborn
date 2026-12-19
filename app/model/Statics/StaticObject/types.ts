@@ -1,6 +1,7 @@
 import type { Point } from '../../../shared/types'
 
 export type StaticType =
+  | 'cannon'
   | 'water'
   | 'waterHole'
   | 'ratsNest'
@@ -35,7 +36,16 @@ export type ChestData = ChestConfig & {
   remainingItems: string[]
 }
 
+export interface CannonConfig {
+  weapon: 'rifle' | 'rocketLauncher' | 'oilTanker'
+  minRange: number
+  maxRange: number
+  magazine: number
+  reload: number
+}
+
 export interface StaticApiData {
+  cannon?: CannonConfig
   name: string
   displayName: string
   type: StaticType
@@ -46,6 +56,7 @@ export interface StaticApiData {
 }
 
 export interface StaticData {
+  cannon?: CannonConfig & { ammo: number; cooldown: number }
   waterPool?: number
   waterCapacity?: number
   fireLevel?: number

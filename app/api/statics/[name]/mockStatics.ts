@@ -1,6 +1,48 @@
 import type { StaticApiData } from '../../../model/Statics/StaticObject/types'
 
 const mockStatics: Record<string, StaticApiData> = {
+  sniperCannon: {
+    name: 'sniperCannon',
+    displayName: 'Снайперська гармата',
+    type: 'cannon',
+    description: 'Якщо ти бачиш цю пушку, вона бачить тебе',
+    images: {
+      full: '/assets/Statics/Images/sniperCannon/full.png',
+      half: '/assets/Statics/Images/sniperCannon/half.png',
+      empty: '/assets/Statics/Images/sniperCannon/empty.png',
+      zero: '/assets/Statics/Images/sniperCannon/zero.png',
+    },
+    stats: { hp: 26, movementPenalty: 2 },
+    cannon: { weapon: 'rifle', minRange: 3, maxRange: 7, magazine: 3, reload: 6 },
+  },
+  rocketCannon: {
+    name: 'rocketCannon',
+    displayName: 'Гармата-ракетниця',
+    type: 'cannon',
+    description: 'Розривна сила!',
+    images: {
+      full: '/assets/Statics/Images/rocketCannon/full.png',
+      half: '/assets/Statics/Images/rocketCannon/half.png',
+      empty: '/assets/Statics/Images/rocketCannon/empty.png',
+      zero: '/assets/Statics/Images/rocketCannon/zero.png',
+    },
+    stats: { hp: 34, movementPenalty: 2 },
+    cannon: { weapon: 'rocketLauncher', minRange: 3, maxRange: 4, magazine: 1, reload: 5 },
+  },
+  oilCannon: {
+    name: 'oilCannon',
+    displayName: 'Мазутна гармата',
+    type: 'cannon',
+    description: 'З неї явно щось підтікає',
+    images: {
+      full: '/assets/Statics/Images/oilCannon/full.png',
+      half: '/assets/Statics/Images/oilCannon/half.png',
+      empty: '/assets/Statics/Images/oilCannon/empty.png',
+      zero: '/assets/Statics/Images/oilCannon/zero.png',
+    },
+    stats: { hp: 38, movementPenalty: 2 },
+    cannon: { weapon: 'oilTanker', minRange: 3, maxRange: 5, magazine: 2, reload: 4 },
+  },
   water: {
     name: 'water',
     displayName: 'Морська вода',

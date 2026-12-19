@@ -13,6 +13,7 @@ import Weapon from '../../model/Items/Weapon/Weapon'
 import FloorMop from '../../model/Items/FloorMop/FloorMop'
 import RangedWeapon from '../../model/Items/RangedWeapon/RangedWeapon'
 import RocketLauncher from '../../model/Items/RocketLauncher/RocketLauncher'
+import Rifle from '../../model/Items/Rifle/Rifle'
 import RazeGun from '../../model/Items/RazeGun/RazeGun'
 import RumBottle from '../../model/Items/RumBottle/RumBottle'
 import Player from '../../model/Characters/Player/Player'
@@ -34,6 +35,7 @@ import {
 } from '../../model/Statics/Core/bombardment'
 import {
   landVolley,
+  cannonImpact,
   activateStairs,
   applyShot,
   rocketEvent,
@@ -79,7 +81,7 @@ import type { ShotTarget } from '../../store/gameSlice/gameSlice'
 import getNextMove from '../../lib/ai/getNextMove'
 import fetchJson from '../../lib/fetchJson/fetchJson'
 import randomElement from '../../lib/randomElement/randomElement'
-import { showMessage } from '../../lib/messages/messages'
+import { getMessages, showMessage, subscribeMessages } from '../../lib/messages/messages'
 import ControlPad from '../ControlPad/ControlPad'
 import EffectLayer from '../EffectLayer/EffectLayer'
 import Dialog from '../Dialog/Dialog'
@@ -267,6 +269,8 @@ export default function GameField({
   const stairsAnimationIdRef = useRef(0)
   const aiEscapeStairsTargetRef = useRef<Point | null>(null)
   const [isRotated, setIsRotated] = useState(false)
+  const [selectedCannon, setSelectedCannon] = useState<Point | null>(null)
+  const [warnings, setWarnings] = useState<{ id: number; position: Point }[]>([])
   const staticSprites = useMemo<Sprite[]>(() => {
     const targets = canAct ? getShotTargets(game) : []
 
@@ -276,10 +280,15 @@ export default function GameField({
           position.x === slot.position.x && position.y === slot.position.y,
       )
       const staticObject = createStaticFromJSON(slot.data)
+      const selected = !!slot.data.cannon && !!slot.data.currentHp &&
+        selectedCannon?.x === slot.position.x && selectedCannon.y === slot.position.y
       return {
+        controlZone: selected ? slot.data.cannon : undefined,
         src: staticObject instanceof RatsNest && staticObject.currentHp && RatsNest.isReady(game, slot.position)
           ? staticObject.images.full : staticObject.image,
         powerStation: staticObject.type === 'powerStation' && staticObject.state !== 'zero',
+        hostile: selected || !!slot.data.cannon && !!slot.data.currentHp && warnings.some(({ position }) =>
+          position.x === slot.position.x && position.y === slot.position.y),
         water: staticObject.type === 'water' ? staticObject.images : undefined,
         fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
@@ -347,7 +356,7 @@ export default function GameField({
         activeItem.stats.playerDamage ? { position, target: {} } : { position, placementMarker: true },
       ),
     ]
-  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, canAct])
+  }, [staticSlots, game, activeItem, currentPlayerSlot, itemTemplates, canAct, warnings, selectedCannon])
   const { otherPlayerSprites, currentPlayerSprites } = useMemo(() => {
     const targets = canAct ? getShotTargets(game) : []
     const otherPlayerSprites: Sprite[] = []
@@ -577,6 +586,12 @@ export default function GameField({
     if (game.activeItemIndex !== null) return
 
     const state = store.getState().game
+    const cannon = state.statics.find(s => s.data.cannon && s.data.currentHp &&
+      s.position.x === cell.x && s.position.y === cell.y)
+    if (cannon) {
+      setSelectedCannon(previous => previous?.x === cell.x && previous.y === cell.y ? null : cell)
+      return
+    }
     if (state.stolenChests != null && state.statics.some(s =>
       s.data.type === 'ratsNest' && s.data.currentHp &&
       s.position.x === cell.x && s.position.y === cell.y)) {
@@ -935,6 +950,63 @@ export default function GameField({
     })
   }, [config, game.oilStepEffect, dispatch])
 
+  useEffect(() => subscribeMessages(() => {
+    const visible = getMessages()
+    setWarnings(current => {
+      const active = current.filter(w => visible.some(message => message.id === w.id))
+      return active.length === current.length ? current : active
+    })
+  }), [])
+
+  useEffect(() => {
+    const guns = game.cannonWarning
+    if (!guns?.length) return
+    const names = [...new Set(guns.map(gun => gun.name))]
+    const id = showMessage(`Обережно! Попереду зона вогню — ${names.join(', ')}.`, {
+      type: 'error', duration: 3000,
+    })
+    setWarnings(current => [...current, ...guns.map(({ position }) => ({ id, position }))])
+  }, [game.cannonWarning])
+
+  useEffect(() => {
+    const shot = game.cannonShot
+    if (!shot || effect || game.oilStepEffect || statsOpen || !config) return
+    const { from, to } = shot
+    const item = itemTemplates.get(shot.weapon)
+    if (!item) return
+    const weapon = createItemFromJSON(item)
+    const seed = Math.random()
+    const onDone = () => {
+      setEffect(null)
+      dispatch(finishImpact(Math.random()))
+    }
+    if (weapon instanceof Rifle) {
+      const index = game.players.findIndex(p => p.data.lives > 0 && !p.isRespawning &&
+        p.position.x === to.x && p.position.y === to.y)
+      const part = index < 0 ? null : weapon.rollBodyPart(Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)))
+      const hits = part ? [{ index, position: to, part }] : []
+      setEffect({
+        from, to, bullet: weapon.bullet, impactHits: hits,
+        reaction: part ? weapon.reactions.player : index < 0 ? weapon.reactions.static : weapon.reactions.miss,
+        onImpact: () => dispatch(cannonImpact({ item, hits, seed })), onDone,
+      })
+    } else if (weapon instanceof RocketLauncher) {
+      const hits = weapon.rollHits(game, to)
+      setEffect({
+        from, to, bullet: weapon.bullet, arcHeight: 1.5,
+        impactHits: hits, reaction: weapon.reactions.static,
+        onImpact: () => dispatch(cannonImpact({ item, hits, seed })), onDone,
+      })
+    } else {
+      const drops = getOilPatchPositions(game, to)
+      setEffect({
+        from, to, extraBulletTargets: drops.slice(1), reactionCenters: drops,
+        bullet: mockBullets.oilBullet, reaction: mockReactions.oilSplash,
+        onImpact: () => dispatch(cannonImpact({ item, drops, oil: staticTemplates.oil, seed })), onDone,
+      })
+    }
+  }, [game, effect, config, statsOpen, itemTemplates, staticTemplates, dispatch])
+
   const teleportWithMap = (target: Point) => {
     const state = store.getState().game
     const slot = state.players[state.currentPlayerIndex]
@@ -1167,10 +1239,21 @@ export default function GameField({
       screenY >= marginY &&
       screenY <= stage.clientHeight - marginY
 
-    if (!isInsideZone) centerOn(world)
+    if (!isInsideZone && !warnings.length) centerOn(world)
     // React only to player movement, not to camera changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPosition])
+
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage || !config || overview || !warnings.length || !currentPosition) return
+    const { gridX, gridY, cellSize } = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
+    const points = [currentPosition, ...warnings.map(w => w.position)]
+    revealPoints(points.flatMap(({ x, y }) => [
+      { x: gridX + x * cellSize, y: gridY + y * cellSize },
+      { x: gridX + (x + 1) * cellSize, y: gridY + (y + 1) * cellSize },
+    ]))
+  }, [config, currentPosition, warnings, overview, isRotated, revealPoints, stageRef])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -1245,6 +1328,7 @@ export default function GameField({
           )
           const itemDefs = await loadUnique<ItemData>(
             [
+              ...[...staticDefs.values()].flatMap(def => def.cannon ? [{ name: def.cannon.weapon }] : []),
               ...[...playerDefs.values()].flatMap((def) =>
                 def.startingInventory.map((name) => ({ name })),
               ),

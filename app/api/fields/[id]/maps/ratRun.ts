@@ -1,5 +1,6 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
 import mockItems from '../../../items/[name]/mockItems'
+import smugglers from './smugglers'
 
 const possibleItems = Object.values(mockItems)
   .filter(item => item.stats.chargesPerGame !== undefined)
@@ -15,7 +16,12 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
     cells.push({ x, y, objects: [object] })
   }
 
-  if (id === 'narrows' || id.startsWith('narrows-')) {
+  if (id === 'smugglers' || id.startsWith('smugglers-')) {
+    for (const cell of smugglers.cells) {
+      occupied.add(cell.y * columns + cell.x)
+      cells.push(cell)
+    }
+  } else if (id === 'narrows' || id.startsWith('narrows-')) {
     // Mirror the northwest quarter.
     const quarter = [
       '.....#.......#.',

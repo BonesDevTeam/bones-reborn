@@ -30,19 +30,19 @@ export function showMessage(
   text: string,
   { type = 'info', duration = DEFAULT_DURATION, image }: ShowMessageOptions = {},
 ) {
-  if (
-    messages.some(
+  const existing = messages.find(
       (item) =>
         item.text === text &&
         item.image?.src === image?.src &&
         item.image?.alt === image?.alt &&
         !item.isHiding,
-    )
-  ) return
+  )
+  if (existing) return existing.id
 
   const id = nextId++
   setMessages([...messages, { id, text, type, isHiding: false, image }].slice(-MAX_MESSAGES))
   setTimeout(() => hideMessage(id), duration)
+  return id
 }
 
 export function subscribeMessages(listener: () => void) {

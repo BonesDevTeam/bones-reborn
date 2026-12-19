@@ -58,6 +58,7 @@ const mockItems: Record<string, ItemData> = {
         { type: 'barrel', destroyedOnly: true },
         { type: 'powerStation', destroyedOnly: true },
         { type: 'ratsNest', destroyedOnly: true },
+        { type: 'cannon', destroyedOnly: true },
       ],
     },
     reactions: {

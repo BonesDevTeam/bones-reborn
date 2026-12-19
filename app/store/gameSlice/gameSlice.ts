@@ -22,6 +22,8 @@ import Player, { MAX_INVENTORY_SLOTS } from '../../model/Characters/Player/Playe
 import damagePlayer from '../../model/Characters/Player/damagePlayer'
 import getGameResult from '../../model/Field/gameResult'
 import PowerStation from '../../model/Statics/PowerStation/PowerStation'
+import Cannon from '../../model/Statics/Cannon/Cannon'
+import Rifle from '../../model/Items/Rifle/Rifle'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
@@ -45,6 +47,7 @@ export type { GameState, MoveBlockReason, ShotTarget }
 
 // The store holds plain data only (toJSON()) so the state stays serializable.
 const initialState: GameState = {
+  cannonQueue: [],
   stolenChests: null,
   players: [],
   statics: [],
@@ -307,14 +310,22 @@ export function getStaticInstallerPlacementTargets(
 export function getOilPatchPositions(state: GameState, target: Point): Point[] {
   if (!state.fieldSize) return []
   const neighbors = getNeighboringCells(target, state.fieldSize, [], false, 8)
-  if (neighbors.length < OilTanker.DROPS - 1) return []
-
   const positions = [target]
-  while (positions.length < OilTanker.DROPS) {
+  while (positions.length < OilTanker.DROPS && neighbors.length) {
     const index = Math.floor(Math.random() * neighbors.length)
     positions.push(neighbors.splice(index, 1)[0])
   }
   return positions
+}
+
+function placeOil(state: GameState, position: Point, data: StaticData) {
+  const existing = state.statics.findIndex(s => s.data.type === 'oil' && isSameCell(s.position, position))
+  if (existing !== -1) state.statics.splice(existing, 1)
+  const blocker = state.statics.findIndex(s =>
+    isSameCell(s.position, position) && !createStaticFromJSON(s.data).isPassable)
+  state.statics.splice(blocker === -1 ? state.statics.length : blocker, 0, {
+    data: { ...data, fuseTurnsRemaining: Oil.DRYING_TURNS }, position,
+  })
 }
 
 export function getMapTeleportTargets(
@@ -621,6 +632,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
     state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
     dryOilPatches(state)
+    Cannon.reload(state)
     advanceCataclysms(state, random)
     const flood = planFlood(state, random)
     if (flood) {
@@ -691,6 +703,9 @@ const gameSlice = createSlice({
         state.players.findIndex((slot) => slot.data.lives > 0),
       )
       state.turnNumber = 1
+      state.cannonQueue = []
+      delete state.cannonShot
+      delete state.cannonWarning
       state.cataclysms = []
       if (state.stolenChests == null) RatsNest.spawn(state)
       state.pendingCores = 0
@@ -912,20 +927,7 @@ const gameSlice = createSlice({
           }
         }
         if (item instanceof OilTanker) {
-          const existingOil = state.statics.findIndex(
-            (staticSlot) =>
-              staticSlot.data.type === 'oil' &&
-              isSameCell(staticSlot.position, staticPosition),
-          )
-          if (existingOil !== -1) state.statics.splice(existingOil, 1)
-          const blocker = state.statics.findIndex(
-            (slot) => isSameCell(slot.position, staticPosition) &&
-              !createStaticFromJSON(slot.data).isPassable,
-          )
-          state.statics.splice(blocker === -1 ? state.statics.length : blocker, 0, {
-            data: { ...data, fuseTurnsRemaining: Oil.DRYING_TURNS },
-            position: staticPosition,
-          })
+          placeOil(state, staticPosition, data)
           return
         }
 
@@ -1137,6 +1139,38 @@ const gameSlice = createSlice({
     clearFireStepEffect(state) {
       state.fireStepEffect = null
     },
+    cannonImpact(state, action: PayloadAction<{
+      item: ItemData
+      hits?: RocketHit[]
+      oil?: StaticData
+      drops?: Point[]
+      seed: number
+    }>) {
+      const shot = state.cannonShot
+      if (!shot || shot.weapon !== action.payload.item.name) return
+      delete state.cannonShot
+      const { item, hits, oil, drops, seed } = action.payload
+      const weapon = createItemFromJSON(item)
+      const random = createSeededRandom(seed)
+      if (weapon instanceof RocketLauncher) {
+        weapon.explode(state, shot.to, random, hits, null)
+      } else if (weapon instanceof OilTanker && oil && drops) {
+        for (const point of drops) placeOil(state, point, oil)
+        state.statics = resolveFireLayers(state.statics)
+      } else if (weapon instanceof Rifle) {
+        const hit = hits?.[0]
+        if (hit) damagePlayer(state, hit.index, hit.part, weapon.stats.playerDamage)
+        else {
+          const wall = state.statics.find(s => isSameCell(s.position, shot.to) &&
+            s.data.currentHp && createStaticFromJSON(s.data).blocksShots)
+          if (wall) {
+            const object = createStaticFromJSON(wall.data)
+            object.takeDamage(weapon.rollDamage(random))
+            wall.data = object.toJSON()
+          }
+        }
+      }
+    },
     rocketEvent(state, action: PayloadAction<RocketEvent>) {
       if (state.isBusy) RazeGun.applyEvent(state, action.payload)
     },
@@ -1324,6 +1358,7 @@ const gameSlice = createSlice({
 })
 
 export const {
+  cannonImpact,
   floodTile,
   finishFlood,
   stompNest,
@@ -1361,7 +1396,15 @@ function surroundedStations(state: GameState) {
 
 // Resolve placement and repair only once their animation has released the field.
 export default function gameReducer(previous: GameState | undefined, action: UnknownAction): GameState {
-  const state = gameSlice.reducer(previous, action)
+  let state = gameSlice.reducer(previous, action)
+  if (previous && !setPlayers.match(action) && state.players.length &&
+      (previous.players !== state.players || state.cannonQueue.length) &&
+      (state.cannonQueue.length || state.statics.some(s => s.data.cannon))) {
+    state = createNextState(state, draft => {
+      if (previous.players !== state.players) Cannon.detect(previous, draft)
+      if (draft.cannonQueue.length && !getGameResult(draft)) Cannon.fireNext(draft, Math.random)
+    })
+  }
   if (state.isBusy || !state.players.length || !state.initialStationCount ||
     (previous?.statics === state.statics && !previous.isBusy && !setPlayers.match(action))) return state
   const stations = surroundedStations(state)

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import mockFields from './mockFields'
+import { MAX_SAILORS } from '../../../model/Field/limits'
 import randomField from './maps/randomField'
 import ratRun from './maps/ratRun'
 
@@ -8,11 +9,11 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params
-  if (id === 'rats' || id === 'narrows') return NextResponse.json(ratRun(id))
-  const rats = /^(?:rats|narrows)-(\d{1,10})-([1-9]|10)$/.exec(id)
+  if (id === 'rats' || id === 'narrows' || id === 'smugglers') return NextResponse.json(ratRun(id))
+  const rats = /^(?:rats|narrows|smugglers)-(\d{1,10})-([1-9]|10)$/.exec(id)
   if (rats) return NextResponse.json(ratRun(id, Number(rats[1]), Number(rats[2])))
-  const layout = /^random-(\d{1,10})-([1-9]|1\d|20)$/.exec(id)
-  if (layout) {
+  const layout = /^random-(\d{1,10})-([1-9]\d*)$/.exec(id)
+  if (layout && Number(layout[2]) <= MAX_SAILORS) {
     return NextResponse.json(randomField(id, Number(layout[1]), Number(layout[2])))
   }
   const field = mockFields[id]
