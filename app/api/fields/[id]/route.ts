@@ -9,8 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params
-  if (id === 'rats' || id === 'narrows' || id === 'smugglers') return NextResponse.json(ratRun(id))
-  const rats = /^(?:rats|narrows|smugglers)-(\d{1,10})-([1-9]|10)$/.exec(id)
+  if (['rats', 'narrows', 'smugglers', 'ratBastion'].includes(id)) return NextResponse.json(ratRun(id))
+  const rats = /^(?:rats|narrows|smugglers|ratBastion)-(\d{1,10})-([1-9]|10)$/.exec(id)
   if (rats) return NextResponse.json(ratRun(id, Number(rats[1]), Number(rats[2])))
   const layout = /^random-(\d{1,10})-([1-9]\d*)$/.exec(id)
   if (layout && Number(layout[2]) <= MAX_SAILORS) {

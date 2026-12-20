@@ -1,4 +1,5 @@
 import type { FieldCell, FieldConfig } from '../../../../model/Field/types'
+import { possibleItems } from './loot'
 
 const box = { kind: 'static', name: 'box' } as const
 const boxes = { kind: 'static', name: 'boxes' } as const
@@ -10,19 +11,7 @@ const chest = {
   chest: {
     mode: 'random' as const,
     itemCount: 3,
-    possibleItems: [
-      'mineInstaller',
-      'core',
-      'medkit',
-      'rifle',
-      'chicken',
-      'rumBottle',
-      'oilTanker',
-      'hammer',
-      'floorMop',
-      'rocketLauncher',
-      'fireGun',
-    ],
+    possibleItems,
     canInspect: true,
   },
 }
@@ -37,6 +26,16 @@ const armorChest = {
 }
 
 const cells: FieldCell[] = [
+  { x: 10, y: 4, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 19, y: 15, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 19, y: 4, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 10, y: 15, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 7, y: 7, objects: [{ kind: 'static', name: 'oilCannon' }] },
+  { x: 22, y: 12, objects: [{ kind: 'static', name: 'oilCannon' }] },
+  { x: 22, y: 7, objects: [{ kind: 'static', name: 'oilCannon' }] },
+  { x: 7, y: 12, objects: [{ kind: 'static', name: 'oilCannon' }] },
+  { x: 23, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
+  { x: 6, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 6, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 23, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 1, y: 1, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },

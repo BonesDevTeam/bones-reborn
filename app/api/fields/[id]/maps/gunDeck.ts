@@ -1,10 +1,6 @@
 import type { CellObject, FieldConfig } from '../../../../model/Field/types'
-import mockItems from '../../../items/[name]/mockItems'
+import { possibleItems } from './loot'
 import { instruments } from './instruments'
-
-const possibleItems = Object.values(mockItems)
-  .filter(item => item.stats.chargesPerGame !== undefined)
-  .map(item => item.name)
 
 const treasure: CellObject = {
   kind: 'static', name: 'chest',

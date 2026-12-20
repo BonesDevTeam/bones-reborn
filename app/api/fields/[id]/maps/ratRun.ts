@@ -1,10 +1,7 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
-import mockItems from '../../../items/[name]/mockItems'
+import { possibleItems } from './loot'
 import smugglers from './smugglers'
-
-const possibleItems = Object.values(mockItems)
-  .filter(item => item.stats.chargesPerGame !== undefined)
-  .map(item => item.name)
+import { bastionCells } from './bastion'
 
 export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
   const columns = 30
@@ -16,8 +13,9 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
     cells.push({ x, y, objects: [object] })
   }
 
-  if (id === 'smugglers' || id.startsWith('smugglers-')) {
-    for (const cell of smugglers.cells) {
+  const layout = id.split('-')[0]
+  if (layout === 'smugglers' || layout === 'ratBastion') {
+    for (const cell of layout === 'ratBastion' ? bastionCells : smugglers.cells) {
       occupied.add(cell.y * columns + cell.x)
       cells.push(cell)
     }
@@ -27,11 +25,11 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
       '.....#.......#.',
       '.S.#.#.#####.#.',
       '.###...#...#...',
-      '...P.#.#...###.',
+      '...P.#.#...#R#.',
       '##.###.###...#.',
       '...#.....#.C.#.',
       '##.#.###.#####.',
-      '...#...#.......',
+      '...#...#.O.....',
       '.#####.#.##b##.',
       '.......#...C...',
     ]
@@ -41,6 +39,9 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
       const bottom = rows - 1 - y
       for (const [cx, cy] of [[x, y], [right, bottom], [right, y], [x, bottom]]) {
         if (tile === 'P') place(cx, cy, { kind: 'playerSpawn', name: 'sailor' })
+        else if (tile === 'R' || tile === 'O') place(cx, cy, {
+          kind: 'static', name: tile === 'R' ? 'rocketCannon' : 'oilCannon',
+        })
         else if (tile === 'C') place(cx, cy, {
           kind: 'static', name: 'chest',
           chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
@@ -64,6 +65,12 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
       }
     }
     // Two cargo holds with side entrances and a clear central aisle.
+    for (const x of [13, 16]) {
+      for (const y of [2, 17]) place(x, y, { kind: 'static', name: 'sniperCannon' })
+    }
+    for (const x of [9, 20]) {
+      for (const y of [7, 12]) place(x, y, { kind: 'static', name: 'rocketCannon' })
+    }
     for (const x of [7, 22]) {
       for (const y of [2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16, 17]) {
         place(x, y, { kind: 'static', name: 'boxes' })

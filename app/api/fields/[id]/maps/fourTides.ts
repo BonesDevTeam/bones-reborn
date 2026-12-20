@@ -1,5 +1,5 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
-import mockItems from '../../../items/[name]/mockItems'
+import { possibleItems } from './loot'
 
 const boxes: CellObject = { kind: 'static', name: 'boxes' }
 const box: CellObject = { kind: 'static', name: 'box' }
@@ -15,10 +15,6 @@ const armorChest: CellObject = {
     canInspect: true,
   },
 }
-
-const possibleItems = Object.values(mockItems)
-  .filter((item) => item.stats.chargesPerGame !== undefined)
-  .map((item) => item.name)
 
 const supplyChest: CellObject = {
   kind: 'static',
@@ -43,6 +39,14 @@ const centralChest: CellObject = {
 }
 
 const cells: FieldCell[] = [
+  { x: 11, y: 1, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 18, y: 18, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 18, y: 1, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 11, y: 18, objects: [{ kind: 'static', name: 'sniperCannon' }] },
+  { x: 6, y: 8, objects: [{ kind: 'static', name: 'rocketCannon' }] },
+  { x: 23, y: 11, objects: [{ kind: 'static', name: 'rocketCannon' }] },
+  { x: 23, y: 8, objects: [{ kind: 'static', name: 'rocketCannon' }] },
+  { x: 6, y: 11, objects: [{ kind: 'static', name: 'rocketCannon' }] },
   { x: 6, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 23, y: 14, objects: [{ kind: 'static', name: 'powerStation' }] },
   { x: 23, y: 5, objects: [{ kind: 'static', name: 'powerStation' }] },

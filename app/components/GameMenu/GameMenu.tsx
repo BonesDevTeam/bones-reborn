@@ -22,6 +22,7 @@ const MAP_OPTIONS = [
   { id: 'center', label: 'Центр' },
   { id: 'fourTides', label: 'Чотири припливи' },
   { id: 'gunDeck', label: 'Гарматна палуба' },
+  { id: 'bastion', label: 'Останній бастіон' },
   { id: 'random', label: 'Випадкова карта' },
 ]
 
@@ -29,6 +30,7 @@ const RAT_MAP_OPTIONS = [
   { id: 'rats', label: 'Щурячий трюм' },
   { id: 'narrows', label: 'Вузькі лазівки' },
   { id: 'smugglers', label: 'Контрабандні ходи' },
+  { id: 'ratBastion', label: 'Останній бастіон' },
 ]
 
 export interface GameSetup {
