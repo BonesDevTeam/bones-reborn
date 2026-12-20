@@ -790,8 +790,9 @@ export default function GameField({
       })
       return
     }
-    const buildTemplate = target.work === 'boards' || target.work === 'box'
-      ? staticTemplates[target.work] : undefined
+    const buildType = target.work === 'patch' ? 'boards' : target.work
+    const buildTemplate = buildType === 'boards' || buildType === 'box'
+      ? staticTemplates[buildType] : undefined
     const distance =
       Math.abs(target.position.x - slot.position.x) +
       Math.abs(target.position.y - slot.position.y)

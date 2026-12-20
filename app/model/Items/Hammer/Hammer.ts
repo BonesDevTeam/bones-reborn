@@ -63,7 +63,8 @@ export default class Hammer extends MeleeWeapon {
     const job = this.workAt(state, position)
     if (!job) return false
     if (job.work === 'patch') {
-      state.statics = state.statics.filter(slot => slot !== job.top)
+      if (template?.type !== 'boards') return false
+      job.top.data = { ...template }
     } else if (job.work === 'repair') {
       job.top.data.currentHp = Math.min(job.maxHp, job.currentHp + amount)
     } else {
