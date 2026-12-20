@@ -32,10 +32,11 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
   const pointersRef = useRef(new Map<number, Point>())
   const gestureRef = useRef<Gesture>({ mode: 'idle' })
   const animationRef = useRef<number | null>(null)
+  const inputFrameRef = useRef<number | null>(null)
   const [view, setView] = useState<View>(INITIAL_VIEW)
   const [isDragging, setIsDragging] = useState(false)
 
-  const updateView = useCallback((nextView: View) => {
+  const updateView = useCallback((nextView: View, fromGesture = false) => {
     const stage = stageRef.current
     if (!stage) return
 
@@ -58,7 +59,15 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
     }
 
     viewRef.current = boundedView
-    setView(boundedView)
+    // Keep gesture math current, but publish only the latest position per frame.
+    if (!fromGesture) {
+      setView(boundedView)
+    } else if (inputFrameRef.current === null) {
+      inputFrameRef.current = requestAnimationFrame(() => {
+        inputFrameRef.current = null
+        setView(viewRef.current)
+      })
+    }
   }, [])
 
   const cancelAnimation = useCallback(() => {
@@ -162,7 +171,11 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
     [animateTo],
   )
 
-  useEffect(() => cancelAnimation, [cancelAnimation])
+  useEffect(() => () => {
+    cancelAnimation()
+    if (inputFrameRef.current !== null) cancelAnimationFrame(inputFrameRef.current)
+    inputFrameRef.current = null
+  }, [cancelAnimation])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -198,7 +211,7 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
         scale,
         x: point.x - worldX * scale,
         y: point.y - worldY * scale,
-      })
+      }, true)
     }
 
     stage.addEventListener('wheel', handleWheel, { passive: false })
@@ -272,7 +285,7 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
         scale,
         x: center.x - worldX * scale,
         y: center.y - worldY * scale,
-      })
+      }, true)
       return
     }
 
@@ -281,7 +294,7 @@ export default function useCanvasViewport(isRotated = false, overview = false): 
         ...gesture.startView,
         x: gesture.startView.x + point.x - gesture.startPoint.x,
         y: gesture.startView.y + point.y - gesture.startPoint.y,
-      })
+      }, true)
     }
   }
 

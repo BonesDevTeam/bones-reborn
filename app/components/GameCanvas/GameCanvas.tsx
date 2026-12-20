@@ -53,6 +53,10 @@ export default function GameCanvas({ config, view }: GameCanvasProps) {
     let isDisposed = false
 
     const { grid, background: backgroundConfig } = config
+    const deck = document.createElement('canvas')
+    let cachedWidth = 0
+    let cachedHeight = 0
+    let cachedRatio = 0
 
     const render = () => {
       if (isDisposed) return
@@ -76,6 +80,22 @@ export default function GameCanvas({ config, view }: GameCanvasProps) {
 
       const geometry = getFieldGeometry(config, width, height)
       const camera = viewRef.current
+      // Cache only the ship rectangle. Panning and zooming reuse the same bitmap.
+      if (cachedWidth !== width || cachedHeight !== height || cachedRatio !== pixelRatio) {
+        const resolution = Math.min(pixelRatio * 2, backgroundConfig.width / geometry.imageWidth)
+        deck.width = Math.ceil(geometry.imageWidth * resolution)
+        deck.height = Math.ceil(geometry.imageHeight * resolution)
+        const layer = deck.getContext('2d')
+        if (layer) {
+          layer.scale(deck.width / geometry.imageWidth, deck.height / geometry.imageHeight)
+          layer.drawImage(background, 0, 0, geometry.imageWidth, geometry.imageHeight)
+          drawGrid(layer, geometry.gridX - geometry.imageX, geometry.gridY - geometry.imageY,
+            geometry.cellSize, grid.columns, grid.rows)
+          cachedWidth = width
+          cachedHeight = height
+          cachedRatio = pixelRatio
+        }
+      }
       context.setTransform(
         pixelRatio * camera.scale,
         0,
@@ -84,14 +104,15 @@ export default function GameCanvas({ config, view }: GameCanvasProps) {
         pixelRatio * camera.x,
         pixelRatio * camera.y,
       )
+      const useCache = cachedWidth === width && cachedHeight === height && cachedRatio === pixelRatio
       context.drawImage(
-        background,
+        useCache ? deck : background,
         geometry.imageX,
         geometry.imageY,
         geometry.imageWidth,
         geometry.imageHeight,
       )
-      drawGrid(
+      if (!useCache) drawGrid(
         context,
         geometry.gridX,
         geometry.gridY,
@@ -116,6 +137,7 @@ export default function GameCanvas({ config, view }: GameCanvasProps) {
 
     return () => {
       isDisposed = true
+      deck.width = deck.height = 0
       observer.disconnect()
       background.removeEventListener('load', render)
       background.removeEventListener('error', handleError)
