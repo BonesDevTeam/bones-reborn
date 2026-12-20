@@ -73,6 +73,14 @@ const initialState: GameState = {
 
 const BASE_MOVE_COST = 1
 const CHEST_OPEN_COST = 1
+export const DISCARD_COST = 1
+
+export function canDiscardItem(state: GameState, index: number) {
+  const slot = state.players[state.currentPlayerIndex]
+  return !!slot?.data.inventory[index] && slot.controller === 'human' &&
+    !slot.isRespawning && slot.data.lives > 0 && !state.isBusy &&
+    (slot.data.currentMovePoints ?? 0) >= DISCARD_COST && !getGameResult(state)
+}
 
 function createSeededRandom(seed: number): () => number {
   let state = Math.floor(seed * 0x100000000)
@@ -814,6 +822,16 @@ const gameSlice = createSlice({
       playerSlot.data = player.toJSON()
       chestSlot.data = chest.toJSON()
     },
+    discardItem(state, action: PayloadAction<number>) {
+      const index = action.payload
+      if (!canDiscardItem(state, index)) return
+      const slot = state.players[state.currentPlayerIndex]
+      const player = Player.fromJSON(slot.data)
+      player.inventory = player.inventory.filter((_, i) => i !== index)
+      player.spendMovePoints(DISCARD_COST)
+      slot.data = player.toJSON()
+      state.activeItemIndex = null
+    },
     equipArmor(state, action: PayloadAction<number>) {
       const slot = state.players[state.currentPlayerIndex]
       const index = action.payload
@@ -1392,6 +1410,7 @@ export const {
   useMapTeleport,
   openChest,
   equipArmor,
+  discardItem,
   applyShot,
   rocketEvent,
   finishImpact,

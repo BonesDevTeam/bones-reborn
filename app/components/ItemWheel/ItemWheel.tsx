@@ -18,6 +18,9 @@ import {
   getMapTeleportTargets,
   getStaticInstallerPlacementTargets,
   equipArmor,
+  canDiscardItem,
+  discardItem,
+  DISCARD_COST,
   selectItem,
   useMovementRestorer,
 } from '../../store/gameSlice/gameSlice'
@@ -71,6 +74,9 @@ export default function ItemWheel() {
   const [isOpen, setIsOpen] = useState(true)
   const [isCompact, setIsCompact] = useState(false)
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
+  const infoIndex = infoItem ? items.indexOf(infoItem) : -1
+  const canDiscard = useSelector((state: RootState) =>
+    infoIndex >= 0 && canDiscardItem(state.game, infoIndex))
   const holdTimerRef = useRef<number | null>(null)
   const holdOriginRef = useRef<Point | null>(null)
   const longPressTriggeredRef = useRef(false)
@@ -337,7 +343,20 @@ export default function ItemWheel() {
           )}
         </button>
       </div>
-      <ItemInfo item={infoItem} onClose={() => setInfoItem(null)} />
+      <ItemInfo
+        item={infoIndex >= 0 ? infoItem : null}
+        onClose={() => setInfoItem(null)}
+        discard={{
+          cost: DISCARD_COST,
+          disabled: !canDiscard,
+          onClick: () => {
+            const game = store.getState().game
+            if (game.players[game.currentPlayerIndex]?.data.inventory[infoIndex] !== infoItem) return
+            dispatch(discardItem(infoIndex))
+            setInfoItem(null)
+          },
+        }}
+      />
     </>
   )
 }

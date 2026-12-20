@@ -28,6 +28,7 @@ export default function ItemInfo({
   item,
   onClose,
   armorDurability,
+  discard,
 }: ItemInfoProps) {
   if (!item) return null
 
@@ -265,6 +266,13 @@ export default function ItemInfo({
       )}
       {!hasDisplayedStats && (
         <p className="item-info-empty">Додаткових характеристик немає.</p>
+      )}
+      {discard && (
+        <button type="button" className="item-info-discard"
+          disabled={discard.disabled} onClick={discard.onClick}>
+          Викинути предмет · {discard.cost}
+          <img src={ACTION_POINTS_ICON} alt="ОД" />
+        </button>
       )}
     </Dialog>
   )

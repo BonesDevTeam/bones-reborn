@@ -245,7 +245,7 @@ export default function GameField({
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
   const result = getGameResult(game)
   const workingStations = PowerStation.countWorking(game.statics)
-  const holes = game.survival ? game.statics.filter(s => s.data.type === 'waterHole').length : 0
+  const holeCount = game.survival ? game.statics.filter(s => s.data.type === 'waterHole').length : 0
   const canAct = !result && !isAiTurn && !game.flood
   const drownRound = currentPlayerSlot?.nextDrownRound
   useEffect(() => {
@@ -1603,7 +1603,7 @@ export default function GameField({
           aria-haspopup="dialog"
           aria-label={`Статистика гри. Ворожа команда: ${enemyCount}. ${game.stolenChests != null
             ? 'Винесено скринь: ' + game.stolenChests + ' з ' + CHEST_LIMIT
-            : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}${game.survival ? '. Пробоїн: ' + holes : ''}`}
+            : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}${game.survival ? '. Пробоїн: ' + holeCount : ''}`}
           onClick={() => setShowStats(true)}
         >
           <img
@@ -1628,7 +1628,7 @@ export default function GameField({
           )}
           {game.survival && <>
             <img src="/assets/Modes/Icons/amountWaterHoles.png" alt="Пробоїн" />
-            <span>{holes}</span>
+            <span>{holeCount}</span>
           </>}
           <span className="game-turn-count">Хід {game.turnNumber}</span>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">

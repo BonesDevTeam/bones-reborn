@@ -1,3 +1,22 @@
+.item-info-discard {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: .7rem;
+  border: 1px solid #f69b88;
+  border-radius: .6rem;
+  background: #832f34;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.item-info-discard img { width: 1.15rem; height: 1.15rem; }
+.item-info-discard:disabled { opacity: .5; cursor: default; }
+
 .item-info-backdrop {
   z-index: 45;
   background: rgb(0 0 0 / 68%);
