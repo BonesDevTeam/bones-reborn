@@ -2,10 +2,12 @@ import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field
 import { possibleItems } from './loot'
 import smugglers from './smugglers'
 import { bastionCells } from './bastion'
+import { ratFlagship } from './flagship'
 
 export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
-  const columns = 30
-  const rows = 20
+  const layout = id.split('-')[0]
+  const field = layout === 'ratFlagship' ? ratFlagship : smugglers
+  const { columns, rows } = field.grid
   const cells: FieldCell[] = []
   const occupied = new Set<number>()
   const place = (x: number, y: number, object: CellObject) => {
@@ -13,9 +15,8 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
     cells.push({ x, y, objects: [object] })
   }
 
-  const layout = id.split('-')[0]
-  if (layout === 'smugglers' || layout === 'ratBastion') {
-    for (const cell of layout === 'ratBastion' ? bastionCells : smugglers.cells) {
+  if (layout === 'smugglers' || layout === 'ratBastion' || layout === 'ratFlagship') {
+    for (const cell of layout === 'ratBastion' ? bastionCells : field.cells) {
       occupied.add(cell.y * columns + cell.x)
       cells.push(cell)
     }
@@ -93,7 +94,7 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
   }
   return {
     id, grid: { columns, rows }, cells,
-    background: { src: '/assets/Environments/Images/Ship.png', width: 3000, height: 2000 },
-    gridOffset: { x: 600, y: 400 },
+    background: field.background,
+    gridOffset: field.gridOffset,
   }
 }

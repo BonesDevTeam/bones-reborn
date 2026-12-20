@@ -6,7 +6,7 @@ import type { Point, View } from '../../shared/types'
 import type { CanvasViewport, Gesture } from './types'
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 4
+const MAX_ZOOM = 6
 const CENTER_DURATION_MS = 400
 const REVEAL_MARGIN_PX = 40
 const INITIAL_VIEW: View = { scale: 1, x: 0, y: 0 }
