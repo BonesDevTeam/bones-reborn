@@ -35,7 +35,20 @@ const RAT_MAP_OPTIONS = [
   { id: 'ratFlagship', label: 'Флагман · 36 × 24' },
 ]
 
+const SURVIVAL_MAP_OPTIONS = [
+  { id: 'breakwater', label: 'Хвилеріз' },
+  { id: 'locks', label: 'Затоплені шлюзи' },
+  { id: 'whirlpool', label: 'Вир' },
+  { id: 'stormFlagship', label: 'Флагман · 36 × 24' },
+]
+
+function modeName(mode: string) {
+  if (mode === 'survival') return 'Непотоплюваний'
+  return mode === 'rats' ? 'Щурячий забіг' : 'Абордаж'
+}
+
 export interface GameSetup {
+  frigates?: boolean
   mode: string
   fieldId: string
   botCount: number
@@ -61,8 +74,13 @@ export default function GameMenu({
   const [nestCount, setNestCount] = useState('3')
   const [ratMapIndex, setRatMapIndex] = useState(0)
   const rats = mode === 'rats'
-  const botCount = rats ? ratModeSailors : boardingBots
-  const setBotCount = rats ? setRatModeSailors : setBoardingBots
+  const survival = mode === 'survival'
+  const [frigates, setFrigates] = useState(true)
+  const [survivalMap, setSurvivalMap] = useState(0)
+  const [survivalBots, setSurvivalBots] = useState('0')
+  const [survivalInterval, setSurvivalInterval] = useState('3')
+  const botCount = survival ? survivalBots : rats ? ratModeSailors : boardingBots
+  const setBotCount = survival ? setSurvivalBots : rats ? setRatModeSailors : setBoardingBots
   const [turns, setTurns] = useState(String(DEFAULT_TURNS_BEFORE_CATACLYSM))
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [characterError, setCharacterError] = useState<string | null>(null)
@@ -73,11 +91,11 @@ export default function GameMenu({
     RANDOM_PLAYER,
   ])
   const numericBotCount = Number(botCount)
-  const minBots = rats ? 0 : 1
-  const setting = rats ? nestCount : turns
-  const setSetting = rats ? setNestCount : setTurns
+  const minBots = rats || survival ? 0 : 1
+  const setting = survival ? survivalInterval : rats ? nestCount : turns
+  const setSetting = survival ? setSurvivalInterval : rats ? setNestCount : setTurns
   const settingLabel = rats ? 'Щурячі гнізда' : 'Ходів між катаклізмами'
-  const layoutId = rats
+  const layoutId = survival ? SURVIVAL_MAP_OPTIONS[survivalMap].id : rats
     ? RAT_MAP_OPTIONS[ratMapIndex].id
     : fieldId === 'random'
     ? `random-${layoutSeed}-${Math.max(1, Math.min(MAX_SAILORS, Math.floor(numericBotCount) || 1))}`
@@ -109,6 +127,11 @@ export default function GameMenu({
   }
 
   const adjustMap = (amount: number) => {
+    if (survival) {
+      const count = SURVIVAL_MAP_OPTIONS.length
+      setSurvivalMap(current => (current + amount + count) % count)
+      return
+    }
     if (rats) {
       setRatMapIndex(current => (current + amount + RAT_MAP_OPTIONS.length) % RAT_MAP_OPTIONS.length)
       return
@@ -153,7 +176,8 @@ export default function GameMenu({
         ? `${layoutId}-${crypto.getRandomValues(new Uint32Array(1))[0]}-${Number(nestCount)}`
         : layoutId,
       botCount: Number(botCount),
-      turnsBeforeCataclysm: Number(turns),
+      turnsBeforeCataclysm: Number(survival ? survivalInterval : turns),
+      frigates: survival && frigates,
       playerNames: playerNames.map((name) => {
         if (name !== RANDOM_PLAYER) return name
         const character = randomElement(characters)
@@ -176,7 +200,7 @@ export default function GameMenu({
             <button type="button" className="game-menu-continue"
               onClick={() => onStart(saved.setup, saved)}>
               <strong>Продовжити гру</strong>
-              <span>{saved.setup.mode === 'rats' ? 'Щурячий забіг' : 'Абордаж'} · Хід {saved.game.turnNumber} · Гравець {saved.game.currentPlayerIndex + 1}</span>
+              <span>{modeName(saved.setup.mode)} · Хід {saved.game.turnNumber} · Гравець {saved.game.currentPlayerIndex + 1}</span>
             </button>
           )}
           <h2>Вибір режиму</h2>
@@ -201,11 +225,15 @@ export default function GameMenu({
           >
             <span>Щурячий забіг</span>
           </button>
+          <button type="button" className="game-menu-mode game-menu-survival"
+            onClick={() => setMode('survival')}>
+            <span>Непотоплюваний</span>
+          </button>
         </div>
       ) : (
         <form className="game-menu-form" onSubmit={startGame}>
           <div className="game-menu-map-section">
-            <h2 className="game-menu-mode-title">{rats ? 'Щурячий забіг' : 'Абордаж'}</h2>
+            <h2 className="game-menu-mode-title">{modeName(mode)}</h2>
             <MapPreview fieldId={layoutId} />
             <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button
@@ -217,7 +245,8 @@ export default function GameMenu({
                 <span aria-hidden="true">←</span>
               </button>
               <span className="game-menu-map-name" aria-live="polite">
-                {rats ? RAT_MAP_OPTIONS[ratMapIndex].label : selectedMap?.label ?? MAP_OPTIONS[0].label}
+                {survival ? SURVIVAL_MAP_OPTIONS[survivalMap].label :
+                  rats ? RAT_MAP_OPTIONS[ratMapIndex].label : selectedMap?.label ?? MAP_OPTIONS[0].label}
               </span>
               <button
                 type="button"
@@ -231,7 +260,7 @@ export default function GameMenu({
           </div>
           <div className="game-menu-settings">
             <label>
-              <span>{rats ? "П’яні матроси" : 'Ворожа команда'}</span>
+              <span>{rats || survival ? "П’яні матроси" : 'Ворожа команда'}</span>
               <div className="game-menu-number-control">
                 <button
                   type="button"
@@ -296,7 +325,15 @@ export default function GameMenu({
               </div>
               {rats && <span className="game-menu-field-hint">Від 1 до 10</span>}
             </label>
-            <p>{rats
+            {survival && <label className="game-menu-frigates">
+              <input type="checkbox" checked={frigates} onChange={event => setFrigates(event.target.checked)} />
+              <span>Обстріл фрегатами</span>
+            </label>}
+            <p>{survival
+              ? 'Беріть молотки з верстаків і залатайте всі пробоїни. Збережіть хоча б одну електростанцію. ' +
+                (frigates ? 'Один фрегат уже веде вогонь. Далі на вас чекають нові фрегати або рифи.'
+                  : 'Кожен катаклізм пробиватиме ще одну діру в днищі.')
+              : rats
               ? 'Знищте гнізда й гармати та здолайте всіх щурів і ворожих матросів, доки щури не винесли 5 скринь.'
               : 'Здолайте всіх ворожих матросів, знищте гармати й збережіть хоча б одну електростанцію, якщо вони є на карті. Через кожен заданий проміжок часу по вас відкриє вогонь новий фрегат або рифи проб’ють днище. Обстріли й затоплення тривають до кінця бою.'}</p>
           </div>

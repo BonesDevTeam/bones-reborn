@@ -26,6 +26,7 @@ export default function getGameResult(game: GameState): GameResult {
   if (stationsLost(game)) return 'defeat'
   // A player waiting to respawn still has lives left.
   if (!players.some((slot) => slot.controller !== 'ai' && slot.data.lives > 0)) return 'defeat'
+  if (game.survival) return game.statics.some(slot => slot.data.type === 'waterHole') ? null : 'victory'
   if (game.stolenChests != null && game.statics.some(({ data }) =>
     data.type === 'ratsNest' && data.currentHp)) return null
   return countEnemies(game) === 0 ? 'victory' : null

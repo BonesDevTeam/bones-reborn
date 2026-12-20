@@ -124,7 +124,7 @@ interface Spawn {
 
 function getSpawnStrategy(mode: string): SpawnStrategy {
   if (mode === 'training') return 'map'
-  if (mode === 'boarding' || mode === 'rats') return 'random'
+  if (mode === 'boarding' || mode === 'rats' || mode === 'survival') return 'random'
   throw new Error(`Невідомий режим гри: "${mode}".`)
 }
 
@@ -208,6 +208,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export default function GameField({
   saved,
   mode,
+  frigates = true,
   fieldId,
   botCount,
   turnsBeforeCataclysm,
@@ -215,6 +216,7 @@ export default function GameField({
   onMenu,
 }: {
   mode: string
+  frigates?: boolean
   fieldId: string
   botCount: number
   turnsBeforeCataclysm: number
@@ -243,6 +245,7 @@ export default function GameField({
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
   const result = getGameResult(game)
   const workingStations = PowerStation.countWorking(game.statics)
+  const holes = game.survival ? game.statics.filter(s => s.data.type === 'waterHole').length : 0
   const canAct = !result && !isAiTurn && !game.flood
   const drownRound = currentPlayerSlot?.nextDrownRound
   useEffect(() => {
@@ -1074,7 +1077,7 @@ export default function GameField({
         !staticTemplates.core || !itemTemplates.size) return
     savedTurn.current = turn
     const ok = saveGame({
-      setup: { mode, fieldId, botCount, playerNames, turnsBeforeCataclysm },
+      setup: { mode, fieldId, botCount, playerNames, turnsBeforeCataclysm, frigates },
       config, items: [...itemTemplates], statics: staticTemplates,
       game: {
         ...game, activeItemIndex: null, cannonWarning: undefined,
@@ -1082,7 +1085,7 @@ export default function GameField({
       },
     })
     if (!ok) showMessage('Не вдалося зберегти гру в браузері.', { type: 'error' })
-  }, [game, config, store, currentPlayerSlot, result, isAiTurn, mode, fieldId, botCount,
+  }, [game, config, store, currentPlayerSlot, result, isAiTurn, mode, fieldId, botCount, frigates,
     playerNames, turnsBeforeCataclysm, itemTemplates, staticTemplates])
 
   useEffect(() => {
@@ -1443,7 +1446,7 @@ export default function GameField({
                 ),
               ]
           dispatch(setStatics({
-            statics, ratRun: mode === 'rats',
+            statics, ratRun: mode === 'rats', survival: mode === 'survival' ? { frigates } : undefined,
             waterTemplates: {
               water: loadedStaticTemplates.water!,
               waterHole: loadedStaticTemplates.waterHole!,
@@ -1495,7 +1498,7 @@ export default function GameField({
     loadConfig()
 
     return () => controller.abort()
-  }, [saved, dispatch, mode, fieldId, botCount, playerNames, turnsBeforeCataclysm])
+  }, [saved, dispatch, mode, fieldId, botCount, playerNames, turnsBeforeCataclysm, frigates])
 
   if (error) {
     return <p className="game-error" role="alert">{error}</p>
@@ -1600,7 +1603,7 @@ export default function GameField({
           aria-haspopup="dialog"
           aria-label={`Статистика гри. Ворожа команда: ${enemyCount}. ${game.stolenChests != null
             ? 'Винесено скринь: ' + game.stolenChests + ' з ' + CHEST_LIMIT
-            : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}`}
+            : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}${game.survival ? '. Пробоїн: ' + holes : ''}`}
           onClick={() => setShowStats(true)}
         >
           <img
@@ -1623,6 +1626,10 @@ export default function GameField({
               <span>{workingStations}/{game.initialStationCount}</span>
             </>
           )}
+          {game.survival && <>
+            <img src="/assets/Modes/Icons/amountWaterHoles.png" alt="Пробоїн" />
+            <span>{holes}</span>
+          </>}
           <span className="game-turn-count">Хід {game.turnNumber}</span>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
             <path d="M1 9h4v8H1zm6-8h4v16H7zm6 4h4v12h-4z" />

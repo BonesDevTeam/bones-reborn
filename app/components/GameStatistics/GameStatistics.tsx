@@ -76,7 +76,9 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' ? (game.stolenChests != null
+            <span>{result === 'victory' && game.survival
+              ? 'Усі пробоїни залатано! Корабель на плаву, тримаємо курс на гавань!'
+              : result === 'victory' ? (game.stolenChests != null
               ? 'Гнізда знищено, палубу звільнено!' : 'Ворожу команду переможено.')
               : (game.stolenChests ?? 0) >= CHEST_LIMIT ? 'Щури винесли п’ять скринь!'
               : stationsLost(game) ? 'Усі електростанції зруйновано. Корабель знеструмлено!'

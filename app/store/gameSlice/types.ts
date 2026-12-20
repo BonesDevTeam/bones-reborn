@@ -22,6 +22,7 @@ export interface ExplosionEvent {
 export type Combatant = number | 'cannon'
 
 export interface GameState {
+  survival?: { frigates: boolean }
   cannonQueue: CannonTarget[]
   cannonShot?: CannonShot
   cannonWarning?: { name: string; position: Point }[]

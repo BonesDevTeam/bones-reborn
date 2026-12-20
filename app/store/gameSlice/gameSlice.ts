@@ -86,7 +86,7 @@ function isSameCell(first: Point, second: Point): boolean {
   return first.x === second.x && first.y === second.y
 }
 
-function resolveFireLayers(statics: StaticSlot[]): StaticSlot[] {
+function resolveFireLayers(state: GameState, statics = state.statics): StaticSlot[] {
   const flames = statics.filter(({ data }) => data.type === 'fire')
   if (!flames.length) return statics
   const burning = new Set(flames
@@ -94,7 +94,8 @@ function resolveFireLayers(statics: StaticSlot[]): StaticSlot[] {
     .map(({ position }) => `${position.x},${position.y}`))
   const below = statics.filter(({ data, position }) =>
     data.type !== 'fire' &&
-    ((data.currentHp ?? 0) > 0 || !burning.has(`${position.x},${position.y}`)),
+    ((state.survival && data.type === 'waterHole') || (data.currentHp ?? 0) > 0 ||
+      !burning.has(`${position.x},${position.y}`)),
   )
   return [...below, ...flames]
 }
@@ -630,7 +631,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   const startsNewRound = nextIndex <= state.currentPlayerIndex
   const ignited = startsNewRound ? advanceFire(state) : []
   if (startsNewRound) {
-    state.statics = resolveFireLayers(state.statics)
+    state.statics = resolveFireLayers(state)
     state.turnNumber += 1
     dryOilPatches(state)
     Cannon.reload(state)
@@ -708,9 +709,10 @@ const gameSlice = createSlice({
       state.cannonQueue = []
       delete state.cannonShot
       delete state.cannonWarning
-      state.cataclysms = []
+      state.cataclysms = state.survival?.frigates ? [{ kind: 'ship', round: 1 }] : []
       if (state.stolenChests == null) RatsNest.spawn(state)
-      state.pendingCores = 0
+      state.pendingCores = fleetVolleySize(state)
+      if (state.pendingCores) state.isBusy = true
       state.itemsUsed = {}
       state.steps = {}
       state.waterGenerated = 0
@@ -722,17 +724,20 @@ const gameSlice = createSlice({
     setStatics(state, action: PayloadAction<{
       statics: StaticSlot[]
       ratRun: boolean
+      survival?: GameState['survival']
       waterTemplates: Record<'water' | 'waterHole', StaticData>
     }>) {
       state.waterTemplates = action.payload.waterTemplates
       const { statics, ratRun } = action.payload
+      if (action.payload.survival) state.survival = action.payload.survival
+      else delete state.survival
       const cannon = statics.find(slot => slot.data.cannon)
       if (cannon) {
         state.cannonStats = { image: createStaticFromJSON(cannon.data).image, shots: {} }
       } else delete state.cannonStats
       state.stolenChests = ratRun ? 0 : null
       state.initialStationCount = PowerStation.countWorking(statics)
-      state.statics = resolveFireLayers(statics)
+      state.statics = resolveFireLayers(state, statics)
     },
     setTurnsBeforeCataclysm(state, action: PayloadAction<number>) {
       state.turnsBeforeCataclysm = action.payload
@@ -921,7 +926,7 @@ const gameSlice = createSlice({
             })
           }
         }
-        state.statics = resolveFireLayers(state.statics)
+        state.statics = resolveFireLayers(state)
         return
       }
       positions.forEach((staticPosition) => {
@@ -947,7 +952,7 @@ const gameSlice = createSlice({
           ownerIndex: state.currentPlayerIndex,
         })
       })
-      state.statics = resolveFireLayers(state.statics)
+      state.statics = resolveFireLayers(state)
     },
     throwCore(
       state,
@@ -1027,7 +1032,7 @@ const gameSlice = createSlice({
         ownerIndex: state.currentPlayerIndex,
         position,
       })
-      state.statics = resolveFireLayers(state.statics)
+      state.statics = resolveFireLayers(state)
     },
     useMapTeleport(
       state,
@@ -1166,7 +1171,7 @@ const gameSlice = createSlice({
         weapon.explode(state, shot.to, random, hits, 'cannon')
       } else if (weapon instanceof OilTanker && oil && drops) {
         for (const point of drops) placeOil(state, point, oil)
-        state.statics = resolveFireLayers(state.statics)
+        state.statics = resolveFireLayers(state)
       } else if (weapon instanceof Rifle) {
         const hit = hits?.[0]
         if (hit) damagePlayer(state, hit.index, hit.part, weapon.stats.playerDamage, 'cannon')
