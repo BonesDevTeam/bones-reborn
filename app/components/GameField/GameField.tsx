@@ -377,6 +377,7 @@ export default function GameField({
         src: item.image,
         position,
         hostile: slot.controller === 'ai',
+        activeBot: slot.controller === 'ai' && index === currentIndex && !result,
         highlighted:
           canAct &&
           index === currentIndex &&
@@ -417,7 +418,7 @@ export default function GameField({
     })
 
     return { otherPlayerSprites, currentPlayerSprites }
-  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, canAct])
+  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, canAct, result])
   const worldSprites = useMemo(
     () => [...staticSprites, ...otherPlayerSprites, ...currentPlayerSprites],
     [staticSprites, otherPlayerSprites, currentPlayerSprites],
@@ -429,6 +430,7 @@ export default function GameField({
     : effect?.coreFlight || (game.pendingCores > 0 && !game.explosionEffect)
       ? 'Летить ядро' : null
   const overview = !!game.flood || game.pendingCores > 0 || !!effect?.volleyPaths
+  const cameraOverview = overview || (isAiTurn && !result)
   const {
     stageRef,
     view,
@@ -437,7 +439,7 @@ export default function GameField({
     revealPoints,
     getStagePoint,
     handlers,
-  } = useCanvasViewport(isRotated, overview)
+  } = useCanvasViewport(isRotated, cameraOverview)
   const playersRef = useRef(players)
   playersRef.current = players
   const fireStep = useMemo<ShotEffect | null>(() => {
@@ -1198,7 +1200,7 @@ export default function GameField({
     const stage = stageRef.current
     const state = gameRef.current
     const slot = state.players[state.currentPlayerIndex]
-    if (!config || !stage || !slot || state.activeItemIndex === null || state.isBusy) return
+    if (!config || !stage || !slot || slot.controller === 'ai' || state.activeItemIndex === null || state.isBusy) return
 
     const geometry = getFieldGeometry(
       config,
@@ -1237,10 +1239,10 @@ export default function GameField({
   }
 
   useEffect(() => {
-    if (gameRef.current.activeItemIndex === null) centerOnPlayer()
+    if (!cameraOverview && !isAiTurn && gameRef.current.activeItemIndex === null) centerOnPlayer()
     // Center when the active player or map orientation changes, not on every step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, isRotated])
+  }, [currentIndex, isRotated, cameraOverview, isAiTurn])
 
   const currentPosition = stairsAnimation?.playerIndex === currentIndex
     ? stairsAnimation.isRising
@@ -1253,7 +1255,7 @@ export default function GameField({
   // The camera stays put while the player is in the central zone and catches up once they leave it.
   useEffect(() => {
     const stage = stageRef.current
-    if (!config || !stage || !currentPosition) return
+    if (cameraOverview || isAiTurn || !config || !stage || !currentPosition) return
 
     const geometry = getFieldGeometry(
       config,
@@ -1282,14 +1284,14 @@ export default function GameField({
 
   useEffect(() => {
     const stage = stageRef.current
-    if (!stage || !config || overview || !warnings.length || !currentPosition) return
+    if (!stage || !config || cameraOverview || !warnings.length || !currentPosition) return
     const { gridX, gridY, cellSize } = getFieldGeometry(config, stage.clientWidth, stage.clientHeight)
     const points = [currentPosition, ...warnings.map(w => w.position)]
     revealPoints(points.flatMap(({ x, y }) => [
       { x: gridX + x * cellSize, y: gridY + y * cellSize },
       { x: gridX + (x + 1) * cellSize, y: gridY + (y + 1) * cellSize },
     ]))
-  }, [config, currentPosition, warnings, overview, isRotated, revealPoints, stageRef])
+  }, [config, currentPosition, warnings, cameraOverview, isRotated, revealPoints, stageRef])
 
   useEffect(() => {
     if (saved) return
