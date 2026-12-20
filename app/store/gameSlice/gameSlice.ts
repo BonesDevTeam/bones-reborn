@@ -717,10 +717,9 @@ const gameSlice = createSlice({
       state.cannonQueue = []
       delete state.cannonShot
       delete state.cannonWarning
-      state.cataclysms = state.survival?.frigates ? [{ kind: 'ship', round: 1 }] : []
+      state.cataclysms = []
       if (state.stolenChests == null) RatsNest.spawn(state)
-      state.pendingCores = fleetVolleySize(state)
-      if (state.pendingCores) state.isBusy = true
+      state.pendingCores = 0
       state.itemsUsed = {}
       state.steps = {}
       state.waterGenerated = 0
