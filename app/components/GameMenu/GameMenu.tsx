@@ -24,6 +24,7 @@ const MAP_OPTIONS = [
   { id: 'gunDeck', label: 'Гарматна палуба' },
   { id: 'bastion', label: 'Останній бастіон' },
   { id: 'flagship', label: 'Флагман · 36 × 24' },
+  { id: 'iceRun', label: 'Крижаний дрейф' },
   { id: 'random', label: 'Випадкова карта' },
 ]
 

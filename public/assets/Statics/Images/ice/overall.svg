@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100">
+<g transform="rotate(0 50 50)"><path fill="#96f2fa" d="M50 -1H101V50V51H49Z"/></g>
+<g transform="rotate(90 50 50)"><path fill="#96f2fa" d="M50 -1H101V50V51H49Z"/></g>
+<g transform="rotate(180 50 50)"><path fill="#96f2fa" d="M50 -1H101V50V51H49Z"/></g>
+<g transform="rotate(270 50 50)"><path fill="#96f2fa" d="M50 -1H101V50V51H49Z"/></g>
+<path fill="#72e2ef" d="M23 47L42 31 68 26 50 45ZM43 75L72 50 78 69Z"/>
+<path fill="#216ac9" d="M22 26L39 40 40 52 49 63 36 54 35 43 24 38 34 39Z"/>
+<path fill="white" d="M48 50L70 31H78L56 50ZM24 70L37 59H43L30 70Z"/>
+</svg>

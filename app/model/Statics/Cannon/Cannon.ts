@@ -1,4 +1,5 @@
 import DamagedStaticObject from '../StaticObject/DamagedStaticObject'
+import Stairs from '../Stairs/Stairs'
 import type { StaticData } from '../StaticObject/types'
 import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
@@ -50,6 +51,8 @@ export default class Cannon extends DamagedStaticObject {
       const before = previous.players[player]
       if (!before || slot.controller === 'ai' || slot.isRespawning || slot.data.lives <= 0 ||
           (!before.isRespawning && !distance(before.position, slot.position))) return
+      if (state.slide && player === state.currentPlayerIndex) return
+      if (Stairs.canTravel(state, slot.position, player)) return
       for (const { data, position } of state.statics) {
         const gun = data.cannon
         if (!gun?.ammo || !data.currentHp) continue
@@ -60,23 +63,25 @@ export default class Cannon extends DamagedStaticObject {
           warnings.set(`${position.x},${position.y}`, { name: data.displayName, position: { ...position } })
         }
         if (before.isRespawning || now < gun.minRange || now > gun.maxRange) continue
-        state.cannonQueue.push({ from: { ...position }, player })
+        if (!state.cannonQueue.some(target => target.player === player && !distance(target.from, position))) {
+          state.cannonQueue.push({ from: { ...position }, player })
+        }
       }
     })
     if (warnings.size) state.cannonWarning = [...warnings.values()]
   }
 
   static fireNext(state: GameState, random: () => number) {
-    if (state.isBusy || !state.fieldSize) return
+    if (state.isBusy || state.slide || !state.fieldSize) return
     while (state.cannonQueue.length) {
       const { from, player } = state.cannonQueue.shift()!
       const victim = state.players[player]
       const data = state.statics.find(s => s.data.cannon && !distance(from, s.position))?.data
       const gun = data?.cannon
       if (!data?.currentHp || !gun?.ammo || !victim || victim.data.lives <= 0 || victim.isRespawning) continue
-      const range = distance(from, victim.position)
-      if (range < gun.minRange || range > gun.maxRange) continue
       let to = victim.position
+      const range = distance(from, to)
+      if (range < gun.minRange || range > gun.maxRange) continue
       if (data.currentHp <= (data.maxHp ?? 0) / 2) {
         const nearby = getNeighboringCells(to, state.fieldSize, [], false, 8)
         to = nearby[Math.floor(random() * nearby.length)] ?? to

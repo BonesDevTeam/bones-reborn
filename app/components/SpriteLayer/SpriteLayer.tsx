@@ -25,10 +25,12 @@ export default function SpriteLayer({
   const [error, setError] = useState('')
   viewRef.current = view
   const wet = new Set(sprites.filter(s => s.water).map(({ position }) => `${position.x},${position.y}`))
+  const frozen = new Set(sprites.filter(s => s.ice).map(({ position }) => `${position.x},${position.y}`))
   spritesRef.current = sprites.map(sprite => {
-    if (!sprite.water) return sprite
-    const { name, turns } = Water.tile(sprite.position, wet)
-    return { ...sprite, src: sprite.water[name], turns }
+    const tiles = sprite.ice ?? sprite.water
+    if (!tiles) return sprite
+    const { name, turns } = Water.tile(sprite.position, sprite.ice ? frozen : wet)
+    return { ...sprite, src: tiles[name], turns }
   }).sort((first, second) => {
     if (first.position.x === second.position.x && first.position.y === second.position.y) {
       if (first.placementMarker || second.placementMarker) {

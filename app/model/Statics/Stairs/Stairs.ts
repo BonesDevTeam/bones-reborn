@@ -17,13 +17,13 @@ export default class Stairs extends StaticObject {
     return false
   }
 
-  static getDestination(
+  private static destinationOptions(
     state: GameState,
     entrance: Point,
     playerIndex = state.currentPlayerIndex,
-  ): Point | null {
+  ) {
     const fieldSize = state.fieldSize
-    if (!fieldSize || !Stairs.isActive(state, entrance)) return null
+    if (!fieldSize || !Stairs.isActive(state, entrance)) return []
 
     const occupiedCells = [
       ...state.statics.map((slot) => slot.position),
@@ -35,7 +35,7 @@ export default class Stairs extends StaticObject {
           : [],
       ),
     ]
-    const destinationOptions = state.statics
+    return state.statics
       .filter(
         (slot) =>
           slot.data.type === 'stairs' &&
@@ -52,7 +52,18 @@ export default class Stairs extends StaticObject {
         ),
       }))
       .filter(({ exits }) => exits.length > 0)
-    const destination = randomElement(destinationOptions)
+  }
+
+  static canTravel(state: GameState, entrance: Point, playerIndex: number) {
+    return Stairs.destinationOptions(state, entrance, playerIndex).length > 0
+  }
+
+  static getDestination(
+    state: GameState,
+    entrance: Point,
+    playerIndex = state.currentPlayerIndex,
+  ): Point | null {
+    const destination = randomElement(Stairs.destinationOptions(state, entrance, playerIndex))
     return destination ? randomElement(destination.exits) : null
   }
 

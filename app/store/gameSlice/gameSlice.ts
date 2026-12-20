@@ -23,6 +23,7 @@ import damagePlayer from '../../model/Characters/Player/damagePlayer'
 import getGameResult from '../../model/Field/gameResult'
 import PowerStation from '../../model/Statics/PowerStation/PowerStation'
 import Cannon from '../../model/Statics/Cannon/Cannon'
+import Ice from '../../model/Statics/Ice/Ice'
 import Rifle from '../../model/Items/Rifle/Rifle'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
@@ -692,6 +693,30 @@ function endTurnIfCurrentPlayerUnavailable(state: GameState): void {
   }
 }
 
+function enterCell(state: GameState, target: Point, delta: Point, seed: number) {
+  const index = state.currentPlayerIndex
+  const slot = state.players[index]
+  state.steps ??= {}
+  state.steps[index] = (state.steps[index] ?? 0) + 1
+  slot.position = target
+  escapeWithChest(state, slot)
+  applyFireDamage(state)
+  if (state.statics.some(s => s.data.type === 'oil' && isSameCell(s.position, target))) {
+    state.oilStepEffect = { ...target }
+  }
+  detonateMineAt(state, target, createSeededRandom(seed))
+  if (state.isBusy || index !== state.currentPlayerIndex || slot.isRespawning || slot.data.lives <= 0) return
+  continueOnIce(state, target, delta)
+}
+
+function continueOnIce(state: GameState, target: Point, delta: Point) {
+  const next = Ice.next(state, target, delta)
+  if (next && !getCellBlockReason(state, next)) {
+    state.slide = { ...delta }
+    state.isBusy = true
+  }
+}
+
 function recordItemUse(state: GameState, name: string) {
   state.itemsUsed ??= {}
   const counts = state.itemsUsed[name] ??= {}
@@ -755,6 +780,14 @@ const gameSlice = createSlice({
     ) {
       state.fieldSize = action.payload
     },
+    slideStep(state, action: PayloadAction<number>) {
+      const delta = state.slide
+      if (!delta) return
+      delete state.slide
+      state.isBusy = false
+      const target = getTarget(state, delta)
+      if (target && !getCellBlockReason(state, target)) enterCell(state, target, delta, action.payload)
+    },
     movePlayer: {
       reducer(
         state,
@@ -772,26 +805,8 @@ const gameSlice = createSlice({
         const slot = state.players[state.currentPlayerIndex]
         const player = Player.fromJSON(slot.data)
         player.spendMovePoints(getMoveCost(state, target, player))
-        state.steps ??= {}
-        state.steps[state.currentPlayerIndex] = (state.steps[state.currentPlayerIndex] ?? 0) + 1
         slot.data = player.toJSON()
-        slot.position = target
-        escapeWithChest(state, slot)
-        applyFireDamage(state)
-        if (
-          state.statics.some(
-            (staticSlot) =>
-              staticSlot.data.type === 'oil' &&
-              isSameCell(staticSlot.position, target),
-          )
-        ) {
-          state.oilStepEffect = { ...target }
-        }
-        detonateMineAt(
-          state,
-          slot.position,
-          createSeededRandom(action.payload.explosionSeed),
-        )
+        enterCell(state, target, delta, action.payload.explosionSeed)
       },
       prepare(payload: { delta: Point }) {
         return {
@@ -1087,6 +1102,7 @@ const gameSlice = createSlice({
             )
       slot.data = { ...player.toJSON(), inventory }
       slot.position = destination
+      continueOnIce(state, destination, action.payload.delta)
       if (
         state.statics.some(
           (staticSlot) =>
@@ -1397,6 +1413,7 @@ export const {
   setFieldSize,
   setTurnsBeforeCataclysm,
   movePlayer,
+  slideStep,
   activateStairs,
   selectItem,
   setBusy,

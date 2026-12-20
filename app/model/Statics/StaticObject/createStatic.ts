@@ -1,6 +1,7 @@
 import Box from '../Box/Box'
 import Cannon from '../Cannon/Cannon'
 import Water from '../Water/Water'
+import Ice from '../Ice/Ice'
 import WaterHole from '../Water/WaterHole'
 import RatsNest from '../RatsNest/RatsNest'
 import Boards from '../Boards/Boards'
@@ -23,6 +24,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Cannon(data)
     case 'water':
       return new Water(data)
+    case 'ice':
+      return new Ice(data)
     case 'waterHole':
       return new WaterHole(data)
     case 'ratsNest':

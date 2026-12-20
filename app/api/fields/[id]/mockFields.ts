@@ -1,4 +1,5 @@
 import ship from './maps/ship'
+import iceRun from './maps/iceRun'
 import flagship from './maps/flagship'
 import { breakwater, locks, whirlpool, stormFlagship } from './maps/survival'
 import bastion from './maps/bastion'
@@ -11,6 +12,7 @@ import type { FieldConfig } from '../../../model/Field/types'
 
 const mockFields: Record<string, FieldConfig> = {
   ship,
+  iceRun,
   flagship,
   breakwater,
   locks,

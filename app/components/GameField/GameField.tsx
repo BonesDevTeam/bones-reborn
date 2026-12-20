@@ -60,6 +60,7 @@ import {
   getOilPatchPositions,
   installStatic,
   movePlayer,
+  slideStep,
   openChest,
   selectItem,
   setBusy,
@@ -240,6 +241,11 @@ export default function GameField({
     [slots],
   )
   const game = useSelector((state: RootState) => state.game)
+  useEffect(() => {
+    if (!game.slide) return
+    const timer = window.setTimeout(() => dispatch(slideStep(Math.random())), 85)
+    return () => window.clearTimeout(timer)
+  }, [game.slide, dispatch])
   const player = players[currentIndex]?.player ?? null
   const currentPlayerSlot = game.players[currentIndex]
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
@@ -296,6 +302,7 @@ export default function GameField({
         hostile: selected || !!slot.data.cannon && !!slot.data.currentHp && warnings.some(({ position }) =>
           position.x === slot.position.x && position.y === slot.position.y),
         water: staticObject.type === 'water' ? staticObject.images : undefined,
+        ice: staticObject.type === 'ice' ? staticObject.images : undefined,
         fire: slot.data.type === 'fire' ? slot.data.fireLevel ?? 1 : undefined,
         position: slot.position,
         size: staticObject.size,
