@@ -27,6 +27,7 @@ import Rifle from '../../model/Items/Rifle/Rifle'
 import type { BodyPart, PlayerSlot } from '../../model/Characters/Player/types'
 import type { ItemData } from '../../model/Items/Item/types'
 import { createStaticFromJSON } from '../../model/Statics/StaticObject/createStatic'
+import damageStatic from '../../model/Statics/StaticObject/damageStatic'
 import type {
   StaticData,
   StaticSlot,
@@ -462,10 +463,9 @@ function detonateExplosives(
         return
       }
 
-      const object = createStaticFromJSON(slot.data)
-      if (object.currentHp === undefined) return
+      if (slot.data.currentHp === undefined) return
       // Only clear debris that existed before this individual blast.
-      if (object.currentHp === 0 && !isExplosive) {
+      if (slot.data.currentHp === 0 && !isExplosive) {
         clearedDebris.add(slot)
         return
       }
@@ -477,8 +477,7 @@ function detonateExplosives(
               (Core.MAX_STATIC_DAMAGE - Core.MIN_STATIC_DAMAGE + 1),
           )
         : Mine.STATIC_DAMAGE
-      object.takeDamage(damage)
-      slot.data = object.toJSON()
+      const object = damageStatic(state, slot, damage, isStation ? undefined : explosiveSlot.ownerIndex)
       if (isExplosive && object.currentHp === 0) {
         queuedCenters.add(key)
         pendingCenters.push({ ...slot.position })
@@ -629,7 +628,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   if (nextIndex === null) return
 
   const startsNewRound = nextIndex <= state.currentPlayerIndex
-  const ignited = startsNewRound ? advanceFire(state.statics) : []
+  const ignited = startsNewRound ? advanceFire(state) : []
   if (startsNewRound) {
     state.statics = resolveFireLayers(state.statics)
     state.turnNumber += 1
@@ -729,7 +728,7 @@ const gameSlice = createSlice({
       const { statics, ratRun } = action.payload
       const cannon = statics.find(slot => slot.data.cannon)
       if (cannon) {
-        state.cannonStats = { image: createStaticFromJSON(cannon.data).image, destroyed: 0, shots: {} }
+        state.cannonStats = { image: createStaticFromJSON(cannon.data).image, shots: {} }
       } else delete state.cannonStats
       state.stolenChests = ratRun ? 0 : null
       state.initialStationCount = PowerStation.countWorking(statics)
@@ -1175,9 +1174,7 @@ const gameSlice = createSlice({
           const wall = state.statics.find(s => isSameCell(s.position, shot.to) &&
             s.data.currentHp && createStaticFromJSON(s.data).blocksShots)
           if (wall) {
-            const object = createStaticFromJSON(wall.data)
-            object.takeDamage(weapon.rollDamage(random))
-            wall.data = object.toJSON()
+            damageStatic(state, wall, weapon.rollDamage(random), 'cannon')
           }
         }
       }
@@ -1275,9 +1272,7 @@ const gameSlice = createSlice({
           createStaticFromJSON(data).blocksShots,
       )
       if (targetSlot) {
-        const object = createStaticFromJSON(targetSlot.data)
-        object.takeDamage(damage)
-        targetSlot.data = object.toJSON()
+        damageStatic(state, targetSlot, damage, state.currentPlayerIndex)
       }
     },
     useHealingItem(state, action: PayloadAction<BodyPart>) {
@@ -1407,16 +1402,6 @@ function surroundedStations(state: GameState) {
 
 // Resolve placement and repair only once their animation has released the field.
 export default function gameReducer(previous: GameState | undefined, action: UnknownAction): GameState {
-  const state = resolveGameAction(previous, action)
-  if (!previous || !state.cannonStats || previous.statics === state.statics || setStatics.match(action)) return state
-  // Count each destruction even if a hammer later restores the cannon.
-  const working = (game: GameState) => game.statics.filter(s => s.data.cannon && s.data.currentHp).length
-  const destroyed = working(previous) - working(state)
-  if (destroyed <= 0) return state
-  return { ...state, cannonStats: { ...state.cannonStats, destroyed: state.cannonStats.destroyed + destroyed } }
-}
-
-function resolveGameAction(previous: GameState | undefined, action: UnknownAction): GameState {
   let state = gameSlice.reducer(previous, action)
   if (previous && !setPlayers.match(action) && state.players.length &&
       (previous.players !== state.players || state.cannonQueue.length) &&

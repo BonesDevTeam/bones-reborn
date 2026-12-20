@@ -1,21 +1,17 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
 import { instruments } from './instruments'
-import { possibleItems } from './loot'
+import { outerChest, centralChest } from './loot'
 
-const treasure: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-}
 
 export const bastionCells: FieldCell[] = [
   { x: 13, y: 8, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 16, y: 11, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 16, y: 8, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 13, y: 11, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
-  { x: 12, y: 8, objects: [treasure] },
-  { x: 17, y: 11, objects: [treasure] },
-  { x: 17, y: 8, objects: [treasure] },
-  { x: 12, y: 11, objects: [treasure] },
+  { x: 12, y: 8, objects: [centralChest] },
+  { x: 17, y: 11, objects: [centralChest] },
+  { x: 17, y: 8, objects: [centralChest] },
+  { x: 12, y: 11, objects: [centralChest] },
   { x: 11, y: 7, objects: [{ kind: 'static', name: 'box' }] },
   { x: 18, y: 12, objects: [{ kind: 'static', name: 'box' }] },
   { x: 18, y: 7, objects: [{ kind: 'static', name: 'box' }] },
@@ -44,10 +40,10 @@ export const bastionCells: FieldCell[] = [
   { x: 23, y: 15, objects: [{ kind: 'static', name: 'stairs' }] },
   { x: 23, y: 4, objects: [{ kind: 'static', name: 'stairs' }] },
   { x: 6, y: 15, objects: [{ kind: 'static', name: 'stairs' }] },
-  { x: 3, y: 3, objects: [treasure] },
-  { x: 26, y: 16, objects: [treasure] },
-  { x: 26, y: 3, objects: [treasure] },
-  { x: 3, y: 16, objects: [treasure] },
+  { x: 3, y: 3, objects: [outerChest] },
+  { x: 26, y: 16, objects: [outerChest] },
+  { x: 26, y: 3, objects: [outerChest] },
+  { x: 3, y: 16, objects: [outerChest] },
   { x: 2, y: 8, objects: [{ kind: 'static', name: 'sniperCannon' }] },
   { x: 27, y: 11, objects: [{ kind: 'static', name: 'sniperCannon' }] },
   { x: 27, y: 8, objects: [{ kind: 'static', name: 'sniperCannon' }] },

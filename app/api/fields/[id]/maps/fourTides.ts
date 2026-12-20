@@ -1,5 +1,5 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import { outerChest, centralChest } from './loot'
 
 const boxes: CellObject = { kind: 'static', name: 'boxes' }
 const box: CellObject = { kind: 'static', name: 'box' }
@@ -16,27 +16,7 @@ const armorChest: CellObject = {
   },
 }
 
-const supplyChest: CellObject = {
-  kind: 'static',
-  name: 'chest',
-  chest: {
-    mode: 'random',
-    itemCount: 2,
-    possibleItems,
-    canInspect: true,
-  },
-}
 
-const centralChest: CellObject = {
-  kind: 'static',
-  name: 'chest',
-  chest: {
-    mode: 'random',
-    itemCount: 5,
-    possibleItems,
-    canInspect: true,
-  },
-}
 
 const cells: FieldCell[] = [
   { x: 11, y: 1, objects: [{ kind: 'static', name: 'sniperCannon' }] },
@@ -66,10 +46,10 @@ const cells: FieldCell[] = [
   { x: 19, y: 0, objects: [armorChest] },
   { x: 10, y: 19, objects: [armorChest] },
 
-  { x: 4, y: 1, objects: [supplyChest] },
-  { x: 25, y: 18, objects: [supplyChest] },
-  { x: 25, y: 1, objects: [supplyChest] },
-  { x: 4, y: 18, objects: [supplyChest] },
+  { x: 4, y: 1, objects: [outerChest] },
+  { x: 25, y: 18, objects: [outerChest] },
+  { x: 25, y: 1, objects: [outerChest] },
+  { x: 4, y: 18, objects: [outerChest] },
 
   { x: 5, y: 0, objects: [boxes] },
   { x: 24, y: 19, objects: [boxes] },

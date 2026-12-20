@@ -3,6 +3,7 @@ import type { PlayerSlot } from '../Player/types'
 import type { Point } from '../../../shared/types'
 import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
 import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
+import damageStatic from '../../Statics/StaticObject/damageStatic'
 import { cellKey, ratSprite } from '../../Statics/RatsNest/RatsNest'
 import Stairs from '../../Statics/Stairs/Stairs'
 import { ratTeeth } from './ratTeeth'
@@ -113,9 +114,7 @@ export function interactRat(state: GameState, action: Exclude<RatAction, { kind:
       return ratTeeth.name
     case 'bite': {
       const wall = state.statics[action.index]
-      const object = createStaticFromJSON(wall.data)
-      object.takeDamage(ratTeeth.damage)
-      wall.data = object.toJSON()
+      damageStatic(state, wall, ratTeeth.damage, state.currentPlayerIndex)
       return ratTeeth.name
     }
   }

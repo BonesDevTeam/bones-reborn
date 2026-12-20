@@ -2,6 +2,7 @@ import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
 import type { StaticSlot } from '../StaticObject/types'
 import { createStaticFromJSON } from '../StaticObject/createStatic'
+import damageStatic from '../StaticObject/damageStatic'
 import getNeighboringCells from '../../../lib/grid/getNeighboringCells'
 import { canPushTo, pushPlayer } from '../../Characters/Player/pushPlayer'
 import damagePlayer from '../../Characters/Player/damagePlayer'
@@ -79,9 +80,7 @@ export function planFlood(state: GameState, random: () => number) {
     if (pool < capacity) continue
     for (let i = 0; i < 2 && barriers.length; i++) {
       const [wall] = barriers.splice(Math.floor(random() * barriers.length), 1)
-      const object = createStaticFromJSON(wall.data)
-      object.takeDamage(5)
-      wall.data = object.toJSON()
+      const object = damageStatic(state, wall, 5)
       if (object.isPassable) walls.delete(key(wall.position))
     }
   }

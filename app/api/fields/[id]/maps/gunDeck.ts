@@ -1,16 +1,8 @@
 import type { CellObject, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import { outerChest, centralChest } from './loot'
 import { instruments } from './instruments'
 
-const treasure: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-}
 
-const supply: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 2, possibleItems, canInspect: true },
-}
 
 const armor: CellObject = {
   kind: 'static', name: 'chArmor',
@@ -62,10 +54,10 @@ const gunDeck: FieldConfig = {
     { x: 27, y: 17, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
     { x: 27, y: 2, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
     { x: 2, y: 17, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
-    { x: 4, y: 2, objects: [supply] },
-    { x: 25, y: 17, objects: [supply] },
-    { x: 25, y: 2, objects: [supply] },
-    { x: 4, y: 17, objects: [supply] },
+    { x: 4, y: 2, objects: [outerChest] },
+    { x: 25, y: 17, objects: [outerChest] },
+    { x: 25, y: 2, objects: [outerChest] },
+    { x: 4, y: 17, objects: [outerChest] },
     { x: 7, y: 2, objects: [{ kind: 'static', name: 'boxes' }] },
     { x: 22, y: 17, objects: [{ kind: 'static', name: 'boxes' }] },
     { x: 22, y: 2, objects: [{ kind: 'static', name: 'boxes' }] },
@@ -150,10 +142,10 @@ const gunDeck: FieldConfig = {
     { x: 20, y: 14, objects: [{ kind: 'static', name: 'barrel' }] },
     { x: 20, y: 5, objects: [{ kind: 'static', name: 'barrel' }] },
     { x: 9, y: 14, objects: [{ kind: 'static', name: 'barrel' }] },
-    { x: 11, y: 5, objects: [treasure] },
-    { x: 18, y: 14, objects: [treasure] },
-    { x: 18, y: 5, objects: [treasure] },
-    { x: 11, y: 14, objects: [treasure] },
+    { x: 11, y: 5, objects: [centralChest] },
+    { x: 18, y: 14, objects: [centralChest] },
+    { x: 18, y: 5, objects: [centralChest] },
+    { x: 11, y: 14, objects: [centralChest] },
     { x: 13, y: 5, objects: [{ kind: 'static', name: 'barrel' }] },
     { x: 16, y: 14, objects: [{ kind: 'static', name: 'barrel' }] },
     { x: 16, y: 5, objects: [{ kind: 'static', name: 'barrel' }] },

@@ -1,5 +1,5 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import { outerChest, centralChest } from './loot'
 import smugglers from './smugglers'
 import { bastionCells } from './bastion'
 import { ratFlagship } from './flagship'
@@ -43,10 +43,7 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
         else if (tile === 'R' || tile === 'O') place(cx, cy, {
           kind: 'static', name: tile === 'R' ? 'rocketCannon' : 'oilCannon',
         })
-        else if (tile === 'C') place(cx, cy, {
-          kind: 'static', name: 'chest',
-          chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-        })
+        else if (tile === 'C') place(cx, cy, y === 5 ? outerChest : centralChest)
         else place(cx, cy, { kind: 'static', name: tile === 'S' ? 'stairs' : tile === 'b' ? 'barrel' : 'boxes' })
       }
     }))
@@ -59,10 +56,7 @@ export default function ratRun(id: string, seed = 0, nests = 0): FieldConfig {
     }
     for (const x of [11, 18]) {
       for (const y of [6, 13]) {
-        place(x, y, {
-          kind: 'static', name: 'chest',
-          chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-        })
+        place(x, y, centralChest)
       }
     }
     // Two cargo holds with side entrances and a clear central aisle.

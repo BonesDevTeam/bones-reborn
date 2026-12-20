@@ -1,11 +1,7 @@
-import type { CellObject, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import type { FieldConfig } from '../../../../model/Field/types'
+import { outerChest, centralChest } from './loot'
 import { instruments } from './instruments'
 
-const treasure: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-}
 
 const smugglers: FieldConfig = {
   id: 'smugglers',
@@ -113,10 +109,10 @@ const smugglers: FieldConfig = {
     { x: 22, y: 15, objects: [{ kind: 'static', name: 'box' }] },
     { x: 22, y: 4, objects: [{ kind: 'static', name: 'box' }] },
     { x: 7, y: 15, objects: [{ kind: 'static', name: 'box' }] },
-    { x: 11, y: 4, objects: [treasure] },
-    { x: 18, y: 15, objects: [treasure] },
-    { x: 18, y: 4, objects: [treasure] },
-    { x: 11, y: 15, objects: [treasure] },
+    { x: 11, y: 4, objects: [outerChest] },
+    { x: 18, y: 15, objects: [outerChest] },
+    { x: 18, y: 4, objects: [outerChest] },
+    { x: 11, y: 15, objects: [outerChest] },
     { x: 13, y: 4, objects: [{ kind: 'static', name: 'box' }] },
     { x: 16, y: 15, objects: [{ kind: 'static', name: 'box' }] },
     { x: 16, y: 4, objects: [{ kind: 'static', name: 'box' }] },
@@ -245,10 +241,10 @@ const smugglers: FieldConfig = {
     { x: 18, y: 10, objects: [{ kind: 'static', name: 'box' }] },
     { x: 18, y: 9, objects: [{ kind: 'static', name: 'box' }] },
     { x: 11, y: 10, objects: [{ kind: 'static', name: 'box' }] },
-    { x: 13, y: 9, objects: [treasure] },
-    { x: 16, y: 10, objects: [treasure] },
-    { x: 16, y: 9, objects: [treasure] },
-    { x: 13, y: 10, objects: [treasure] },
+    { x: 13, y: 9, objects: [centralChest] },
+    { x: 16, y: 10, objects: [centralChest] },
+    { x: 16, y: 9, objects: [centralChest] },
+    { x: 13, y: 10, objects: [centralChest] },
   ],
 }
 

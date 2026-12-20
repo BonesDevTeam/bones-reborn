@@ -1,16 +1,6 @@
 import type { FieldCell, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import { outerChest, centralChest } from './loot'
 
-const chest = {
-  kind: 'static' as const,
-  name: 'chest',
-  chest: {
-    mode: 'random' as const,
-    itemCount: 3,
-    possibleItems,
-    canInspect: true,
-  },
-}
 const armorChest = {
   kind: 'static' as const,
   name: 'chArmor',
@@ -30,10 +20,10 @@ const cells: FieldCell[] = [
   { x: 27, y: 18, objects: [armorChest] },
   { x: 27, y: 1, objects: [armorChest] },
   { x: 2, y: 18, objects: [armorChest] },
-  { x: 1, y: 2, objects: [chest] },
-  { x: 28, y: 17, objects: [chest] },
-  { x: 28, y: 2, objects: [chest] },
-  { x: 1, y: 17, objects: [chest] },
+  { x: 1, y: 2, objects: [outerChest] },
+  { x: 28, y: 17, objects: [outerChest] },
+  { x: 28, y: 2, objects: [outerChest] },
+  { x: 1, y: 17, objects: [outerChest] },
   { x: 3, y: 4, objects: [{ kind: 'static', name: 'stairs' }] },
   { x: 26, y: 15, objects: [{ kind: 'static', name: 'stairs' }] },
   { x: 26, y: 4, objects: [{ kind: 'static', name: 'stairs' }] },
@@ -98,14 +88,14 @@ const cells: FieldCell[] = [
   { x: 26, y: 14, objects: [{ kind: 'static', name: 'box' }] },
   { x: 26, y: 5, objects: [{ kind: 'static', name: 'box' }] },
   { x: 3, y: 14, objects: [{ kind: 'static', name: 'box' }] },
-  { x: 8, y: 1, objects: [chest] },
-  { x: 16, y: 1, objects: [chest] },
-  { x: 20, y: 6, objects: [chest] },
-  { x: 7, y: 10, objects: [chest] },
-  { x: 11, y: 10, objects: [chest] },
-  { x: 18, y: 10, objects: [chest] },
-  { x: 14, y: 13, objects: [chest] },
-  { x: 20, y: 15, objects: [chest] },
+  { x: 8, y: 1, objects: [outerChest] },
+  { x: 16, y: 1, objects: [outerChest] },
+  { x: 20, y: 6, objects: [centralChest] },
+  { x: 7, y: 10, objects: [centralChest] },
+  { x: 11, y: 10, objects: [centralChest] },
+  { x: 18, y: 10, objects: [centralChest] },
+  { x: 14, y: 13, objects: [centralChest] },
+  { x: 20, y: 15, objects: [outerChest] },
   { x: 11, y: 0, objects: [{ kind: 'static', name: 'box' }] },
   { x: 12, y: 0, objects: [{ kind: 'static', name: 'box' }] },
   { x: 13, y: 0, objects: [{ kind: 'static', name: 'box' }] },

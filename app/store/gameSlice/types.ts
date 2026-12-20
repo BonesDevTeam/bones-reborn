@@ -19,6 +19,8 @@ export interface ExplosionEvent {
   reaction: ReactionConfig
 }
 
+export type Combatant = number | 'cannon'
+
 export interface GameState {
   cannonQueue: CannonTarget[]
   cannonShot?: CannonShot
@@ -38,8 +40,8 @@ export interface GameState {
   itemsUsed: Record<string, Record<number, number>>
   steps: Record<number, number>
   waterGenerated: number
-  cannonStats?: { image: string; destroyed: number; shots: Record<string, number> }
-  fatalities: { victimIndex: number; killerIndex: number | 'cannon' | null; accident: boolean }[]
+  cannonStats?: { image: string; destroyed?: number; shots: Record<string, number> }
+  fatalities: { victimIndex: Combatant; killerIndex: Combatant | null; accident: boolean }[]
   // Index into the current player's inventory; null when no item is selected.
   activeItemIndex: number | null
   // True while an animation plays; input is ignored.

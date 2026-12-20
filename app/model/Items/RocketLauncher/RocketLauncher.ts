@@ -4,7 +4,7 @@ import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
 import type { BodyPart } from '../../Characters/Player/types'
 import damagePlayer from '../../Characters/Player/damagePlayer'
-import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
+import damageStatic from '../../Statics/StaticObject/damageStatic'
 import { rollBodyPartByWeight } from '../Weapon/bodyPartRoll'
 
 const splashWeights = { head: 0, body: 3, arms: 3, legs: 2 }
@@ -62,11 +62,9 @@ export default class RocketLauncher extends RangedWeapon {
     )
     for (const slot of state.statics) {
       if (!this.inBlast(slot.position, center) || !slot.data.currentHp) continue
-      const object = createStaticFromJSON(slot.data)
       const diagonal = slot.position.x !== center.x && slot.position.y !== center.y
       const damage = this.rollDamage(random)
-      object.takeDamage(diagonal ? Math.round(damage * 0.7) : damage)
-      slot.data = object.toJSON()
+      damageStatic(state, slot, diagonal ? Math.round(damage * 0.7) : damage, owner ?? undefined)
     }
   }
 }

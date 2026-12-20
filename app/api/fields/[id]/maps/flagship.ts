@@ -1,16 +1,8 @@
 import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field/types'
-import { possibleItems } from './loot'
+import { flagshipOuterChest, flagshipCentralChest } from './loot'
 import { instruments } from './instruments'
 
 const spawn: CellObject = { kind: 'playerSpawn', name: 'sailor' }
-const supply: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 2, possibleItems, canInspect: true },
-}
-const treasure: CellObject = {
-  kind: 'static', name: 'chest',
-  chest: { mode: 'random', itemCount: 5, possibleItems, canInspect: true },
-}
 const armor: CellObject = {
   kind: 'static', name: 'chArmor',
   chest: {
@@ -32,10 +24,10 @@ const cells: FieldCell[] = [
   { x: 32, y: 20, objects: [spawn] },
   { x: 32, y: 3, objects: [spawn] },
   { x: 3, y: 20, objects: [spawn] },
-  { x: 4, y: 2, objects: [supply] },
-  { x: 31, y: 21, objects: [supply] },
-  { x: 31, y: 2, objects: [supply] },
-  { x: 4, y: 21, objects: [supply] },
+  { x: 4, y: 2, objects: [flagshipOuterChest] },
+  { x: 31, y: 21, objects: [flagshipOuterChest] },
+  { x: 31, y: 2, objects: [flagshipOuterChest] },
+  { x: 4, y: 21, objects: [flagshipOuterChest] },
   { x: 1, y: 4, objects: [armor] },
   { x: 34, y: 19, objects: [armor] },
   { x: 34, y: 4, objects: [armor] },
@@ -48,10 +40,10 @@ const cells: FieldCell[] = [
   { x: 26, y: 15, objects: [instruments] },
   { x: 26, y: 8, objects: [instruments] },
   { x: 9, y: 15, objects: [instruments] },
-  { x: 15, y: 9, objects: [treasure] },
-  { x: 20, y: 14, objects: [treasure] },
-  { x: 20, y: 9, objects: [treasure] },
-  { x: 15, y: 14, objects: [treasure] },
+  { x: 15, y: 9, objects: [flagshipCentralChest] },
+  { x: 20, y: 14, objects: [flagshipCentralChest] },
+  { x: 20, y: 9, objects: [flagshipCentralChest] },
+  { x: 15, y: 14, objects: [flagshipCentralChest] },
   { x: 14, y: 2, objects: [sniperCannon] },
   { x: 21, y: 21, objects: [sniperCannon] },
   { x: 21, y: 2, objects: [sniperCannon] },

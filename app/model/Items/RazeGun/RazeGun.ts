@@ -3,7 +3,7 @@ import type { ItemTargetingContext } from '../Item/types'
 import type { GameState } from '../../../store/gameSlice/types'
 import type { Point } from '../../../shared/types'
 import type { BodyPart } from '../../Characters/Player/types'
-import { createStaticFromJSON } from '../../Statics/StaticObject/createStatic'
+import damageStatic from '../../Statics/StaticObject/damageStatic'
 import damagePlayer from '../../Characters/Player/damagePlayer'
 import Player from '../../Characters/Player/Player'
 import { pushPlayer } from '../../Characters/Player/pushPlayer'
@@ -91,9 +91,7 @@ export default class RazeGun extends RangedWeapon {
       const slot = state.statics.find((s) =>
         same(s.position, event.position) && (s.data.currentHp ?? 0) > 0)
       if (!slot) return
-      const object = createStaticFromJSON(slot.data)
-      object.takeDamage(event.damage)
-      slot.data = object.toJSON()
+      damageStatic(state, slot, event.damage, state.currentPlayerIndex)
       return
     }
     const player = state.players[event.index]

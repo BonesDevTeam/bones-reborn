@@ -39,7 +39,7 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
   const inGroup = (bot: boolean) => group === 'Усі' || (group === 'Ворожа команда') === bot
   const combat = getCombatStats(game).filter((row) => inGroup(row.bot))
   const accidents = (game.fatalities ?? []).filter(({ accident, victimIndex }) =>
-    accident && inGroup(game.players[victimIndex].controller === 'ai'),
+    accident && inGroup(victimIndex === 'cannon' || game.players[victimIndex].controller === 'ai'),
   ).length
   const shots = inGroup(true) ? game.cannonStats?.shots : undefined
   const names = new Set([...Object.keys(game.itemsUsed ?? {}), ...Object.keys(shots ?? {})])

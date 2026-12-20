@@ -35,7 +35,8 @@ export default function getCombatStats(game: GameState) {
   }
   if (game.cannonStats) rows.set(guns.key, guns)
   for (const { victimIndex, killerIndex } of game.fatalities ?? []) {
-    bySlot[victimIndex].deaths++
+    const victim = victimIndex === 'cannon' ? guns : bySlot[victimIndex]
+    victim.deaths++
     if (killerIndex === 'cannon') guns.kills++
     else if (killerIndex !== null) bySlot[killerIndex].kills++
   }

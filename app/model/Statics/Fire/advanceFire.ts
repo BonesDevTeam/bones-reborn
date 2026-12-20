@@ -1,11 +1,13 @@
 import type { StaticSlot } from '../StaticObject/types'
 import type { Point } from '../../../shared/types'
-import { createStaticFromJSON } from '../StaticObject/createStatic'
+import type { GameState } from '../../../store/gameSlice/types'
+import damageStatic from '../StaticObject/damageStatic'
 
 const key = ({ x, y }: Point) => `${x},${y}`
 
 // Resolve only the flames present at the start of this round.
-export default function advanceFire(statics: StaticSlot[]): Point[] {
+export default function advanceFire(state: GameState): Point[] {
+  const { statics } = state
   const flames = statics.filter(({ data }) => data.type === 'fire')
   if (!flames.length) return []
   const burning = new Set(flames.map(({ position }) => key(position)))
@@ -24,9 +26,7 @@ export default function advanceFire(statics: StaticSlot[]): Point[] {
         destroyed.add(slot)
         continue
       }
-      const object = createStaticFromJSON(slot.data)
-      object.takeDamage(5)
-      slot.data = object.toJSON()
+      const object = damageStatic(state, slot, 5, flame.ownerIndex)
       fueled = true
       if (object.currentHp === 0) {
         if (object.type === 'mine' || object.type === 'core') {
