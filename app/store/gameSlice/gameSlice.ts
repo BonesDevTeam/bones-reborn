@@ -651,6 +651,7 @@ function startActivation(state: GameState, nextIndex: number, ignited: Point[], 
   state.currentPlayerIndex = nextIndex
   const slot = state.players[state.currentPlayerIndex]
   if (slot.isRespawning) {
+    state.cannonQueue = state.cannonQueue.filter(target => target.player !== nextIndex)
     delete slot.nextDrownRound
     slot.position = { ...slot.spawnPosition }
     slot.isRespawning = false

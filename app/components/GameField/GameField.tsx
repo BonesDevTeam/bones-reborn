@@ -93,7 +93,7 @@ import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
 import GameStatistics from '../GameStatistics/GameStatistics'
-import getGameResult, { CHEST_LIMIT } from '../../model/Field/gameResult'
+import getGameResult, { CHEST_LIMIT, countEnemies } from '../../model/Field/gameResult'
 import { planRatAction } from '../../model/Characters/Rat/Rat'
 import RatsNest from '../../model/Statics/RatsNest/RatsNest'
 import PowerStation from '../../model/Statics/PowerStation/PowerStation'
@@ -252,9 +252,7 @@ export default function GameField({
       : 'Ви тонете! Виберіться на суху палубу.'
     showMessage(warning, { type: 'error', duration: 3500 })
   }, [canAct, currentIndex, drownRound, game.turnNumber])
-  const livingBotCount = slots.filter(
-    (slot) => slot.controller === 'ai' && slot.data.lives > 0,
-  ).length
+  const enemyCount = countEnemies(game)
   const activeItemData =
     !result && currentPlayerSlot && game.activeItemIndex !== null
       ? currentPlayerSlot.data.inventory[game.activeItemIndex]
@@ -430,7 +428,7 @@ export default function GameField({
   const caption = game.flood ? 'Вода прибуває'
     : effect?.coreFlight || (game.pendingCores > 0 && !game.explosionEffect)
       ? 'Летить ядро' : null
-  const overview = !!caption || game.pendingCores > 0
+  const overview = !!game.flood || game.pendingCores > 0 || !!effect?.volleyPaths
   const {
     stageRef,
     view,
@@ -1598,7 +1596,7 @@ export default function GameField({
           type="button"
           className="game-bot-count"
           aria-haspopup="dialog"
-          aria-label={`Статистика гри. Ворожа команда: ${livingBotCount}. ${game.stolenChests != null
+          aria-label={`Статистика гри. Ворожа команда: ${enemyCount}. ${game.stolenChests != null
             ? 'Винесено скринь: ' + game.stolenChests + ' з ' + CHEST_LIMIT
             : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}`}
           onClick={() => setShowStats(true)}
@@ -1608,7 +1606,7 @@ export default function GameField({
             alt=""
             draggable={false}
           />
-          <span>{livingBotCount}</span>
+          <span>{enemyCount}</span>
           {game.stolenChests != null && (
             <>
               <img src="/assets/Modes/Icons/amountRatsNests.png" alt="Гнізд" />

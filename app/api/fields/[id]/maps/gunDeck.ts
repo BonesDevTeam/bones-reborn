@@ -13,7 +13,7 @@ const treasure: CellObject = {
 
 const supply: CellObject = {
   kind: 'static', name: 'chest',
-  chest: { mode: 'fixed', items: ['rifle', 'medkit'], canInspect: true },
+  chest: { mode: 'random', itemCount: 2, possibleItems, canInspect: true },
 }
 
 const armor: CellObject = {

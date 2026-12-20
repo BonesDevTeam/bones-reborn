@@ -59,7 +59,7 @@ export default class Cannon extends DamagedStaticObject {
             (was < gun.minRange - 1 && now === gun.minRange - 1)) {
           warnings.set(`${position.x},${position.y}`, { name: data.displayName, position: { ...position } })
         }
-        if (now < gun.minRange || now > gun.maxRange) continue
+        if (before.isRespawning || now < gun.minRange || now > gun.maxRange) continue
         state.cannonQueue.push({ from: { ...position }, player })
       }
     })

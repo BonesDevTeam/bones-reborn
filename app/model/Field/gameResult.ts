@@ -4,6 +4,17 @@ import PowerStation from '../Statics/PowerStation/PowerStation'
 export type GameResult = 'victory' | 'defeat' | null
 export const CHEST_LIMIT = 5
 
+export function countEnemies(game: GameState) {
+  let count = 0
+  for (const slot of game.players) {
+    if (slot.controller === 'ai' && slot.data.lives > 0) count++
+  }
+  for (const { data } of game.statics) {
+    if (data.cannon && (data.currentHp ?? 0) > 0) count++
+  }
+  return count
+}
+
 export function stationsLost(game: GameState) {
   return game.initialStationCount > 0 && PowerStation.countWorking(game.statics) === 0
 }
@@ -17,6 +28,5 @@ export default function getGameResult(game: GameState): GameResult {
   if (!players.some((slot) => slot.controller !== 'ai' && slot.data.lives > 0)) return 'defeat'
   if (game.stolenChests != null && game.statics.some(({ data }) =>
     data.type === 'ratsNest' && data.currentHp)) return null
-  if (!players.some((slot) => slot.controller === 'ai' && slot.data.lives > 0)) return 'victory'
-  return null
+  return countEnemies(game) === 0 ? 'victory' : null
 }
