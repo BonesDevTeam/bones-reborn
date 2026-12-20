@@ -2,12 +2,23 @@ import type { CellObject, FieldCell, FieldConfig } from '../../../../model/Field
 import { instruments } from './instruments'
 import { outerChest, centralChest } from './loot'
 
+const armor: CellObject = {
+  kind: 'static', name: 'chArmor',
+  chest: {
+    mode: 'fixed', canInspect: true,
+    items: ['LegsArmorT1', 'BodyArmorT1', 'ArmsArmorT1', 'HeadArmorT1'],
+  },
+}
 
 export const bastionCells: FieldCell[] = [
   { x: 13, y: 8, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 16, y: 11, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 16, y: 8, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
   { x: 13, y: 11, objects: [{ kind: 'playerSpawn', name: 'sailor' }] },
+  { x: 13, y: 7, objects: [armor] },
+  { x: 16, y: 12, objects: [armor] },
+  { x: 16, y: 7, objects: [armor] },
+  { x: 13, y: 12, objects: [armor] },
   { x: 12, y: 8, objects: [centralChest] },
   { x: 17, y: 11, objects: [centralChest] },
   { x: 17, y: 8, objects: [centralChest] },
