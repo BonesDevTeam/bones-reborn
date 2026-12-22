@@ -656,13 +656,41 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   startActivation(state, nextIndex, ignited, random)
 }
 
+function randomRespawn(state: GameState, random: () => number) {
+  const size = state.fieldSize
+  if (!size) return
+  const occupied = new Set(state.statics.map(s => s.position.y * size.columns + s.position.x))
+  for (const p of state.players) {
+    if (p.data.lives && !p.isRespawning) occupied.add(p.position.y * size.columns + p.position.x)
+  }
+  const free: Point[] = []
+  for (let y = 0; y < size.rows; y++) {
+    for (let x = 0; x < size.columns; x++) {
+      if (!occupied.has(y * size.columns + x)) free.push({ x, y })
+    }
+  }
+  if (!free.length) {
+    for (let y = 0; y < size.rows; y++) for (let x = 0; x < size.columns; x++) {
+      if (!getCellBlockReason(state, { x, y })) free.push({ x, y })
+    }
+  }
+  return free[Math.floor(random() * free.length)]
+}
+
 function startActivation(state: GameState, nextIndex: number, ignited: Point[], random: () => number) {
   state.currentPlayerIndex = nextIndex
   const slot = state.players[state.currentPlayerIndex]
   if (slot.isRespawning) {
     state.cannonQueue = state.cannonQueue.filter(target => target.player !== nextIndex)
     delete slot.nextDrownRound
-    slot.position = { ...slot.spawnPosition }
+    const destination = state.pvpSeat !== undefined && slot.controller !== 'ai'
+      ? randomRespawn(state, random) : slot.spawnPosition
+    if (!destination) {
+      slot.data.lives = 0
+      endTurnIfCurrentPlayerUnavailable(state)
+      return
+    }
+    slot.position = { ...destination }
     slot.isRespawning = false
   }
   const player = Player.fromJSON(slot.data)

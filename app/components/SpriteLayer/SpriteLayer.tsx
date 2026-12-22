@@ -81,7 +81,7 @@ export default function SpriteLayer({
       image: HTMLImageElement,
       spriteSize: number,
       renderScale: number,
-      kind: 'hostile' | 'activeBot' | 'interactable',
+      kind: 'hostile' | 'activeBot' | 'opponent' | 'activeOpponent' | 'interactable',
       shouldCache = true,
     ) => {
       if (highlightedImageScale !== renderScale) {
@@ -123,7 +123,12 @@ export default function SpriteLayer({
         }
         imageContext.globalAlpha = 1
         imageContext.globalCompositeOperation = 'source-in'
-        imageContext.fillStyle = kind === 'activeBot' ? '#ff9200' : '#ff3030'
+        imageContext.fillStyle = {
+          hostile: '#ff3030',
+          activeBot: '#ff9200',
+          opponent: '#bd65ff',
+          activeOpponent: '#36edff',
+        }[kind]
         imageContext.fillRect(0, 0, canvas.width, canvas.height)
         imageContext.globalCompositeOperation = 'source-over'
       } else {
@@ -253,8 +258,10 @@ export default function SpriteLayer({
               context.rotate(turns * Math.PI / 2)
               context.translate(-centerX, -centerY)
             }
-            const highlight = sprite.hostile
-              ? sprite.activeBot ? 'activeBot' : 'hostile'
+            const highlight = sprite.opponent
+              ? sprite.activeTurn ? 'activeOpponent' : 'opponent'
+              : sprite.hostile
+                ? sprite.activeTurn ? 'activeBot' : 'hostile'
               : sprite.interactable
                 ? 'interactable'
                 : null

@@ -153,7 +153,7 @@ export default function ItemWheel() {
       const item = createItemFromJSON(itemData)
       const selectAndCollapse = () => {
         dispatch(selectItem(index))
-        if (store.getState().game.activeItemIndex === index) {
+        if (state.pvpSeat !== undefined || store.getState().game.activeItemIndex === index) {
           setIsOpen(false)
         }
       }
@@ -165,7 +165,7 @@ export default function ItemWheel() {
           return
         }
         dispatch(useMovementRestorer(index))
-        if (store.getState().game.isBusy) setIsOpen(false)
+        if (state.pvpSeat !== undefined || store.getState().game.isBusy) setIsOpen(false)
         return
       }
       if (item instanceof Armor) {
@@ -184,6 +184,7 @@ export default function ItemWheel() {
         }
         dispatch(equipArmor(index))
         if (
+          state.pvpSeat !== undefined ||
           store.getState().game.players[state.currentPlayerIndex]?.data.inventory
             .length ===
           slot.data.inventory.length - 1

@@ -4,6 +4,7 @@ import type { FieldConfig } from '../../model/Field/types'
 import type { Point, View } from '../../shared/types'
 
 export interface ShotEffect {
+  flood?: boolean
   coreFlight?: boolean
   impactHits?: { position: Point; part: BodyPart }[]
   events?: {

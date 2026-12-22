@@ -23,7 +23,8 @@ export interface Sprite {
   size?: number
   highlighted?: boolean
   hostile?: boolean
-  activeBot?: boolean
+  opponent?: boolean
+  activeTurn?: boolean
   interactable?: boolean
   placementMarker?: boolean
   // Marks a valid target; the expected-damage label is optional.

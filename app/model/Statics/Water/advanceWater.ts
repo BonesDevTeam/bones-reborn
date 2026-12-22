@@ -104,8 +104,10 @@ export function landWater(state: GameState, pathIndex: number, step: number) {
   const rider = flood.riders[pathIndex]
   if (rider !== undefined) {
     const slot = state.players[rider]
-    const occupied = state.players.some(p => p.data.lives > 0 &&
-      key(p.isRespawning ? p.spawnPosition : p.position) === key(position))
+    const occupied = state.players.some(p => {
+      const cell = p.isRespawning ? p.spawnPosition : p.position
+      return p.data.lives > 0 && cell && key(cell) === key(position)
+    })
     if (!occupied && slot.data.lives > 0 && !slot.isRespawning &&
         key(slot.position) === key(path[step - 1])) {
       slot.position = { ...position }
@@ -132,7 +134,7 @@ export function landWater(state: GameState, pathIndex: number, step: number) {
       { x: x - dx, y: y - dy },
     ].find(point => !reserved.has(key(point)) &&
       canPushTo(state, point) && !state.players.some(p =>
-      p.isRespawning && key(p.spawnPosition) === key(point)))
+      p.isRespawning && p.spawnPosition && key(p.spawnPosition) === key(point)))
     if (!next) {
       slot.nextDrownRound ??= state.turnNumber + 1
       continue

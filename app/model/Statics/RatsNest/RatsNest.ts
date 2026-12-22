@@ -40,7 +40,7 @@ export default class RatsNest extends StaticObject {
     const occupied = new Set(game.statics.map(s => cellKey(s.position)))
     for (const p of game.players) {
       if (p.data.lives > 0 && !p.isRespawning) occupied.add(cellKey(p.position))
-      if (p.controller !== 'ai') occupied.add(cellKey(p.spawnPosition))
+      if (p.controller !== 'ai' && p.spawnPosition) occupied.add(cellKey(p.spawnPosition))
     }
     for (const { position, data } of game.statics) {
       if (data.type !== 'ratsNest' || !data.currentHp ||

@@ -6,7 +6,7 @@ function strikeReef(state: GameState, random: () => number) {
   if (!state.fieldSize || !state.waterTemplates) return false
   const occupied = occupiedCells(state)
   for (const { spawnPosition, controller } of state.players) {
-    if (controller !== 'ai') occupied.add(`${spawnPosition.x},${spawnPosition.y}`)
+    if (controller !== 'ai' && spawnPosition) occupied.add(`${spawnPosition.x},${spawnPosition.y}`)
   }
   const free: Point[] = []
   for (let y = 0; y < state.fieldSize.rows; y++) {

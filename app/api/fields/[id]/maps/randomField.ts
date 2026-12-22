@@ -3,7 +3,7 @@ import mockItems from '../../../items/[name]/mockItems'
 import mockStatics from '../../../statics/[name]/mockStatics'
 import { instruments } from './instruments'
 
-export default function randomField(id: string, seed: number, botCount: number): FieldConfig {
+export default function randomField(id: string, seed: number, botCount: number, playerStarts = 4): FieldConfig {
   // Replay the same layout for the preview and the game.
   function pick(count: number) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -22,7 +22,7 @@ export default function randomField(id: string, seed: number, botCount: number):
     cells.push({ x: cell % columns, y: Math.floor(cell / columns), objects: [object] })
   }
 
-  for (let i = 0; i < 4; i++) place({ kind: 'playerSpawn', name: 'sailor' })
+  for (let i = 0; i < playerStarts; i++) place({ kind: 'playerSpawn', name: 'sailor' })
   // Reserve one slot per definition before drawing any duplicates.
   const names = Object.keys(mockStatics)
   const capacity = pool.length - botCount

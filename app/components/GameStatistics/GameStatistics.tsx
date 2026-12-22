@@ -76,13 +76,14 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' && game.survival
+            <span>{result === 'victory' && game.pvpSeat !== undefined ? 'Ви перемогли всіх суперників!'
+              : result === 'victory' && game.survival
               ? 'Усі пробоїни залатано! Корабель на плаву, тримаємо курс на гавань!'
               : result === 'victory' ? (game.stolenChests != null
               ? 'Гнізда знищено, палубу звільнено!' : 'Ворожу команду переможено.')
               : (game.stolenChests ?? 0) >= CHEST_LIMIT ? 'Щури винесли п’ять скринь!'
               : stationsLost(game) ? 'Усі електростанції зруйновано. Корабель знеструмлено!'
-              : 'У команди не залишилося життів.'}</span>
+              : game.pvpSeat !== undefined ? 'Ви вибули з бою.' : 'У команди не залишилося життів.'}</span>
           </div>
         )}
         <header>
@@ -93,7 +94,8 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
         <div className="game-stats-actions">
           {confirming ? (
             <>
-              <span role="alert">{training ? 'Завершити навчання? Тренувальний бій не зберігається.'
+              <span role="alert">{game.pvpSeat !== undefined ? 'Залишити бій? Ви втратите своє місце.'
+                : training ? 'Завершити навчання? Тренувальний бій не зберігається.'
                 : 'Вийти в меню? Продовжити можна з початку останнього ходу гравця. Дії після збереження буде втрачено.'}</span>
               <button type="button" onClick={() => setConfirmExit(false)}>Скасувати</button>
               <button type="button" className="exit-game" onClick={onMenu}>Вийти в меню</button>

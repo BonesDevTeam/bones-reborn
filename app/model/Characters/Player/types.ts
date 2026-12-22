@@ -39,7 +39,7 @@ export interface PlayerSlot {
   rat?: { nest: string; carriers?: number[] }
   data: PlayerData
   position: Point
-  spawnPosition: Point
+  spawnPosition?: Point
   controller?: 'human' | 'ai'
   // A killed player with lives remaining stays off the field until their next turn.
   isRespawning?: boolean

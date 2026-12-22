@@ -207,6 +207,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 export default function GameField({
+  online,
   saved,
   mode,
   frigates = true,
@@ -224,6 +225,12 @@ export default function GameField({
   playerNames: (string | null)[]
   onMenu: () => void
   saved?: SavedGame
+  online?: {
+    shoot: (point: Point) => void
+    install: (point: Point) => void
+    finishShot: () => void
+    shot?: Omit<ShotEffect, 'onImpact' | 'onDone'>
+  }
 }) {
   const [config, setConfig] = useState<FieldConfig | null>(saved?.config ?? null)
   const dispatch = useDispatch<AppDispatch>()
@@ -252,7 +259,8 @@ export default function GameField({
   const result = getGameResult(game)
   const workingStations = PowerStation.countWorking(game.statics)
   const holeCount = game.survival ? game.statics.filter(s => s.data.type === 'waterHole').length : 0
-  const canAct = !result && !isAiTurn && !game.flood
+  const canAct = !result && !isAiTurn && !game.flood &&
+    (game.pvpSeat === undefined || (game.pvpSeat === currentIndex && !game.isBusy))
   const drownRound = currentPlayerSlot?.nextDrownRound
   useEffect(() => {
     if (!canAct || drownRound === undefined) return
@@ -386,11 +394,11 @@ export default function GameField({
       const sprite: Sprite = {
         src: item.image,
         position,
-        hostile: slot.controller === 'ai',
-        activeBot: slot.controller === 'ai' && index === currentIndex && !result,
+        hostile: game.pvpSeat !== undefined ? index !== game.pvpSeat : slot.controller === 'ai',
+        opponent: game.pvpSeat !== undefined && index !== game.pvpSeat && slot.controller !== 'ai',
+        activeTurn: index === currentIndex && !result,
         highlighted:
-          canAct &&
-          index === currentIndex &&
+          (game.pvpSeat !== undefined ? index === game.pvpSeat : canAct && index === currentIndex) &&
           slot.controller !== 'ai' &&
           stairsAnimation?.playerIndex !== index,
         target: target && !target.mopAction
@@ -436,10 +444,19 @@ export default function GameField({
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
   const [effect, setEffect] = useState<ShotEffect | null>(null)
-  const caption = game.flood ? 'Вода прибуває'
+  const onlineShot = online?.shot
+  useEffect(() => {
+    if (!onlineShot) return
+    setEffect({ ...onlineShot, onImpact: () => {}, onDone: () => {
+      setEffect(null)
+      online?.finishShot()
+    } })
+  }, [onlineShot, online?.finishShot])
+  const floodInProgress = !!game.flood || !!onlineShot?.flood
+  const caption = floodInProgress ? 'Вода прибуває'
     : effect?.coreFlight || (game.pendingCores > 0 && !game.explosionEffect)
       ? 'Летить ядро' : null
-  const overview = !!game.flood || game.pendingCores > 0 || !!effect?.volleyPaths
+  const overview = floodInProgress || game.pendingCores > 0 || !!effect?.volleyPaths
   const cameraOverview = overview || (isAiTurn && !result)
   const {
     stageRef,
@@ -470,7 +487,7 @@ export default function GameField({
   const [stompTarget, setStompTarget] = useState<Point | null>(null)
   const [showStats, setShowStats] = useState(false)
   const [reviewingMap, setReviewingMap] = useState(false)
-  const statsOpen = showStats || (!!result && !game.isBusy && !reviewingMap)
+  const statsOpen = showStats || (!!result && !game.isBusy && !onlineShot && !reviewingMap)
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -499,6 +516,10 @@ export default function GameField({
   }
 
   const throwCoreAt = (target: Point) => {
+    if (online) {
+      if (canAct && !effect) online.install(target)
+      return
+    }
     const state = store.getState().game
     const slot = state.players[state.currentPlayerIndex]
     const itemIndex = state.activeItemIndex
@@ -558,8 +579,18 @@ export default function GameField({
     })
   }
 
+  const ownInventory = game.pvpSeat === undefined ? undefined : game.players[game.pvpSeat]?.data.inventory
+  const previousInventory = useRef(ownInventory)
+  useEffect(() => {
+    const before = previousInventory.current
+    previousInventory.current = ownInventory
+    if (!before || !ownInventory || ownInventory.length <= before.length) return
+    const item = ownInventory[ownInventory.length - 1]
+    showMessage('Отримано:', { image: { src: item.image, alt: item.displayName } })
+  }, [ownInventory, showMessage])
+
   const handleTap = (clientX: number, clientY: number) => {
-    if (result) return
+    if (!canAct) return
     const slot = game.players[currentIndex]
     if (!slot || game.isBusy || slot.controller === 'ai') return
 
@@ -652,6 +683,7 @@ export default function GameField({
     }
     const inventoryBefore = state.players[currentIndex].data.inventory.length
     dispatch(openChest({ position: cell, item }))
+    if (online) return
     if (store.getState().game.players[currentIndex].data.inventory.length > inventoryBefore) {
       showMessage('Отримано:', {
         image: { src: item.image, alt: item.displayName },
@@ -691,6 +723,10 @@ export default function GameField({
   }
 
   const installStaticAt = (position: Point, staticType: StaticType) => {
+    if (online) {
+      if (canAct && !effect) online.install(position)
+      return
+    }
     const data = staticTemplates[staticType]
     if (!data) {
       showMessage('Не вдалося завантажити дані об’єкта', { type: 'error' })
@@ -734,6 +770,10 @@ export default function GameField({
   const fireAt = (target: ShotTarget) => {
     const slot = game.players[currentIndex]
     if (!slot || game.isBusy || game.activeItemIndex === null) return
+    if (online) {
+      if (canAct && !effect) online.shoot(target.position)
+      return
+    }
 
     const item = createItemFromJSON(slot.data.inventory[game.activeItemIndex])
     if (item instanceof FloorMop) {
@@ -1043,7 +1083,7 @@ export default function GameField({
 
   useEffect(() => {
     const state = store.getState().game
-    if (!config || state.isBusy || result || statsOpen) return
+    if (state.pvpSeat !== undefined || !config || state.isBusy || result || statsOpen) return
 
     for (const [playerIndex, slot] of state.players.entries()) {
       if (slot.data.lives <= 0 || slot.isRespawning) continue
@@ -1070,7 +1110,7 @@ export default function GameField({
   const savedTurn = useRef(saved ? `${saved.game.turnNumber}/${saved.game.currentPlayerIndex}` : '')
   useEffect(() => {
     // Stairs and other automatic actions can dispatch earlier in this same render.
-    if (mode === 'training') return
+    if (mode === 'training' || mode === 'pvp') return
     if (!config || game !== store.getState().game || game.isBusy || !currentPlayerSlot) return
     if (result) {
       if (savedTurn.current !== 'finished') {
@@ -1098,7 +1138,7 @@ export default function GameField({
 
   useEffect(() => {
     if (
-      statsOpen || result || game.isBusy ||
+      game.pvpSeat !== undefined || statsOpen || result || game.isBusy ||
       game.players[game.currentPlayerIndex]?.controller !== 'ai'
     ) {
       return undefined

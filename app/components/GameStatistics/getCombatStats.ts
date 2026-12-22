@@ -23,7 +23,7 @@ export default function getCombatStats(game: GameState) {
     }
     const row = {
       key, bot, image: data.image,
-      label: bot ? data.displayName : `${index + 1}. ${data.displayName}`,
+      label: bot || game.pvpSeat !== undefined ? data.displayName : `${index + 1}. ${data.displayName}`,
       kills: 0, deaths: 0, steps,
     }
     rows.set(key, row)
