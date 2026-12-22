@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import statics from '../../api/statics/[name]/mockStatics'
 import { createStaticFromApi } from '../../model/Statics/StaticObject/createStatic'
 import { blankMap, columns, deck, rows, tiles } from '../../model/Field/customMap'
+import { exportMap, importMap } from '../../model/Field/mapFile'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
 import type { Sprite } from '../SpriteLayer/types'
@@ -59,6 +60,10 @@ type Props = {
 
 export default function MapEditor({ initial, required, onCancel, onApply }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [filesOpen, setFilesOpen] = useState(false)
+  const [fileError, setFileError] = useState('')
+  const [reading, setReading] = useState(false)
   const [layout, setLayout] = useState(initial)
   const [tool, setTool] = useState('b')
   const [zoom, setZoom] = useState(false)
@@ -76,8 +81,42 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
     setHistory(list => [...list.slice(-49), previous])
   }
 
+  function download() {
+    const blob = new Blob([exportMap(layout)], { type: 'application/json' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'bones-map-' + Date.now() + '.json'
+    dialog.current?.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    setFileError('')
+  }
+
+  async function loadFile(file: File) {
+    setReading(true)
+    setFileError('')
+    try {
+      if (file.size > 65536) throw new Error('Файл карти завеликий. Максимум 64 КБ.')
+      const next = importMap(await file.text())
+      if (next !== layout) {
+        remember(layout)
+        setLayout(next)
+      }
+      setPan(false)
+      setZoom(false)
+      setFilesOpen(false)
+    } catch (error) {
+      setFileError(error instanceof SyntaxError ? 'Некоректний JSON.'
+        : error instanceof Error && !(error instanceof DOMException)
+          ? error.message : 'Не вдалося прочитати файл.')
+    } finally {
+      setReading(false)
+    }
+  }
+
   function draw(e: PointerEvent<HTMLDivElement>) {
-    if (pan || !e.isPrimary) return
+    if (pan || reading || !e.isPrimary) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = Math.floor((e.clientX - rect.left) * columns / rect.width)
     const y = Math.floor((e.clientY - rect.top) * rows / rect.height)
@@ -106,7 +145,7 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
     <header>
       <button onClick={onCancel}>Назад</button>
       <span className={free < required ? 'too-few' : ''}>Вільно {free} · потрібно {required}</span>
-      <button className="apply" disabled={free < required} onClick={() => onApply(layout)}>Застосувати</button>
+      <button className="apply" disabled={reading || free < required} onClick={() => onApply(layout)}>Застосувати</button>
     </header>
     <div className="map-surface">
       <div className="map-paper" data-zoom={zoom} data-pan={pan}
@@ -120,6 +159,21 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
       </div>
     </div>
     <div className="map-tools">
+      <button aria-expanded={filesOpen} disabled={reading} onClick={e => {
+        e.currentTarget.parentElement?.scrollTo(0, 0)
+        setFileError('')
+        setFilesOpen(!filesOpen)
+      }}>{filesOpen ? '←' : 'JSON'}</button>
+      {filesOpen ? <>
+        <input hidden ref={fileInput} type="file" accept=".json,application/json"
+          onChange={e => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void loadFile(file)
+          }} />
+        <button disabled={reading} onClick={() => fileInput.current?.click()}>Імпорт</button>
+        <button disabled={reading} onClick={download}>Експорт</button>
+      </> : <>
       <button aria-pressed={zoom} onClick={() => { setZoom(!zoom); setPan(false) }}>{zoom ? 'Уся карта' : 'Збільшити'}</button>
       <button disabled={!zoom} aria-pressed={pan} onClick={() => setPan(!pan)}>Рухати</button>
       <button aria-pressed={!pan && tool === '.'} onClick={() => { setTool('.'); setPan(false) }}>Гумка</button>
@@ -128,8 +182,10 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
         setHistory(history.slice(0, -1))
       }}>Скасувати</button>
       <button disabled={layout === blankMap} onClick={() => { remember(layout); setLayout(blankMap) }}>Очистити</button>
+      </>}
     </div>
-    <strong aria-live="polite">{pan ? 'Перетягуйте карту' : pieces.get(tool)?.label ?? 'Гумка'}</strong>
+    <strong aria-live="polite">{fileError || (reading ? 'Читання карти…' :
+      pan ? 'Перетягуйте карту' : pieces.get(tool)?.label ?? 'Гумка')}</strong>
     <div className="map-palette" role="group" aria-label="Об’єкти">
       {Array.from(pieces, ([code, { label, sprite }]) =>
         <button key={code} title={label} aria-label={label} aria-pressed={!pan && tool === code}
