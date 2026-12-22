@@ -226,10 +226,11 @@ export default function GameField({
   onMenu: () => void
   saved?: SavedGame
   online?: {
+    turnInfo: React.ReactNode
+    turnLabel: string
     shoot: (point: Point) => void
     install: (point: Point) => void
-    finishShot: () => void
-    shot?: Omit<ShotEffect, 'onImpact' | 'onDone'>
+    shot?: ShotEffect
   }
 }) {
   const [config, setConfig] = useState<FieldConfig | null>(saved?.config ?? null)
@@ -257,9 +258,9 @@ export default function GameField({
   const currentPlayerSlot = game.players[currentIndex]
   const isAiTurn = currentPlayerSlot?.controller === 'ai'
   const result = getGameResult(game)
-  const workingStations = PowerStation.countWorking(game.statics)
+  const workingStations = online ? 0 : PowerStation.countWorking(game.statics)
   const holeCount = game.survival ? game.statics.filter(s => s.data.type === 'waterHole').length : 0
-  const canAct = !result && !isAiTurn && !game.flood &&
+  const canAct = !result && !isAiTurn && !game.flood && !online?.shot &&
     (game.pvpSeat === undefined || (game.pvpSeat === currentIndex && !game.isBusy))
   const drownRound = currentPlayerSlot?.nextDrownRound
   useEffect(() => {
@@ -443,15 +444,9 @@ export default function GameField({
   )
   const [error, setError] = useState('')
   const [playerError, setPlayerError] = useState('')
-  const [effect, setEffect] = useState<ShotEffect | null>(null)
+  const [localEffect, setEffect] = useState<ShotEffect | null>(null)
   const onlineShot = online?.shot
-  useEffect(() => {
-    if (!onlineShot) return
-    setEffect({ ...onlineShot, onImpact: () => {}, onDone: () => {
-      setEffect(null)
-      online?.finishShot()
-    } })
-  }, [onlineShot, online?.finishShot])
+  const effect = onlineShot ?? localEffect
   const floodInProgress = !!game.flood || !!onlineShot?.flood
   const caption = floodInProgress ? 'Вода прибуває'
     : effect?.coreFlight || (game.pendingCores > 0 && !game.explosionEffect)
@@ -1647,9 +1642,9 @@ export default function GameField({
       {config && slots.length > 0 && !overview && (
         <button
           type="button"
-          className="game-bot-count"
+          className={online ? 'game-bot-count pvp-bar' : 'game-bot-count'}
           aria-haspopup="dialog"
-          aria-label={`Статистика гри. Ворожа команда: ${enemyCount}. ${game.stolenChests != null
+          aria-label={`Статистика гри. Ворожа команда: ${enemyCount}. ${online ? online.turnLabel : game.stolenChests != null
             ? 'Винесено скринь: ' + game.stolenChests + ' з ' + CHEST_LIMIT
             : 'Справних електростанцій: ' + workingStations}. Хід: ${game.turnNumber}${game.survival ? '. Пробоїн: ' + holeCount : ''}`}
           onClick={() => setShowStats(true)}
@@ -1668,7 +1663,7 @@ export default function GameField({
               <span>{game.stolenChests}/{CHEST_LIMIT}</span>
             </>
           )}
-          {game.initialStationCount > 0 && (
+          {!online && game.initialStationCount > 0 && (
             <>
               <img src="/assets/Modes/Icons/amountPowerStations.png" alt="Електростанції" draggable={false} />
               <span>{workingStations}/{game.initialStationCount}</span>
@@ -1679,6 +1674,7 @@ export default function GameField({
             <span>{holeCount}</span>
           </>}
           <span className="game-turn-count">Хід {game.turnNumber}</span>
+          {online?.turnInfo}
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
             <path d="M1 9h4v8H1zm6-8h4v16H7zm6 4h4v12h-4z" />
           </svg>
@@ -1743,7 +1739,7 @@ export default function GameField({
         itemTemplates={itemTemplates}
         onClose={() => setMapInspection(null)}
       />
-      {healingItem && player && (
+      {canAct && healingItem && player && (
         <HealTargetDialog
           bodyPartHp={player.bodyPartHp}
           onSelect={(bodyPart) => dispatch(useHealingItem(bodyPart))}

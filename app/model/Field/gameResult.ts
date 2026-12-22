@@ -19,14 +19,13 @@ export function countEnemies(game: GameState) {
 }
 
 export function stationsLost(game: GameState) {
-  return game.initialStationCount > 0 && PowerStation.countWorking(game.statics) === 0
+  return game.pvpSeat === undefined && game.initialStationCount > 0 && PowerStation.countWorking(game.statics) === 0
 }
 
 export default function getGameResult(game: GameState): GameResult {
   const { players } = game
   if (!players.length) return null
   if (game.pvpSeat !== undefined) {
-    if (stationsLost(game)) return 'defeat'
     if (game.pvpSeat >= 0 && players[game.pvpSeat].data.lives <= 0) return 'defeat'
     const alive = players.filter(p => p.controller !== 'ai' && p.data.lives > 0).length
     return alive === 0 ? 'defeat' : alive === 1 ? 'victory' : null

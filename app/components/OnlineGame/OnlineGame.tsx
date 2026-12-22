@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { configureStore, createAction, type Middleware } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import GameField from '../GameField/GameField'
@@ -12,27 +12,36 @@ import { MAP_OPTIONS } from '../../model/Field/boardingMaps'
 import MapEditor, { CustomBoard } from './MapEditor'
 import { blankMap, validMap } from '../../model/Field/customMap'
 import MapPreview from '../MapPreview/MapPreview'
-import { stationsLost } from '../../model/Field/gameResult'
+import Player from '../../model/Characters/Player/Player'
+import { getMoveCost, getMoveTarget, getItemBlockReason } from '../../store/gameSlice/gameSlice'
 import { openChest, equipArmor, discardItem, useHealingItem, movePlayer, selectItem, endTurn, useMapTeleport, useMovementRestorer } from '../../store/gameSlice/gameSlice'
 import './OnlineGame.css'
 
 type Settings = { fieldId: string; botCount: number; turnsBeforeCataclysm: number; seed: number; layout?: string }
-type Shot = Omit<ShotEffect, 'onImpact' | 'onDone'>
+type Shot = Omit<ShotEffect, 'onImpact' | 'onDone' | 'playbackRate'>
+type Command = { op: string; x?: number; y?: number; index?: number | null; part?: string }
 type Ticket = { code: string; token: string }
 type Character = { name: string; displayName: string; image: string; points: number; equipment: string[] }
 type Changes = Partial<Pick<GameState, 'currentPlayerIndex' | 'turnNumber' | 'itemsUsed' | 'steps' |
   'fatalities' | 'activeItemIndex' | 'isBusy' | 'cataclysms' | 'waterGenerated' | 'cannonStats' | 'cannonWarning'>> & {
   players?: [number, GameState['players'][number]][]
+  moves?: [number, GameState['players'][number]['position'], number][]
   statics?: [number, GameState['statics'][number]][]
   allStatics?: GameState['statics']
+  staticOrder?: (number | GameState['statics'][number])[]
 }
 function mergeChanges(previous: GameState, changes: Changes): GameState {
-  const { players, statics, allStatics, ...values } = changes
+  const { players, moves, statics, allStatics, staticOrder, ...values } = changes
   const result = { ...previous, ...values }
+  if (staticOrder) result.statics = staticOrder.map(slot => typeof slot === 'number' ? previous.statics[slot] : slot)
   if (allStatics) result.statics = allStatics
-  if (players) {
+  if (players || moves) {
     result.players = previous.players.slice()
-    for (const [i, player] of players) result.players[i] = player
+    for (const [i, player] of players ?? []) result.players[i] = player
+    for (const [i, position, currentMovePoints] of moves ?? []) {
+      const slot = previous.players[i]
+      result.players[i] = { ...slot, position, data: { ...slot.data, currentMovePoints } }
+    }
   }
   if (statics) {
     result.statics = previous.statics.slice()
@@ -42,13 +51,19 @@ function mergeChanges(previous: GameState, changes: Changes): GameState {
 }
 type Packet =
   | { type: 'welcome'; code: string; token: string; classes: Character[] }
-  | { type: 'state'; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: (string | null)[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot }
+  | { type: 'state'; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: string[]; ready: boolean[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot }
   | { type: 'error' | 'closed'; message: string }
+
+type StatePacket = Extract<Packet, { type: 'state' }>
+type ServerMessage = Packet
+  | { type: 'batch'; seat: number; frames: Omit<StatePacket, 'seat'>[]; acknowledge?: number }
+  | { type: 'clock'; revision: number; remaining: number }
 
 const snapshot = createAction<GameState>('pvp/snapshot')
 const ticketKey = 'bones27.pvp'
+const REMOTE_STEP_MS = 120
 
-function arenaStore(game: GameState, send: (command: object) => void) {
+function arenaStore(game: GameState, send: (command: Command) => void) {
   // Only the server can change the arena. Never forward arbitrary Redux payloads.
   const commands: Middleware = () => next => action => {
     if (movePlayer.match(action)) send({ op: 'move', ...action.payload.delta })
@@ -150,8 +165,8 @@ function Clock({ deadline, reserve }: { deadline: number; reserve: number }) {
   const remaining = Math.max(0, deadline - now)
   const base = Math.max(0, remaining - reserve)
   return <span className="pvp-clock">
-    Хід {formatTime(base)} · <span className={base === 0 ? 'reserve-active' : undefined}>
-      Резерв {formatTime(Math.min(remaining, reserve))}
+    <span className="clock-label">Хід </span>{formatTime(base)} · <span className={base === 0 ? 'reserve-active' : undefined}>
+      <span className="clock-label">Резерв </span>{formatTime(Math.min(remaining, reserve))}
     </span>
   </span>
 }
@@ -161,7 +176,10 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const ticket = useRef<Ticket | null>(null)
   const setup = useRef<Omit<SavedGame, 'game'> | null>(null)
   const revision = useRef(0)
-  const pending = useRef(false)
+  const confirmed = useRef<GameState | null>(null)
+  const pending = useRef<Command | null>(null)
+  const buffered = useRef<Command | null>(null)
+  const playing = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const arena = useRef<ReturnType<typeof arenaStore> | null>(null)
   const [initial, setInitial] = useState<SavedGame | null>(null)
@@ -173,8 +191,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const [room, setRoom] = useState<Extract<Packet, { type: 'state' }> | null>(null)
   const [deadline, setDeadline] = useState(0)
   const [classes, setClasses] = useState<Character[]>([])
-  const [shots, setShots] = useState<Shot[]>([])
-  const finishShot = useCallback(() => setShots(queue => queue.slice(1)), [])
+  const [shot, setShot] = useState<ShotEffect>()
 
   function remember(value: Ticket | null) {
     ticket.current = value
@@ -184,11 +201,34 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     } catch { /* In-memory reconnect still works. */ }
   }
 
-  function command(data: object) {
+  function command(data: Command) {
     const ws = socket.current
-    if (!ws || ws.readyState !== WebSocket.OPEN || pending.current) return
-    pending.current = true
+    const game = confirmed.current
+    if (!ws || ws.readyState !== WebSocket.OPEN || playing.current || !game ||
+        game.isBusy || game.currentPlayerIndex !== game.pvpSeat) return
+    if (pending.current) {
+      // Hold one follow-up input only for actions with a predictable result.
+      if (!buffered.current && (pending.current.op === 'select' ||
+          (pending.current.op === 'move' && data.op === 'move'))) buffered.current = data
+      return
+    }
+    pending.current = data
     ws.send(JSON.stringify({ type: 'action', revision: revision.current, ...data }))
+    // Preview only deterministic changes. Incoming deltas always use the confirmed state.
+    if (data.op === 'select' && data.index !== undefined &&
+        (data.index === null || !getItemBlockReason(game, data.index))) {
+      arena.current?.dispatch(snapshot({ ...game, activeItemIndex: data.index }))
+    }
+    if (data.op === 'move' && data.x !== undefined && data.y !== undefined && game.activeItemIndex === null) {
+      const position = getMoveTarget(game, { x: data.x, y: data.y })
+      if (!position || game.statics.some(s => s.position.x === position.x && s.position.y === position.y)) return
+      const players = game.players.slice()
+      const slot = players[game.currentPlayerIndex]
+      const player = Player.fromJSON(slot.data)
+      player.spendMovePoints(getMoveCost(game, position, player))
+      players[game.currentPlayerIndex] = { ...slot, position, data: { ...slot.data, currentMovePoints: player.currentMovePoints } }
+      arena.current?.dispatch(snapshot({ ...game, players }))
+    }
   }
 
   function connect(request: object) {
@@ -206,7 +246,85 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     }
     socket.current = ws
     let accepted = false
-    ws.onopen = () => ws.send(JSON.stringify(request))
+    type Frame = { packet: StatePacket; game: GameState; deadline: number }
+    let lobby: Pick<Frame['packet'], 'names' | 'members' | 'choices' | 'settings' | 'ready'> | undefined
+    const queue: Frame[] = []
+    let acknowledge: number | undefined
+    let clock: { revision: number; deadline: number } | undefined
+    let receivingBatch = false
+    function display(frame: Frame) {
+      setRoom(frame.packet)
+      setDeadline(clock?.revision === frame.packet.revision ? clock.deadline : frame.deadline)
+      arena.current?.dispatch(snapshot(frame.game))
+    }
+    let finishActive: (() => void) | undefined
+    let stepTimer: number | undefined
+    function remoteStep(frame: Frame) {
+      const before = arena.current?.getState().game
+      if (!before || !frame.packet.changes) return false
+      const actor = before.currentPlayerIndex
+      if (actor === frame.packet.seat) return false
+      const from = before.players[actor]
+      const to = frame.game.players[actor]
+      if (!from || !to || from.isRespawning || to.isRespawning) return false
+      return Math.abs(from.position.x - to.position.x) + Math.abs(from.position.y - to.position.y) === 1
+    }
+    function drain() {
+      if (socket.current !== ws || playing.current) return
+      while (queue.length) {
+        const frame = queue.shift()!
+        const effect = frame.packet.shot
+        if (!effect || document.hidden) {
+          const hold = !document.hidden && remoteStep(frame)
+          display(frame)
+          if (hold) {
+            // Count the time spent waiting for the next packet toward the step interval.
+            playing.current = true
+            const finish = () => {
+              if (socket.current !== ws || finishActive !== finish) return
+              window.clearTimeout(stepTimer)
+              finishActive = undefined
+              playing.current = false
+              drain()
+            }
+            finishActive = finish
+            stepTimer = window.setTimeout(finish, REMOTE_STEP_MS)
+            return
+          }
+          continue
+        }
+        playing.current = true
+        let applied = false
+        const impact = () => {
+          if (applied || socket.current !== ws) return
+          applied = true
+          display(frame)
+        }
+        const finish = () => {
+          if (socket.current !== ws || finishActive !== finish) return
+          finishActive = undefined
+          impact()
+          playing.current = false
+          setShot(undefined)
+          drain()
+        }
+        finishActive = finish
+        setShot({
+          ...effect,
+          playbackRate: () => Math.min(6, 1 + Math.floor(queue.length / 10)),
+          onImpact: effect.flood ? () => {} : impact,
+          onDone: finish,
+        })
+        return
+      }
+      if (acknowledge !== undefined && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'played', revision: acknowledge }))
+        acknowledge = undefined
+      }
+    }
+    const skipHidden = () => { if (document.hidden) finishActive?.() }
+    document.addEventListener('visibilitychange', skipHidden)
+    ws.onopen = () => ws.send(JSON.stringify({ ...request, compact: true, batches: true }))
     function incompatibleRoom() {
       remember(null)
       socket.current = null
@@ -218,43 +336,89 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     }
     ws.onmessage = event => {
       if (socket.current !== ws) return
-      const packet: Packet = JSON.parse(event.data)
-      pending.current = false
+      const message: ServerMessage = JSON.parse(event.data)
+      if (message.type === 'clock') {
+        if (message.revision !== revision.current) return
+        clock = { revision: message.revision, deadline: Date.now() + message.remaining }
+        if (!playing.current) setDeadline(clock.deadline)
+        return
+      }
+      if (message.type !== 'batch') return receive(message)
+      if (!confirmed.current || !message.frames.length || message.frames.some((frame, index) =>
+        frame.type !== 'state' || !frame.changes || frame.revision !== revision.current + index + 1)) {
+        ws.close()
+        return
+      }
+      receivingBatch = true
+      for (const frame of message.frames) receive({ ...frame, seat: message.seat })
+      receivingBatch = false
+      if (message.acknowledge === revision.current && confirmed.current.currentPlayerIndex === message.seat) {
+        acknowledge = message.acknowledge
+      }
+      drain()
+    }
+    function receive(packet: Packet) {
       if (packet.type === 'welcome') {
         if (!Array.isArray(packet.classes) || !packet.classes.length) return incompatibleRoom()
         accepted = true
         remember({ code: packet.code, token: packet.token })
         setClasses(packet.classes)
-        setShots([])
+        confirmed.current = null
+        pending.current = buffered.current = null
+        playing.current = false
+        setShot(undefined)
         setCode(packet.code)
       } else if (packet.type === 'state') {
+        if (packet.changes && !packet.settings && lobby) Object.assign(packet, lobby)
         if (!accepted || !packet.settings || !Array.isArray(packet.names) || !Array.isArray(packet.members) || !Array.isArray(packet.choices) ||
+            !Array.isArray(packet.ready) || packet.ready.length !== packet.members.length ||
             packet.choices.length !== packet.members.length || !Number.isFinite(packet.reserve)) {
           return incompatibleRoom()
         }
+        if (!packet.changes) {
+          const { names, members, choices, settings, ready } = packet
+          lobby = { names, members, choices, settings, ready }
+        }
         if (packet.setup) setup.current = packet.setup
         if (packet.changes) {
-          if (!arena.current || packet.revision !== revision.current + 1) {
+          if (!confirmed.current || packet.revision !== revision.current + 1) {
             ws.close()
             return
           }
-          packet.game = mergeChanges(arena.current.getState().game, packet.changes)
+          packet.game = mergeChanges(confirmed.current, packet.changes)
         }
+        // A peer reconnecting can trigger another full snapshot of the same revision.
+        if (confirmed.current && packet.revision <= revision.current) return
         revision.current = packet.revision
         setNotice('')
-        setDeadline(Date.now() + packet.remaining)
         setStatus('room')
-        setRoom(packet)
-        const shot = packet.shot
-        if (shot) setShots(queue => [...queue, shot])
-        if (!packet.game || !setup.current) return
+        if (!packet.game || !setup.current) {
+          setRoom(packet)
+          return
+        }
         const game = { ...packet.game, pvpSeat: packet.seat }
-        if (arena.current) arena.current.dispatch(snapshot(game))
-        else {
+        const previous = confirmed.current
+        confirmed.current = game
+        const sent = pending.current
+        const next = buffered.current
+        pending.current = buffered.current = null
+        if (!arena.current) {
           arena.current = arenaStore(game, command)
           setInitial({ ...setup.current, game })
         }
+        queue.push({ packet, game, deadline: packet.remaining ? Date.now() + packet.remaining : 0 })
+        if (receivingBatch) return
+        drain()
+        if (next && previous && game.turnNumber === previous.turnNumber &&
+            game.currentPlayerIndex === packet.seat && !game.isBusy && !playing.current) {
+          const from = previous.players[packet.seat].position
+          const to = game.players[packet.seat].position
+          if ((sent?.op === 'select' && game.activeItemIndex === sent.index) ||
+              (sent?.op === 'move' && to.x - from.x === sent.x && to.y - from.y === sent.y)) command(next)
+        }
       } else {
+        if (pending.current && confirmed.current) arena.current?.dispatch(snapshot(confirmed.current))
+        pending.current = buffered.current = null
         setNotice(packet.message)
         if (!accepted || packet.type === 'closed') {
           remember(null)
@@ -265,6 +429,8 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
       }
     }
     ws.onclose = () => {
+      window.clearTimeout(stepTimer)
+      document.removeEventListener('visibilitychange', skipHidden)
       if (socket.current !== ws) return
       if (!ticket.current) {
         setStatus('idle')
@@ -306,27 +472,32 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
 
   if (status === 'room' && initial && arena.current && room?.game) {
     const active = room.game.currentPlayerIndex
-    const ended = stationsLost(room.game) || room.game.players.filter(p => p.controller !== 'ai' && p.data.lives > 0).length <= 1
+    const ended = room.game.players.filter(p => p.controller !== 'ai' && p.data.lives > 0).length <= 1
+    const turnLabel = ended ? 'Бій завершено' : active === room.seat ? 'Ваш хід' : room.game.players[active].data.displayName
     return (
       <Provider store={arena.current}>
         <GameField {...initial.setup} saved={initial} onMenu={leave}
           online={{
+            turnLabel,
+            turnInfo: <>
+              <span className="pvp-turn" title={turnLabel}>
+                <span className="pvp-full-name">{turnLabel}</span>
+                <span className="pvp-short-name">{ended || active === room.seat ? turnLabel : room.names[active] ?? turnLabel}</span>
+              </span>
+              {!ended && active < room.names.length && deadline > 0 && <Clock deadline={deadline} reserve={room.reserve} />}
+            </>,
             shoot: point => command({ op: 'shoot', ...point }),
             install: point => command({ op: 'install', ...point }),
-            shot: shots[0], finishShot,
+            shot,
           }} />
-        <div className="pvp-turn" role="status">
-          {room.game.players[room.seat].data.displayName} · {ended ? 'Бій завершено' :
-            active === room.seat ? 'Ваш хід' : 'Ходить ' + room.game.players[active].data.displayName}
-          {!ended && active < room.names.length && <Clock deadline={deadline} reserve={room.reserve} />}
-          {notice && <div>{notice}</div>}
-        </div>
+        {notice && <div className="pvp-notice" role="status">{notice}</div>}
       </Provider>
     )
   }
   if (status === 'room' && room) {
     const { fieldId, botCount, turnsBeforeCataclysm, seed } = room.settings
     const guest = room.seat !== 0
+    const ready = room.ready[room.seat]
     const selected = classes.findIndex(c => c.name === room.choices[room.seat])
     const shown = Math.max(0, selected)
     const character = classes[shown]
@@ -377,7 +548,10 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
                     {hero
                       ? <img src={hero.image} alt="" />
                       : <span aria-label="Персонажа ще не обрано">?</span>}
-                    <span>{hero && hero.displayName + ' '}{nick}{i === room.seat && ' (ви)'}{!room.members[i] && ' · офлайн'}</span>
+                    <span>{hero && hero.displayName + ' '}{nick}{i === room.seat && ' (ви)'}
+                      {!room.members[i] ? ' · офлайн' : i === 0 ? ' · господар' :
+                        room.ready[i] ? <small className="pvp-ready">✓ Підтверджено</small> : null}
+                    </span>
                   </li>
                 )
               })}
@@ -391,15 +565,13 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
             <div className="pvp-picker" role="group" aria-label="Ваш персонаж">
               <button type="button" className="game-menu-arrow-button" aria-label="Попередній персонаж"
                 onClick={() => choose(-1)}>←</button>
-              <button type="button" className="pvp-character" aria-pressed={selected >= 0}
-                onClick={() => choose(0)}>
+              <div className="pvp-character">
                 <img src={character.image} alt="" />
                 <span aria-live="polite" aria-atomic="true">
                   <b>{character.displayName} · {character.points} ОД</b>
                   <small>{character.equipment.join(', ')}</small>
-                  {selected < 0 && <strong>Обрати</strong>}
                 </span>
-              </button>
+              </div>
               <button type="button" className="game-menu-arrow-button" aria-label="Наступний персонаж"
                 onClick={() => choose(1)}>→</button>
             </div>
@@ -407,9 +579,16 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
           <div className="game-menu-actions">
             {notice && <small role="alert">{notice}</small>}
             <button type="button" onClick={leave}>До меню</button>
-            <button type="submit" disabled={guest || crowded || room.members.length < 2 ||
-              !room.members.every(Boolean) || !room.choices.every(Boolean)}
-              onClick={() => socket.current?.send('{"type":"start"}')}>{guest ? 'Очікуємо старту' : 'Почати бій'}</button>
+            {guest ? (
+              <button type="button" className="pvp-confirm" aria-pressed={ready}
+                onClick={() => socket.current?.send(JSON.stringify({
+                  type: 'ready', name: character.name, ready: !ready,
+                }))}>{ready ? 'Скасувати підтвердження' : 'Підтвердити вибір'}</button>
+            ) : (
+              <button type="submit" disabled={crowded || room.members.length < 2 ||
+                !room.members.every(Boolean) || !room.ready.every(Boolean)}
+                onClick={() => socket.current?.send('{"type":"start"}')}>Почати бій</button>
+            )}
           </div>
         </div>
       </section>

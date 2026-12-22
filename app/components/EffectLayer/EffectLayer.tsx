@@ -17,13 +17,21 @@ const HIT_BADGE_SIZE = 36
 const HIT_ICON_EXTRA_DURATION = 250
 const HIT_ICON_FADE_DURATION = 220
 
+const images = new Map<string, Promise<HTMLImageElement>>()
 function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+  const cached = images.get(src)
+  if (cached) return cached
+  const loading = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error(`Failed to load image: ${src}`))
+    image.onerror = () => {
+      images.delete(src)
+      reject(new Error(`Failed to load image: ${src}`))
+    }
     image.src = src
   })
+  images.set(src, loading)
+  return loading
 }
 
 export default function EffectLayer({
@@ -117,7 +125,8 @@ export default function EffectLayer({
       reactionImage: HTMLImageElement,
       hitIconImage: HTMLImageElement | null,
     ) => {
-      const startTime = performance.now()
+      let lastFrame = performance.now()
+      let elapsed = 0
       const hitIconDuration = reactionTime + HIT_ICON_EXTRA_DURATION
       const badges = events.flatMap((event) => event.hitBodyPart ? [{
         at: event.at,
@@ -138,7 +147,8 @@ export default function EffectLayer({
       const tick = (now: number) => {
         if (isCancelled) return
 
-        const elapsed = now - startTime
+        elapsed += Math.max(0, now - lastFrame) * (effect.playbackRate?.() ?? 1)
+        lastFrame = now
         const geometry = prepare()
         const center = (point: { x: number; y: number }) => ({
           x: geometry.gridX + (point.x + 0.5) * geometry.cellSize,
