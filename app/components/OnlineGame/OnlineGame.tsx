@@ -9,12 +9,14 @@ import type { GameState } from '../../store/gameSlice/types'
 import type { ShotEffect } from '../EffectLayer/types'
 import { MAX_SAILORS } from '../../model/Field/limits'
 import { MAP_OPTIONS } from '../../model/Field/boardingMaps'
+import MapEditor, { CustomBoard } from './MapEditor'
+import { blankMap, validMap } from '../../model/Field/customMap'
 import MapPreview from '../MapPreview/MapPreview'
 import { stationsLost } from '../../model/Field/gameResult'
 import { openChest, equipArmor, discardItem, useHealingItem, movePlayer, selectItem, endTurn, useMapTeleport, useMovementRestorer } from '../../store/gameSlice/gameSlice'
 import './OnlineGame.css'
 
-type Settings = { fieldId: string; botCount: number; turnsBeforeCataclysm: number; seed: number }
+type Settings = { fieldId: string; botCount: number; turnsBeforeCataclysm: number; seed: number; layout?: string }
 type Shot = Omit<ShotEffect, 'onImpact' | 'onDone'>
 type Ticket = { code: string; token: string }
 type Character = { name: string; displayName: string; image: string; points: number; equipment: string[] }
@@ -73,15 +75,15 @@ function RoomNumber({ label, value, max, disabled, onChange }: {
   const [draft, setDraft] = useState<string | null>(null)
   const number = Number(draft ?? value)
   function update(n: number) {
-    if (Number.isSafeInteger(n) && n >= 1 && n <= (max ?? Number.MAX_SAFE_INTEGER)) onChange(n)
+    if (Number.isSafeInteger(n) && n >= 0 && n <= (max ?? Number.MAX_SAFE_INTEGER)) onChange(n)
   }
   return (
     <label>
       <span>{label}</span>
       <div className="game-menu-number-control">
-        <button type="button" aria-label={'Зменшити — ' + label} disabled={disabled || number <= 1}
+        <button type="button" aria-label={'Зменшити — ' + label} disabled={disabled || number <= 0}
           onClick={() => update(number - 1)}>−</button>
-        <input type="number" inputMode="numeric" min={1} max={max} step={1} disabled={disabled}
+        <input type="number" inputMode="numeric" min={0} max={max} step={1} disabled={disabled}
           aria-label={label} value={draft ?? value}
           onChange={e => {
             setDraft(e.target.value)
@@ -91,7 +93,9 @@ function RoomNumber({ label, value, max, disabled, onChange }: {
         <button type="button" aria-label={'Збільшити — ' + label} disabled={disabled || number >= (max ?? Number.MAX_SAFE_INTEGER)}
           onClick={() => update(number + 1)}>+</button>
       </div>
-      {max && <span className="game-menu-field-hint">Від 1 до {max}</span>}
+      <span className="game-menu-field-hint">
+        {max !== undefined ? `Від 0 до ${max}` : '0 — без катаклізмів'}
+      </span>
     </label>
   )
 }
@@ -161,6 +165,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const timer = useRef<number | undefined>(undefined)
   const arena = useRef<ReturnType<typeof arenaStore> | null>(null)
   const [initial, setInitial] = useState<SavedGame | null>(null)
+  const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [status, setStatus] = useState<'idle' | 'connecting' | 'room' | 'closed'>('idle')
@@ -329,24 +334,38 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
       const next = classes[(shown + step + classes.length) % classes.length]
       socket.current?.send(JSON.stringify({ type: 'character', name: next.name }))
     }
-    const index = MAP_OPTIONS.findIndex(map => map.id === fieldId)
+    const layout = room.settings.layout
+    const maps = layout ? [...MAP_OPTIONS, { id: 'custom', label: 'Власна карта' }] : MAP_OPTIONS
+    const required = room.members.length + botCount
+    const crowded = fieldId === 'custom' && !validMap(layout, required)
+    const index = maps.findIndex(map => map.id === fieldId)
     const changeMap = (step: number) => configure({
-      fieldId: MAP_OPTIONS[(index + step + MAP_OPTIONS.length) % MAP_OPTIONS.length].id,
+      fieldId: maps[(index + step + maps.length) % maps.length].id,
     })
     return (
       <section className="game-menu game-menu-setup pvp-room">
         <div className="game-menu-form">
           <div className="game-menu-map-section">
             <h2 className="game-menu-mode-title">Мережевий PvP</h2>
-            <MapPreview fieldId={fieldId === 'random'
-              ? 'pvp-random-' + seed + '-' + (room.members.length + botCount) : fieldId} />
+            {fieldId === 'custom' && layout
+              ? <div className="custom-preview"><CustomBoard layout={layout} /></div>
+              : <MapPreview fieldId={fieldId === 'random'
+                ? 'pvp-random-' + seed + '-' + required : fieldId} />}
             <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button type="button" className="game-menu-arrow-button" aria-label="Попередня карта"
                 disabled={guest} onClick={() => changeMap(-1)}>←</button>
-              <span className="game-menu-map-name" aria-live="polite">{MAP_OPTIONS[index]?.label}</span>
+              <span className="game-menu-map-name" aria-live="polite">{maps[index]?.label}</span>
               <button type="button" className="game-menu-arrow-button" aria-label="Наступна карта"
                 disabled={guest} onClick={() => changeMap(1)}>→</button>
             </div>
+            {!guest && <button type="button" className="game-menu-arrow-button edit-map"
+              onClick={() => setEditing(true)}>{layout ? 'Редагувати власну карту' : 'Намалювати карту'}</button>}
+            {!guest && editing && <MapEditor initial={layout ?? blankMap} required={required}
+              onCancel={() => setEditing(false)} onApply={next => {
+                configure({ fieldId: 'custom', layout: next })
+                setEditing(false)
+              }} />}
+            {crowded && <p className="game-menu-error">Для старту потрібно {required} вільних клітинок.</p>}
           </div>
           <div className="game-menu-settings">
             <RoomCode code={code} />
@@ -388,7 +407,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
           <div className="game-menu-actions">
             {notice && <small role="alert">{notice}</small>}
             <button type="button" onClick={leave}>До меню</button>
-            <button type="submit" disabled={guest || room.members.length < 2 ||
+            <button type="submit" disabled={guest || crowded || room.members.length < 2 ||
               !room.members.every(Boolean) || !room.choices.every(Boolean)}
               onClick={() => socket.current?.send('{"type":"start"}')}>{guest ? 'Очікуємо старту' : 'Почати бій'}</button>
           </div>
