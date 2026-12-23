@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import MapPreview from '../MapPreview/MapPreview'
 import { loadGame, type SavedGame } from '../../lib/savedGame'
 import { MAX_SAILORS } from '../../model/Field/limits'
-import { MAP_OPTIONS } from '../../model/Field/boardingMaps'
+import { MAP_OPTIONS, RAT_MAP_OPTIONS, SURVIVAL_MAP_OPTIONS } from '../../model/Field/boardingMaps'
 import { DEFAULT_TURNS_BEFORE_CATACLYSM } from '../../model/Statics/Core/bombardment'
 import fetchJson from '../../lib/fetchJson/fetchJson'
 import randomElement from '../../lib/randomElement/randomElement'
@@ -16,21 +16,6 @@ type CharacterOption = Pick<PlayerApiData, 'name' | 'displayName' | 'image'>
 
 const RANDOM_PLAYER = Symbol('random-player')
 type PlayerChoice = string | typeof RANDOM_PLAYER | null
-
-const RAT_MAP_OPTIONS = [
-  { id: 'rats', label: 'Щурячий трюм' },
-  { id: 'narrows', label: 'Вузькі лазівки' },
-  { id: 'smugglers', label: 'Контрабандні ходи' },
-  { id: 'ratBastion', label: 'Останній бастіон' },
-  { id: 'ratFlagship', label: 'Флагман · 36 × 24' },
-]
-
-const SURVIVAL_MAP_OPTIONS = [
-  { id: 'breakwater', label: 'Хвилеріз' },
-  { id: 'locks', label: 'Затоплені шлюзи' },
-  { id: 'whirlpool', label: 'Вир' },
-  { id: 'stormFlagship', label: 'Флагман · 36 × 24' },
-]
 
 function modeName(mode: string) {
   if (mode === 'survival') return 'Непотоплюваний'

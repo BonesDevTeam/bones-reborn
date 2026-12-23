@@ -9,7 +9,7 @@ import type { SavedGame } from '../../lib/savedGame'
 import type { GameState } from '../../store/gameSlice/types'
 import type { ShotEffect } from '../EffectLayer/types'
 import { MAX_SAILORS } from '../../model/Field/limits'
-import { MAP_OPTIONS } from '../../model/Field/boardingMaps'
+import { PVP_MAP_OPTIONS } from '../../model/Field/boardingMaps'
 import MapEditor, { CustomBoard } from './MapEditor'
 import { blankMap, validMap } from '../../model/Field/customMap'
 import MapPreview from '../MapPreview/MapPreview'
@@ -541,7 +541,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
       socket.current?.send(JSON.stringify({ type: 'character', name: next.name }))
     }
     const layout = room.settings.layout
-    const maps = layout ? [...MAP_OPTIONS, { id: 'custom', label: 'Власна карта' }] : MAP_OPTIONS
+    const maps = layout ? [...PVP_MAP_OPTIONS, { id: 'custom', label: 'Власна карта' }] : PVP_MAP_OPTIONS
     const required = room.members.length + botCount
     const crowded = fieldId === 'custom' && !validMap(layout, required)
     const index = maps.findIndex(map => map.id === fieldId)
