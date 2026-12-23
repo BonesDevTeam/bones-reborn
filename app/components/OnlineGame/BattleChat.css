@@ -1,0 +1,93 @@
+.chat-launch, .battle-chat button {
+  background: #203e60;
+  border: 1px solid #89b4db77;
+  border-radius: .65rem;
+  color: #eef7ff;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  min-width: 44px;
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chat-launch {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  top: calc(max(.75rem, env(safe-area-inset-top)) + 4.5rem);
+  right: max(.75rem, env(safe-area-inset-right));
+  z-index: 20;
+  width: 3rem;
+  height: 3rem;
+  background: #0c1227db;
+}
+.chat-launch i, .battle-chat i {
+  position: absolute;
+  right: -.18rem;
+  top: -.18rem;
+  background: #ff6558;
+  border: 2px solid #141e37;
+  width: .9rem;
+  height: .9rem;
+  border-radius: 50%;
+}
+.battle-chat {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(28rem, 95vw);
+  height: min(36rem, 92dvh);
+  max-height: 94dvh;
+  max-width: 96vw;
+  border: 1px solid #89b4db77;
+  border-radius: 1rem;
+  background: #101d34;
+  color: #f4f8ff;
+}
+.battle-chat::backdrop { background: #02091966; }
+.battle-chat section {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  height: 100%;
+  padding: .7rem;
+}
+.battle-chat header, .battle-chat form {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: 1fr 1fr auto;
+}
+.battle-chat button[aria-pressed=true], .battle-chat form button {
+  background: #ffb655;
+  color: #271b10;
+}
+.battle-chat header button:last-child { font-size: 1.5rem; }
+.battle-chat form { grid-template-columns: minmax(0, 1fr) auto; }
+.battle-chat form small { grid-column: 1 / -1; color: #ffb19f; }
+.battle-chat input {
+  min-width: 0;
+  background: #08172a;
+  color: white;
+  border: 1px solid #89b4db77;
+  border-radius: .6rem;
+  padding-inline: .7rem;
+  font-size: 16px;
+}
+.battle-chat button:disabled { opacity: .5; }
+.battle-feed { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
+.battle-feed article {
+  padding: .55rem .7rem;
+  font-size: .93rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #89b4db33;
+}
+.battle-feed b, .battle-feed small { display: block; color: #ffda87; }
+.battle-feed [data-own=true] b { color: #79efbd; }
+.battle-feed p { color: #a4bfdc; text-align: center; }
+.battle-feed > button { width: 100%; }
+.battle-chat .chat-down { align-self: center; }
+@media (max-height: 450px) and (min-width: 741px) {
+  .chat-launch { top: max(.75rem, env(safe-area-inset-top)); right: auto; left: max(.75rem, env(safe-area-inset-left)); }
+}

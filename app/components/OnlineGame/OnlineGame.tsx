@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { configureStore, createAction, type Middleware } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import GameField from '../GameField/GameField'
+import BattleChat, { type ChatEntry, type LogEntry } from './BattleChat'
 import type { SavedGame } from '../../lib/savedGame'
 import type { GameState } from '../../store/gameSlice/types'
 import type { ShotEffect } from '../EffectLayer/types'
@@ -50,12 +51,14 @@ function mergeChanges(previous: GameState, changes: Changes): GameState {
   return result
 }
 type Packet =
-  | { type: 'welcome'; code: string; token: string; classes: Character[] }
-  | { type: 'state'; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: string[]; ready: boolean[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot }
+  | { type: 'welcome'; code: string; token: string; classes: Character[]; messages?: ChatEntry[]; logs?: LogEntry[] }
+  | { type: 'state'; log?: LogEntry; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: string[]; ready: boolean[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot }
   | { type: 'error' | 'closed'; message: string }
 
 type StatePacket = Extract<Packet, { type: 'state' }>
 type ServerMessage = Packet
+  | { type: 'chat'; entry: ChatEntry }
+  | { type: 'chatError'; message: string }
   | { type: 'batch'; seat: number; frames: Omit<StatePacket, 'seat'>[]; acknowledge?: number }
   | { type: 'clock'; revision: number; remaining: number }
 
@@ -192,6 +195,22 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const [deadline, setDeadline] = useState(0)
   const [classes, setClasses] = useState<Character[]>([])
   const [shot, setShot] = useState<ShotEffect>()
+  const [messages, setMessages] = useState<ChatEntry[]>([])
+  const [chatError, setChatError] = useState('')
+  const chatAfter = useRef(0)
+  const logs = useRef<LogEntry[]>([])
+
+  function sendChat(text: string) {
+    const ws = socket.current
+    if (!ws || ws.readyState !== WebSocket.OPEN || Date.now() < chatAfter.current) {
+      setChatError('Зачекайте мить і спробуйте ще раз.')
+      return false
+    }
+    chatAfter.current = Date.now() + 650
+    setChatError('')
+    ws.send(JSON.stringify({ type: 'chat', text }))
+    return true
+  }
 
   function remember(value: Ticket | null) {
     ticket.current = value
@@ -253,6 +272,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     let clock: { revision: number; deadline: number } | undefined
     let receivingBatch = false
     function display(frame: Frame) {
+      if (frame.packet.log) logs.current.push(frame.packet.log)
       setRoom(frame.packet)
       setDeadline(clock?.revision === frame.packet.revision ? clock.deadline : frame.deadline)
       arena.current?.dispatch(snapshot(frame.game))
@@ -337,6 +357,14 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     ws.onmessage = event => {
       if (socket.current !== ws) return
       const message: ServerMessage = JSON.parse(event.data)
+      if (message.type === 'chat') {
+        setMessages(list => [...list.slice(-99), message.entry])
+        return
+      }
+      if (message.type === 'chatError') {
+        setChatError(message.message)
+        return
+      }
       if (message.type === 'clock') {
         if (message.revision !== revision.current) return
         clock = { revision: message.revision, deadline: Date.now() + message.remaining }
@@ -361,6 +389,11 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
       if (packet.type === 'welcome') {
         if (!Array.isArray(packet.classes) || !packet.classes.length) return incompatibleRoom()
         accepted = true
+        if (ticket.current?.code !== packet.code) logs.current = []
+        const lastRevision = logs.current.at(-1)?.revision ?? 0
+        logs.current.push(...(packet.logs ?? []).filter(entry => entry.revision > lastRevision))
+        setMessages(packet.messages ?? [])
+        setChatError('')
         remember({ code: packet.code, token: packet.token })
         setClasses(packet.classes)
         confirmed.current = null
@@ -490,6 +523,8 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
             install: point => command({ op: 'install', ...point }),
             shot,
           }} />
+        <BattleChat messages={messages} logs={logs.current} code={code} seat={room.seat}
+          send={sendChat} error={chatError} />
         {notice && <div className="pvp-notice" role="status">{notice}</div>}
       </Provider>
     )
