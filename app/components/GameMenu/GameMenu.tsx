@@ -22,14 +22,8 @@ function modeName(mode: string) {
   return mode === 'rats' ? 'Щурячий забіг' : 'Абордаж'
 }
 
-export interface GameSetup {
-  frigates?: boolean
-  mode: string
-  fieldId: string
-  botCount: number
-  turnsBeforeCataclysm: number
-  playerNames: (string | null)[]
-}
+import type { GameSetup } from '../../game-engine/createGame'
+export type { GameSetup } from '../../game-engine/createGame'
 
 export default function GameMenu({
   onStart,

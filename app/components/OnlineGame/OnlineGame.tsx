@@ -1,7 +1,9 @@
 'use client'
 
+import { makeStore as arenaStore, snapshot } from '../../store/store'
+import type { Animation as Shot, Command, Transition } from '../../game-engine/types'
+
 import { useEffect, useRef, useState } from 'react'
-import { configureStore, createAction, type Middleware } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import GameField from '../GameField/GameField'
 import BattleChat, { type ChatEntry, type LogEntry } from './BattleChat'
@@ -14,14 +16,10 @@ import MapEditor, { CustomBoard } from './MapEditor'
 import { deckFor, fieldLayout, validMap } from '../../model/Field/customMap'
 import { pvpField } from '../../model/Field/pvpField'
 import MapPreview from '../MapPreview/MapPreview'
-import Player from '../../model/Characters/Player/Player'
-import { getMoveCost, getMoveTarget, getItemBlockReason } from '../../store/gameSlice/gameSlice'
-import { openChest, equipArmor, discardItem, useHealingItem, movePlayer, selectItem, endTurn, useMapTeleport, useMovementRestorer } from '../../store/gameSlice/gameSlice'
+import { preview } from '../../game-engine/preview'
 import './OnlineGame.css'
 
 type Settings = { fieldId: string; botCount: number; turnsBeforeCataclysm: number; seed: number; layout?: string }
-type Shot = Omit<ShotEffect, 'onImpact' | 'onDone' | 'playbackRate'>
-type Command = { op: string; x?: number; y?: number; index?: number | null; part?: string }
 type Ticket = { code: string; token: string }
 type Character = { name: string; displayName: string; image: string; points: number; equipment: string[] }
 type Changes = Partial<Pick<GameState, 'currentPlayerIndex' | 'turnNumber' | 'itemsUsed' | 'steps' |
@@ -53,7 +51,7 @@ function mergeChanges(previous: GameState, changes: Changes): GameState {
 }
 type Packet =
   | { type: 'welcome'; code: string; token: string; classes: Character[]; messages?: ChatEntry[]; logs?: LogEntry[] }
-  | { type: 'state'; log?: LogEntry; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: string[]; ready: boolean[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot }
+  | { type: 'state'; log?: LogEntry; names: string[]; settings: Settings; setup?: Omit<SavedGame, 'game'>; seat: number; members: boolean[]; choices: string[]; ready: boolean[]; remaining: number; reserve: number; revision: number; game?: GameState; changes?: Changes; shot?: Shot; stairs?: Transition['stairs'] }
   | { type: 'error' | 'closed'; message: string }
 
 type StatePacket = Extract<Packet, { type: 'state' }>
@@ -63,30 +61,8 @@ type ServerMessage = Packet
   | { type: 'batch'; seat: number; frames: Omit<StatePacket, 'seat'>[]; acknowledge?: number }
   | { type: 'clock'; revision: number; remaining: number }
 
-const snapshot = createAction<GameState>('pvp/snapshot')
 const ticketKey = 'bones27.pvp'
 const REMOTE_STEP_MS = 120
-
-function arenaStore(game: GameState, send: (command: Command) => void) {
-  // Only the server can change the arena. Never forward arbitrary Redux payloads.
-  const commands: Middleware = () => next => action => {
-    if (movePlayer.match(action)) send({ op: 'move', ...action.payload.delta })
-    else if (useMapTeleport.match(action)) send({ op: 'teleport', ...action.payload.delta })
-    else if (useMovementRestorer.match(action)) send({ op: 'restore', index: action.payload })
-    else if (openChest.match(action)) send({ op: 'chest', ...action.payload.position })
-    else if (equipArmor.match(action)) send({ op: 'equip', index: action.payload })
-    else if (discardItem.match(action)) send({ op: 'discard', index: action.payload })
-    else if (useHealingItem.match(action)) send({ op: 'heal', part: action.payload })
-    else if (selectItem.match(action)) send({ op: 'select', index: action.payload })
-    else if (endTurn.match(action)) send({ op: 'end' })
-    else return next(action)
-    return action
-  }
-  return configureStore({
-    reducer: (state = { game }, action) => snapshot.match(action) ? { game: action.payload } : state,
-    middleware: defaults => defaults().concat(commands),
-  })
-}
 
 function RoomNumber({ label, value, max, disabled, onChange }: {
   label: string; value: number; max?: number; disabled: boolean; onChange: (n: number) => void
@@ -195,6 +171,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const [room, setRoom] = useState<Extract<Packet, { type: 'state' }> | null>(null)
   const [deadline, setDeadline] = useState(0)
   const [classes, setClasses] = useState<Character[]>([])
+  const [stairs, setStairs] = useState<Transition['stairs']>()
   const [shot, setShot] = useState<ShotEffect>()
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [chatError, setChatError] = useState('')
@@ -235,20 +212,8 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     pending.current = data
     ws.send(JSON.stringify({ type: 'action', revision: revision.current, ...data }))
     // Preview only deterministic changes. Incoming deltas always use the confirmed state.
-    if (data.op === 'select' && data.index !== undefined &&
-        (data.index === null || !getItemBlockReason(game, data.index))) {
-      arena.current?.dispatch(snapshot({ ...game, activeItemIndex: data.index }))
-    }
-    if (data.op === 'move' && data.x !== undefined && data.y !== undefined && game.activeItemIndex === null) {
-      const position = getMoveTarget(game, { x: data.x, y: data.y })
-      if (!position || game.statics.some(s => s.position.x === position.x && s.position.y === position.y)) return
-      const players = game.players.slice()
-      const slot = players[game.currentPlayerIndex]
-      const player = Player.fromJSON(slot.data)
-      player.spendMovePoints(getMoveCost(game, position, player))
-      players[game.currentPlayerIndex] = { ...slot, position, data: { ...slot.data, currentMovePoints: player.currentMovePoints } }
-      arena.current?.dispatch(snapshot({ ...game, players }))
-    }
+    const predicted = preview(game, data)
+    if (predicted) arena.current?.dispatch(snapshot(predicted))
   }
 
   function connect(request: object) {
@@ -296,7 +261,9 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
         const frame = queue.shift()!
         const effect = frame.packet.shot
         if (!effect || document.hidden) {
-          const hold = !document.hidden && remoteStep(frame)
+          const stairs = !document.hidden && frame.packet.stairs
+          if (stairs) setStairs(stairs)
+          const hold = stairs || (!document.hidden && remoteStep(frame))
           display(frame)
           if (hold) {
             // Count the time spent waiting for the next packet toward the step interval.
@@ -309,7 +276,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
               drain()
             }
             finishActive = finish
-            stepTimer = window.setTimeout(finish, REMOTE_STEP_MS)
+            stepTimer = window.setTimeout(finish, stairs ? 700 : REMOTE_STEP_MS)
             return
           }
           continue
@@ -510,7 +477,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     const turnLabel = ended ? 'Бій завершено' : active === room.seat ? 'Ваш хід' : room.game.players[active].data.displayName
     return (
       <Provider store={arena.current}>
-        <GameField {...initial.setup} saved={initial} onMenu={leave}
+        <GameField {...initial.setup} saved={initial} effect={shot} stairs={stairs} onMenu={leave}
           online={{
             turnLabel,
             turnInfo: <>
@@ -520,9 +487,6 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
               </span>
               {!ended && active < room.names.length && deadline > 0 && <Clock deadline={deadline} reserve={room.reserve} />}
             </>,
-            shoot: point => command({ op: 'shoot', ...point }),
-            install: point => command({ op: 'install', ...point }),
-            shot,
           }} />
         <BattleChat messages={messages} logs={logs.current} code={code} seat={room.seat}
           send={sendChat} error={chatError} />

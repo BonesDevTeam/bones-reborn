@@ -1,4 +1,4 @@
-import type { GameSetup } from '../components/GameMenu/GameMenu'
+import type { GameSetup } from '../game-engine/createGame'
 import type { GameState } from '../store/gameSlice/types'
 import type { FieldConfig } from '../model/Field/types'
 import type { ItemData } from '../model/Items/Item/types'

@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import StoreProvider from './store/StoreProvider/StoreProvider'
-import GameField from './components/GameField/GameField'
 import GameMenu from './components/GameMenu/GameMenu'
 import OnlineGame from './components/OnlineGame/OnlineGame'
 import type { GameSetup } from './components/GameMenu/GameMenu'
@@ -16,13 +15,7 @@ export default function Home() {
       {session?.setup.mode === 'pvp' ? (
         <OnlineGame onMenu={() => setSession(null)} />
       ) : session ? (
-        <StoreProvider initialGame={session.saved?.game}>
-          <GameField
-            {...session.setup}
-            saved={session.saved}
-            onMenu={() => setSession(null)}
-          />
-        </StoreProvider>
+        <StoreProvider setup={session.setup} saved={session.saved} onMenu={() => setSession(null)} />
       ) : (
         <GameMenu onStart={(setup, saved) => setSession({ setup, saved })} />
       )}

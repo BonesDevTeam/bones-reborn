@@ -1,5 +1,7 @@
 'use client'
 
+import { issue } from '../../store/store'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
@@ -17,12 +19,8 @@ import {
   getShotTargets,
   getMapTeleportTargets,
   getStaticInstallerPlacementTargets,
-  equipArmor,
   canDiscardItem,
-  discardItem,
   DISCARD_COST,
-  selectItem,
-  useMovementRestorer,
 } from '../../store/gameSlice/gameSlice'
 import { showMessage } from '../../lib/messages/messages'
 import type { AppDispatch, RootState } from '../../store/store'
@@ -152,7 +150,7 @@ export default function ItemWheel() {
       if (!slot || !itemData) return
       const item = createItemFromJSON(itemData)
       const selectAndCollapse = () => {
-        dispatch(selectItem(index))
+        dispatch(issue({ op: 'select', index: index }))
         if (state.pvpSeat !== undefined || store.getState().game.activeItemIndex === index) {
           setIsOpen(false)
         }
@@ -164,7 +162,7 @@ export default function ItemWheel() {
           showMessage('Очки руху вже відновлені', { type: 'error' })
           return
         }
-        dispatch(useMovementRestorer(index))
+        dispatch(issue({ op: 'restore', index: index }))
         if (state.pvpSeat !== undefined || store.getState().game.isBusy) setIsOpen(false)
         return
       }
@@ -182,7 +180,7 @@ export default function ItemWheel() {
           })
           return
         }
-        dispatch(equipArmor(index))
+        dispatch(issue({ op: 'equip', index: index }))
         if (
           state.pvpSeat !== undefined ||
           store.getState().game.players[state.currentPlayerIndex]?.data.inventory
@@ -233,7 +231,7 @@ export default function ItemWheel() {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.code === 'Escape') {
-        dispatch(selectItem(null))
+        dispatch(issue({ op: 'select', index: null }))
         return
       }
 
@@ -258,7 +256,7 @@ export default function ItemWheel() {
             type="button"
             className={`item-cancel${activeIndex === null ? '' : ' is-open'}`}
             aria-label="Скасувати вибір предмета"
-            onClick={() => dispatch(selectItem(null))}
+            onClick={() => dispatch(issue({ op: 'select', index: null }))}
           />
           {items.map((item, index) => {
             const isActive = index === activeIndex
@@ -330,7 +328,7 @@ export default function ItemWheel() {
           aria-label={isOpen ? 'Сховати предмети' : 'Показати предмети'}
           aria-expanded={isOpen}
           onClick={() => {
-            if (activeItem && !isOpen) dispatch(selectItem(null))
+            if (activeItem && !isOpen) dispatch(issue({ op: 'select', index: null }))
             else setIsOpen((value) => !value)
           }}
         >
@@ -353,7 +351,7 @@ export default function ItemWheel() {
           onClick: () => {
             const game = store.getState().game
             if (game.players[game.currentPlayerIndex]?.data.inventory[infoIndex] !== infoItem) return
-            dispatch(discardItem(infoIndex))
+            dispatch(issue({ op: 'discard', index: infoIndex }))
             setInfoItem(null)
           },
         }}

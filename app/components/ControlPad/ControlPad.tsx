@@ -1,18 +1,18 @@
 'use client'
 
+import { issue } from '../../store/store'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { createItemFromJSON } from '../../model/Items/Item/createItem'
 import StaticInstaller from '../../model/Items/StaticInstaller/StaticInstaller'
 import MapTeleport from '../../model/Items/MapTeleport/MapTeleport'
 import {
-  endTurn,
   getMoveBlockReason,
   getMoveTarget,
   getMapTeleportTargets,
   getShotTargets,
   getStaticInstallerPlacementTargets,
-  movePlayer,
 } from '../../store/gameSlice/gameSlice'
 import type { Point } from '../../shared/types'
 import type { MoveBlockReason } from '../../store/gameSlice/gameSlice'
@@ -105,7 +105,7 @@ export default function ControlPad({
       holdTimerRef.current = null
       hasFiredRef.current = true
       setIsHolding(false)
-      dispatch(endTurn())
+      dispatch(issue({ op: 'end' }))
     }, END_TURN_HOLD_MS)
   }
 
@@ -116,7 +116,7 @@ export default function ControlPad({
     }
     const wasHolding = holdTimerRef.current !== null
     cancelHold()
-    if (hasNoPoints) dispatch(endTurn())
+    if (hasNoPoints) dispatch(issue({ op: 'end' }))
     else if (wasHolding) onCenterPlayer()
   }
 
@@ -193,7 +193,7 @@ export default function ControlPad({
         const target = getMoveTarget(state, delta)
         if (!target) return
 
-        dispatch(movePlayer({ delta }))
+        dispatch(issue({ op: 'move', ...delta }))
       }
     },
     [dispatch, isRotated],
