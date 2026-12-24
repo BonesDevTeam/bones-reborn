@@ -129,6 +129,41 @@
   .pvp-full-name, .pvp-clock .clock-label { display: none; }
   .pvp-short-name { display: inline; }
 }
+@media (orientation: portrait) and (max-width: 740px) {
+  .game-screen {
+    --pvp-edge: max(.4rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --pvp-top: calc(max(.75rem, env(safe-area-inset-top)) + 1rem);
+    --pvp-button: 44px;
+  }
+  .game-screen .chat-launch, .game-screen .pvp-rotate {
+    top: var(--pvp-top);
+    width: var(--pvp-button);
+    height: var(--pvp-button);
+  }
+  .game-screen .chat-launch { left: var(--pvp-edge); right: auto; }
+  .game-screen .pvp-rotate { right: var(--pvp-edge); }
+  .game-bot-count.pvp-bar {
+    top: var(--pvp-top);
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 2 * (var(--pvp-edge) + var(--pvp-button) + .35rem));
+    max-width: 32rem;
+    min-height: var(--pvp-button);
+    justify-content: center;
+    padding-inline: .3rem;
+    gap: .22rem;
+    font-size: clamp(.75rem, 3.3vw, 1rem);
+  }
+  .game-bot-count.pvp-bar img { width: 1.25rem; height: 1.25rem; }
+  .pvp-bar .pvp-turn { flex: 1; text-align: center; }
+  .pvp-bar .game-turn-count { padding-left: .22rem; }
+  .pvp-bar svg { width: .95rem; }
+}
+@media (orientation: portrait) and (max-width: 359px) {
+  .game-bot-count.pvp-bar img { width: 1rem; height: 1rem; }
+  .pvp-bar svg { display: none; }
+  .pvp-bar .game-turn-count { padding-left: .15rem; }
+}
 .pvp-notice {
   text-align: center;
   position: fixed;

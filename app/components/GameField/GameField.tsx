@@ -1702,7 +1702,7 @@ export default function GameField({
       {config && (
         <button
           type="button"
-          className="game-rotate"
+          className={online ? 'game-rotate pvp-rotate' : 'game-rotate'}
           aria-label={isRotated ? 'Повернути карту назад' : 'Повернути карту'}
           aria-pressed={isRotated}
           onClick={() => setIsRotated((current) => !current)}

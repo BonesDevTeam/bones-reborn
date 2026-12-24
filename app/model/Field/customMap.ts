@@ -2,7 +2,29 @@ import type { CellObject, FieldConfig } from './types'
 import { instruments } from '../../api/fields/[id]/maps/instruments'
 import { outerChest, centralChest, flagshipOuterChest, flagshipCentralChest } from '../../api/fields/[id]/maps/loot'
 
-export const grids = [{ columns: 30, rows: 20 }, { columns: 36, rows: 24 }]
+// The ship and its playable area both have a 3:2 aspect ratio.
+export const grids = Array.from({ length: 17 }, (_, i) => ({
+  columns: (i + 4) * 3, rows: (i + 4) * 2,
+}))
+
+function centeredIndex(x: number, y: number, from: FieldConfig['grid'], to: FieldConfig['grid']) {
+  const cx = x + Math.floor(to.columns / 2) - Math.floor(from.columns / 2)
+  const cy = y + Math.floor(to.rows / 2) - Math.floor(from.rows / 2)
+  return cx < 0 || cy < 0 || cx >= to.columns || cy >= to.rows ? -1 : cy * to.columns + cx
+}
+
+export function resizeMap(layout: string, grid: FieldConfig['grid']) {
+  const from = deckFor(layout).grid
+  const cells = Array<string>(grid.columns * grid.rows).fill('.')
+  let cropped = 0
+  for (let i = 0; i < layout.length; i++) {
+    if (layout[i] === '.') continue
+    const index = centeredIndex(i % from.columns, Math.floor(i / from.columns), from, grid)
+    if (index < 0) cropped++
+    else cells[index] = layout[i]
+  }
+  return { layout: cells.join(''), cropped }
+}
 
 // Stable one-byte tile codes keep a complete board within the WebSocket message limit.
 type Tile = Extract<CellObject, { kind: 'static' }>
@@ -90,9 +112,11 @@ export function customField(layout: string, randomSource?: FieldConfig): FieldCo
   const deck = deckFor(layout)
   const { columns } = deck.grid
   const loot = new Map<number, Tile>()
-  for (const cell of randomSource?.cells ?? []) {
+  if (randomSource) for (const cell of randomSource.cells) {
+    const index = centeredIndex(cell.x, cell.y, randomSource.grid, deck.grid)
+    if (index < 0) continue
     for (const object of cell.objects) {
-      if (object.kind === 'static' && object.name === 'chest') loot.set(cell.y * columns + cell.x, object)
+      if (object.kind === 'static' && object.name === 'chest') loot.set(index, object)
     }
   }
   return { ...deck, cells: layout.split('').flatMap((code, index) => code === '.' ? [] : [{

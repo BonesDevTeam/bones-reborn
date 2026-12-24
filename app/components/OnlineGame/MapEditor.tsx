@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import statics from '../../api/statics/[name]/mockStatics'
 import { createStaticFromApi } from '../../model/Statics/StaticObject/createStatic'
-import { deckFor, tiles, variants } from '../../model/Field/customMap'
+import { deckFor, grids, resizeMap, tiles, variants } from '../../model/Field/customMap'
 import { exportMap, importMap } from '../../model/Field/mapFile'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -69,6 +69,7 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
   const [reading, setReading] = useState(false)
   const [layout, setLayout] = useState(initial)
   const { columns, rows } = deckFor(layout).grid
+  const sizeIndex = grids.findIndex(grid => grid.columns === columns)
   const blankMap = '.'.repeat(layout.length)
   const [tool, setTool] = useState('b')
   const [zoom, setZoom] = useState(false)
@@ -84,6 +85,19 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
 
   function remember(previous: string) {
     setHistory(list => [...list.slice(-49), previous])
+  }
+
+  function changeSize(step: -1 | 1) {
+    const grid = grids[sizeIndex + step]
+    if (!grid) return
+    const next = resizeMap(layout, grid)
+    if (next.cropped && !window.confirm(
+      `За межами карти залишиться об’єктів: ${next.cropped}. Обрізати карту?`,
+    )) return
+    remember(layout)
+    setLayout(next.layout)
+    setZoom(false)
+    setPan(false)
   }
 
   function download() {
@@ -154,6 +168,7 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
     </header>
     <div className="map-surface">
       <div className="map-paper" data-zoom={zoom} data-pan={pan}
+        style={{ minWidth: zoom ? Math.min(1500, columns * 36) : undefined }}
         onPointerDown={draw} onPointerMove={draw}
         onLostPointerCapture={e => {
           if (stroke.current?.id !== e.pointerId) return
@@ -164,6 +179,13 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
       </div>
     </div>
     <div className="map-tools">
+      {!filesOpen && <div className="map-size" role="group" aria-label="Розмір карти">
+        <button type="button" aria-label="Зменшити розмір карти" disabled={sizeIndex === 0}
+          onClick={() => changeSize(-1)}>−</button>
+        <output aria-live="polite">{columns} × {rows}</output>
+        <button type="button" aria-label="Збільшити розмір карти" disabled={sizeIndex === grids.length - 1}
+          onClick={() => changeSize(1)}>+</button>
+      </div>}
       <button aria-expanded={filesOpen} disabled={reading} onClick={e => {
         e.currentTarget.parentElement?.scrollTo(0, 0)
         setFileError('')

@@ -49,6 +49,19 @@
 }
 .map-editor header { justify-content: space-between; }
 .map-editor .too-few { color: #ff9d93; }
+.map-size {
+  display: flex;
+  align-items: center;
+  flex: none;
+  background: #08172a;
+  border-radius: .6rem;
+}
+.map-size output {
+  width: 4.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.map-editor .map-size button { font-size: 1.25rem; }
 .map-editor button {
   flex: none;
   min-width: 44px;
@@ -81,7 +94,7 @@
   cursor: crosshair;
   touch-action: none;
 }
-.map-paper[data-zoom=true] { width: max(1140px, 150cqw); }
+.map-paper[data-zoom=true] { width: 150cqw; }
 .map-paper[data-pan=true] { cursor: grab; touch-action: auto; }
 .map-palette { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 48px; }
 .map-palette button { padding: 4px; }
