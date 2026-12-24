@@ -114,8 +114,17 @@ export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: str
     },
   }]))
   const treasure = rules?.variant === 'treasure'
-  const positions = pvp ? getBotSpawns('random', field, [], placements, total + Number(treasure)) : starts.filter(s => s.kind === 'playerSpawn')
-  if (treasure) placements.push({ position: positions.pop()!.position, data: template('doubloonGenerator') })
+  const placed = placements.filter(slot => slot.data.type === 'doubloonGenerator').length
+  const chestCount = treasure ? Math.max(0, rules.chestCount - placed) : 0
+  const fixedNests = placements.filter(slot => slot.data.type === 'ratsNest').length
+  const extraNests = Math.max(0, (rules?.nestCount ?? 0) - fixedNests)
+  const positions = pvp ? getBotSpawns('random', field, [], placements, total + chestCount + extraNests) : starts.filter(s => s.kind === 'playerSpawn')
+  for (let i = 0; i < extraNests; i++) {
+    placements.push({ position: positions.pop()!.position, data: template('ratsNest') })
+  }
+  for (let i = 0; i < chestCount; i++) {
+    placements.push({ position: positions.pop()!.position, data: template('doubloonGenerator') })
+  }
   const humans = playerNames.flatMap((name, index) => name && positions[index]
     ? [{ name, position: positions[index].position, kind: 'playerSpawn' as const }] : [])
   const bots = pvp ? positions.slice(humans.length) :

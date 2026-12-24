@@ -1,6 +1,39 @@
 .pvp-room .game-menu-form { width: 100%; }
 .pvp-room .game-menu-settings { align-content: start; gap: .65rem; }
 .pvp-room .game-menu-field-hint { white-space: normal; }
+.pvp-mode-settings {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid #54799a;
+  border-radius: .65rem;
+  background: #122a46;
+}
+.pvp-mode-settings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  color: #ffda87;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+.pvp-mode-settings summary::-webkit-details-marker { display: none; }
+.pvp-mode-settings summary::after {
+  content: '';
+  width: .55rem;
+  height: .55rem;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-.15rem) rotate(45deg);
+}
+.pvp-mode-settings[open] summary::after { transform: translateY(.15rem) rotate(225deg); }
+.pvp-room .pvp-mode-settings .game-menu-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  padding: .5rem .75rem 1rem;
+}
 .pvp-room .pvp-picker {
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr) 3rem;
@@ -183,14 +216,10 @@
   max-width: 94vw;
   overflow-wrap: anywhere;
 }
-.pvp-variant {
-  width: 100%;
-  min-height: 42px;
-  padding: 6px 10px;
-  background: #122a46;
-  color: #ffdc91;
-  border: 1px solid #54799a;
-  border-radius: 9px;
-  font: inherit;
+.pvp-room .pvp-variant { color: #ffdc91; }
+.pvp-room .game-menu-map-section { gap: .35rem; align-content: center; }
+.pvp-room .game-menu-map-section .game-menu-field-hint {
+  max-width: 19rem;
+  justify-self: center;
 }
 

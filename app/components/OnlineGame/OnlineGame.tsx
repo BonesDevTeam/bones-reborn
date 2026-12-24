@@ -14,8 +14,8 @@ import type { ShotEffect } from '../EffectLayer/types'
 import { MAX_SAILORS } from '../../model/Field/limits'
 import { PVP_MAP_OPTIONS } from '../../model/Field/boardingMaps'
 import MapEditor, { CustomBoard } from './MapEditor'
-import { deckFor, fieldLayout, validMap } from '../../model/Field/customMap'
-import { pvpField } from '../../model/Field/pvpField'
+import { deckFor, fieldLayout, placedChests, placedNests } from '../../model/Field/customMap'
+import { pvpCapacity, pvpField, pvpPreviewId } from '../../model/Field/pvpField'
 import MapPreview from '../MapPreview/MapPreview'
 import { preview } from '../../game-engine/preview'
 import './OnlineGame.css'
@@ -502,8 +502,12 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     )
   }
   if (status === 'room' && room) {
-    const { fieldId, botCount, turnsBeforeCataclysm, seed, variant, lives, rounds } = room.settings
+    const { fieldId, botCount, turnsBeforeCataclysm, seed, variant, lives, rounds, chestCount = 1, nestCount = 0 } = room.settings
     const treasure = variant === 'treasure'
+    const switchMode = () => configure({
+      variant: treasure ? 'king' : 'treasure',
+      lives: treasure && !lives ? 3 : lives,
+    })
     const guest = room.seat !== 0
     const ready = room.ready[room.seat]
     const selected = classes.findIndex(c => c.name === room.choices[room.seat])
@@ -518,8 +522,13 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     const maps = grid ? [...PVP_MAP_OPTIONS, {
       id: 'custom', label: `Власна карта · ${grid.columns} × ${grid.rows}`,
     }] : PVP_MAP_OPTIONS
-    const required = room.members.length + botCount + (treasure ? 2 : 0)
-    const crowded = fieldId === 'custom' && !validMap(layout, required)
+    const capacity = pvpCapacity(fieldId, seed, layout)
+    const participants = room.members.length + botCount
+    const placed = fieldId === 'custom' ? placedChests(layout) : 0
+    const fixedNests = fieldId === 'custom' ? placedNests(layout) : 0
+    const extraNests = Math.max(0, nestCount - fixedNests)
+    const required = participants + extraNests + (treasure ? Math.max(0, chestCount - placed) + 1 : 0)
+    const crowded = required > capacity
     const index = maps.findIndex(map => map.id === fieldId)
     const changeMap = (step: number) => configure({
       fieldId: maps[(index + step + maps.length) % maps.length].id,
@@ -530,9 +539,8 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
           <div className="game-menu-map-section">
             <h2 className="game-menu-mode-title">Мережевий PvP</h2>
             {fieldId === 'custom' && layout
-              ? <div className="custom-preview"><CustomBoard layout={layout} /></div>
-              : <MapPreview fieldId={fieldId === 'random'
-                ? 'pvp-random-' + seed + '-' + required : fieldId} />}
+              ? <div className="custom-preview"><CustomBoard layout={treasure ? layout : layout.replaceAll('D', '.')} /></div>
+              : <MapPreview fieldId={pvpPreviewId(fieldId, seed, Math.min(required, capacity))} />}
             <div className="game-menu-map-control" role="group" aria-label="Вибір карти">
               <button type="button" className="game-menu-arrow-button" aria-label="Попередня карта"
                 disabled={guest} onClick={() => changeMap(-1)}>←</button>
@@ -540,12 +548,24 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
               <button type="button" className="game-menu-arrow-button" aria-label="Наступна карта"
                 disabled={guest} onClick={() => changeMap(1)}>→</button>
             </div>
+            <div className="game-menu-map-control" role="group" aria-label="Режим гри">
+              <button type="button" className="game-menu-arrow-button" aria-label="Попередній режим"
+                disabled={guest} onClick={switchMode}>←</button>
+              <span className="game-menu-map-name pvp-variant" aria-live="polite">
+                {treasure ? 'Скриня мерця' : 'Король гори'}
+              </span>
+              <button type="button" className="game-menu-arrow-button" aria-label="Наступний режим"
+                disabled={guest} onClick={switchMode}>→</button>
+            </div>
+            <span className="game-menu-field-hint">{treasure
+              ? 'Збери найбільше дублонів. +1 за скриню, вбивство суперника чи бота або знищення гармати.'
+              : 'Залишся останнім на палубі.'}</span>
             {!guest && <button type="button" className="game-menu-arrow-button edit-map"
               onClick={() => {
                 if (fieldId === 'custom' && layout) setEditing(layout)
-                else setEditing(fieldLayout(pvpField(fieldId, seed, required)))
+                else setEditing(fieldLayout(pvpField(fieldId, seed, Math.min(required, capacity))))
               }}>{fieldId === 'custom' ? 'Редагувати власну карту' : 'Намалювати карту'}</button>}
-            {!guest && editing && <MapEditor initial={editing} required={required}
+            {!guest && editing && <MapEditor initial={editing} participants={participants} nestCount={nestCount} chestCount={treasure ? chestCount : 0}
               onCancel={() => setEditing(null)} onApply={next => {
                 configure({ fieldId: 'custom', layout: next })
                 setEditing(null)
@@ -570,29 +590,6 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
                 )
               })}
             </ul>
-            <label>
-              <span>Режим гри</span>
-              <select className="pvp-variant" value={variant} disabled={guest}
-                onChange={event => configure({
-                  variant: event.target.value === 'treasure' ? 'treasure' : 'king',
-                  lives: event.target.value === 'king' && !lives ? 3 : lives,
-                })}>
-                <option value="king">Король гори</option>
-                <option value="treasure">Скриня мерця</option>
-              </select>
-              <span className="game-menu-field-hint">{treasure
-                ? 'Збери найбільше дублонів. +1 за скриню або вбивство гравця.'
-                : 'Залишся останнім на палубі.'}</span>
-            </label>
-            <RoomNumber label="Життів" value={lives} min={treasure ? 0 : 1}
-              hint={treasure ? '0 — безлімітні життя (∞)' : 'Від 1 життя'}
-              disabled={guest} onChange={n => configure({ lives: n })} />
-            {treasure && <RoomNumber label="Ходів на гру" value={rounds} min={1}
-              hint="Повні кола" disabled={guest} onChange={n => configure({ rounds: n })} />}
-            <RoomNumber label="П’яні матроси" value={botCount} max={MAX_SAILORS}
-              disabled={guest} onChange={n => configure({ botCount: n })} />
-            <RoomNumber label="Ходів між катаклізмами" value={turnsBeforeCataclysm}
-              disabled={guest} onChange={n => configure({ turnsBeforeCataclysm: n })} />
           </div>
           <section className="game-menu-players">
             <div className="pvp-picker" role="group" aria-label="Ваш персонаж">
@@ -609,6 +606,28 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
                 onClick={() => choose(1)}>→</button>
             </div>
           </section>
+          <details className="pvp-mode-settings">
+            <summary>Налаштування режиму</summary>
+            <div className="game-menu-settings">
+              <RoomNumber label="Життів" value={lives} min={treasure ? 0 : 1}
+                hint={treasure ? '0 — безлімітні життя (∞)' : 'Від 1 життя'}
+                disabled={guest} onChange={n => configure({ lives: n })} />
+              {treasure && <RoomNumber label="Ходів на гру" value={rounds} min={1}
+                hint="Повні кола" disabled={guest} onChange={n => configure({ rounds: n })} />}
+              {treasure && <RoomNumber label="Скринь мерця" value={chestCount} min={Math.max(1, placed)}
+                max={Math.max(1, placed + capacity - participants - extraNests - 1)}
+                hint={placed ? `На карті вже розставлено: ${placed}` : 'Від 1 скрині'}
+                disabled={guest} onChange={n => configure({ chestCount: n })} />}
+              <RoomNumber label="П’яні матроси" value={botCount} max={MAX_SAILORS}
+                disabled={guest} onChange={n => configure({ botCount: n })} />
+              <RoomNumber label="Щурячі гнізда" value={Math.max(nestCount, fixedNests)}
+                min={fixedNests} max={Math.max(10, fixedNests)}
+                hint={fixedNests ? `На карті вже розставлено: ${fixedNests}` : 'Від 0 до 10'}
+                disabled={guest} onChange={n => configure({ nestCount: n })} />
+              <RoomNumber label="Ходів між катаклізмами" value={turnsBeforeCataclysm}
+                disabled={guest} onChange={n => configure({ turnsBeforeCataclysm: n })} />
+            </div>
+          </details>
           <div className="game-menu-actions">
             {notice && <small role="alert">{notice}</small>}
             <button type="button" onClick={leave}>До меню</button>

@@ -24,7 +24,7 @@ const BODY_PARTS = [
 const PARAM_ICON_PATH = '/assets/UI/Icons/Params/'
 const ACTION_POINTS_ICON = '/assets/UI/Icons/Units/mp.png'
 
-export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) {
+export default function MapInfo({ info, itemTemplates, onClose, ownName, doubloons }: MapInfoProps) {
   const [infoItem, setInfoItem] = useState<ItemData | null>(null)
   const [infoArmorDurability, setInfoArmorDurability] = useState<
     number | undefined
@@ -217,7 +217,8 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
               <div
                 className="map-info-lives"
                 role="img"
-                aria-label={`Життів: ${playerData.unlimitedLives ? '∞' : playerData.lives}`}
+                aria-label={`Життів: ${playerData.unlimitedLives ? '∞' : playerData.lives}` +
+                  (playerData.displayName === ownName && doubloons !== undefined ? `, дублонів: ${doubloons}` : '')}
               >
                 <img
                   src="/assets/UI/Icons/Params/heart.png"
@@ -225,6 +226,10 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
                   draggable={false}
                 />
                 <span>{playerData.unlimitedLives ? '∞' : playerData.lives}</span>
+                {playerData.displayName === ownName && doubloons !== undefined && <>
+                  <img src="/assets/UI/Icons/Units/doubloon.png" alt="Дублони" draggable={false} />
+                  <span>{doubloons}</span>
+                </>}
               </div>
               {player && (
                 <div className="map-info-penalties" aria-label="Поточні штрафи">

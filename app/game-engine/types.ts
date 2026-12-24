@@ -7,6 +7,8 @@ export interface PvpSettings {
   variant: 'king' | 'treasure'
   lives: number
   rounds: number
+  chestCount: number
+  nestCount: number
   fieldId: string
   botCount: number
   turnsBeforeCataclysm: number

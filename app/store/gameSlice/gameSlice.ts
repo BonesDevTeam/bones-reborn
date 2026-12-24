@@ -101,11 +101,14 @@ function resolveFireLayers(state: GameState, statics = state.statics): StaticSlo
   const burning = new Set(flames
     .filter(({ data }) => data.fireLevel === 3)
     .map(({ position }) => `${position.x},${position.y}`))
-  const below = statics.filter(({ data, position }) =>
-    data.type !== 'fire' &&
-    (data.type === 'doubloonGenerator' || (state.survival && data.type === 'waterHole') || (data.currentHp ?? 0) > 0 ||
-      !burning.has(`${position.x},${position.y}`)),
-  )
+  const below = statics.filter(({ data, position }) => {
+    if (data.type === 'fire') return false
+    if (!burning.has(`${position.x},${position.y}`)) return true
+    if (data.type === 'doubloonGenerator' && state.treasure) {
+      (state.burnedChests ??= []).push(data)
+    }
+    return !!(state.survival && data.type === 'waterHole') || (data.currentHp ?? 0) > 0
+  })
   return [...below, ...flames]
 }
 
@@ -781,7 +784,7 @@ const gameSlice = createSlice({
       delete state.cannonShot
       delete state.cannonWarning
       state.cataclysms = []
-      if (state.stolenChests == null) RatsNest.spawn(state)
+      if (state.stolenChests == null && state.pvpSeat === undefined) RatsNest.spawn(state)
       state.pendingCores = 0
       state.itemsUsed = {}
       state.steps = {}
@@ -1494,6 +1497,19 @@ function surroundedStations(state: GameState) {
 
 // Resolve placement and repair only once their animation has released the field.
 export default function gameReducer(previous: GameState | undefined, action: UnknownAction): GameState {
+  const next = resolveAction(previous, action)
+  if (!next.burnedChests?.length || next === previous) return next
+  return createNextState(next, draft => {
+    while (draft.burnedChests?.length) {
+      const position = randomFreeCell(draft, Math.random)
+      if (!position) return
+      draft.statics.push({ position, data: draft.burnedChests.pop()! })
+    }
+    delete draft.burnedChests
+  })
+}
+
+function resolveAction(previous: GameState | undefined, action: UnknownAction): GameState {
   let state = gameSlice.reducer(previous, action)
   if (previous && !setPlayers.match(action) && state.players.length &&
       (previous.players !== state.players || state.cannonQueue.length) &&

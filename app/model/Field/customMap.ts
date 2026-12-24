@@ -1,4 +1,5 @@
 import type { CellObject, FieldConfig } from './types'
+import statics from '../../api/statics/[name]/mockStatics'
 import { instruments } from '../../api/fields/[id]/maps/instruments'
 import { outerChest, centralChest, flagshipOuterChest, flagshipCentralChest } from '../../api/fields/[id]/maps/loot'
 
@@ -26,9 +27,18 @@ export function resizeMap(layout: string, grid: FieldConfig['grid']) {
   return { layout: cells.join(''), cropped }
 }
 
-// Stable one-byte tile codes keep a complete board within the WebSocket message limit.
+// A layout uses one UTF-16 code unit per cell. Preserve published map codes.
 type Tile = Extract<CellObject, { kind: 'static' }>
-export const tiles: Record<string, Tile> = {
+export function placedChests(layout = '') {
+  return layout.split('D').length - 1
+}
+
+export function placedNests(layout = '') {
+  return layout.split('n').length - 1
+}
+
+const presets: Record<string, Tile> = {
+  D: { kind: 'static', name: 'doubloonGenerator' },
   b: { kind: 'static', name: 'box' },
   B: { kind: 'static', name: 'boxes' },
   r: { kind: 'static', name: 'barrel' },
@@ -60,9 +70,41 @@ export const variants: Record<string, Tile> = {
   '5': flagshipOuterChest as Tile,
   '6': centralChest as Tile,
   '7': flagshipCentralChest as Tile,
-  K: { ...tiles.k, fuseRounds: 1 },
-  L: { ...tiles.k, fuseRounds: 3 },
+  K: { ...presets.k, fuseRounds: 1 },
+  L: { ...presets.k, fuseRounds: 3 },
 }
+// New names get a private-use character independent of catalog ordering.
+// Never silently reassign a published map code when the catalog changes.
+function automaticCode(name: string) {
+  let value = 0
+  for (let i = 0; i < name.length; i++) value = (value * 131 + name.charCodeAt(i)) % 6400
+  return String.fromCharCode(0xe000 + value)
+}
+
+function buildPalette() {
+  const palette: Record<string, Tile> = {}
+  const configured = new Set<string>()
+  for (const [code, tile] of Object.entries(presets)) {
+    if (!Object.hasOwn(statics, tile.name)) continue
+    palette[code] = tile
+    configured.add(tile.name)
+  }
+  for (const [name, definition] of Object.entries(statics)) {
+    if (configured.has(name)) continue
+    const code = automaticCode(name)
+    if (palette[code] || variants[code]) {
+      throw new Error(`Map code collision for ${name}. Assign an explicit code in customMap.ts presets.`)
+    }
+    const tile: Tile = { kind: 'static', name }
+    if (definition.type === 'chest') tile.chest = (outerChest as Tile).chest
+    if (definition.type === 'core') tile.fuseRounds = 2
+    if (definition.type === 'fire') tile.fireLevel = 1
+    palette[code] = tile
+  }
+  return palette
+}
+
+export const tiles = buildPalette()
 const definitions = { ...tiles, ...variants }
 const codes = new Map(Object.entries(tiles).map(([code, tile]) => [tile.name, code]))
 

@@ -8,6 +8,7 @@ interface CombatRow {
   kills: number
   deaths: number
   steps: number | null
+  doubloons?: number
 }
 
 export default function getCombatStats(game: GameState) {
@@ -25,6 +26,7 @@ export default function getCombatStats(game: GameState) {
       key, bot, image: data.image,
       label: bot || game.pvpSeat !== undefined ? data.displayName : `${index + 1}. ${data.displayName}`,
       kills: 0, deaths: 0, steps,
+      doubloons: bot ? undefined : game.treasure?.scores[index],
     }
     rows.set(key, row)
     return row

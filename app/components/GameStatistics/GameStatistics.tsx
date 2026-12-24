@@ -79,7 +79,10 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{game.treasure ? leaders.map(row => row.name).join(', ') + ' · ' + (leaders[0]?.score ?? 0) + ' дубл.'
+            <span>{game.treasure ? <>
+              {leaders.map(row => row.name).join(', ')} · {leaders[0]?.score ?? 0} <img
+                className="result-doubloon" src="/assets/UI/Icons/Units/doubloon.png" alt="дублонів" />
+            </>
               : result === 'victory' && game.pvpSeat !== undefined ? 'Ви перемогли всіх суперників!'
               : result === 'victory' && game.survival
               ? 'Усі пробоїни залатано! Корабель на плаву, тримаємо курс на гавань!'
@@ -115,15 +118,6 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
             </>
           )}
         </div>
-        {game.treasure && <section className="treasure-ranking">
-          <strong><img src="/assets/UI/Icons/Units/doubloon.png" alt="" />Скриня мерця · Дублони</strong>
-          {ranking.map(row => (
-            <div key={row.seat} className={!row.left && row.score === ranking[0].score ? 'leader' : ''}>
-              <span>{row.name}{row.seat === game.pvpSeat && ' (ви)'}{row.left && ' · вийшов'}</span>
-              <b>{row.score}</b>
-            </div>
-          ))}
-        </section>}
         <div className="game-stats-summary">
           <div><strong><StatIcon name="footprint" />{game.players.reduce((sum, slot, index) =>
             slot.controller === 'ai' ? sum : sum + (game.steps?.[index] ?? 0), 0)}</strong>Клітинок пройшли гравці</div>
@@ -146,6 +140,9 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
               <th scope="col"><StatIcon name="goal" />Вбивства</th>
               <th scope="col"><StatIcon name="skull" />Смерті</th>
               <th scope="col"><StatIcon name="footprint" />Кроки</th>
+              {game.treasure && <th scope="col">
+                <img className="stat-icon" src="/assets/UI/Icons/Units/doubloon.png" alt="" />Дублони
+              </th>}
             </tr>
           </thead>
           <tbody>
@@ -157,12 +154,14 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
                 <td>{row.kills}</td>
                 <td>{row.deaths}</td>
                 <td>{row.steps ?? '—'}</td>
+                {game.treasure && <td className="combat-doubloons">{row.doubloons ?? '—'}</td>}
               </tr>
             ))}
             {accidents > 0 && (
               <tr>
                 <th scope="row">Нещасний випадок</th>
                 <td>{accidents}</td>
+                {game.treasure && <td>—</td>}
                 <td>—</td>
                 <td>—</td>
               </tr>

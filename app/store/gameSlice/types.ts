@@ -22,6 +22,7 @@ export interface ExplosionEvent {
 export type Combatant = number | 'cannon'
 
 export interface GameState {
+  burnedChests?: StaticData[]
   treasure?: { limit: number; scores: number[]; finished?: boolean; forfeits: number[] }
   escapePlan?: { actor: number; round: number; target: Point }
   pvpSeat?: number

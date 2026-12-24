@@ -32,6 +32,7 @@ import Dialog from '../Dialog/Dialog'
 import HealTargetDialog from '../HealTargetDialog/HealTargetDialog'
 import type { ShotEffect } from '../EffectLayer/types'
 import GameCanvas from '../GameCanvas/GameCanvas'
+import PlayerPickups from './PlayerPickups'
 import ItemWheel from '../ItemWheel/ItemWheel'
 import MessageLayer from '../MessageLayer/MessageLayer'
 import MapInfo from '../MapInfo/MapInfo'
@@ -343,15 +344,6 @@ export default function GameField({
     }
   }
 
-  const ownInventory = game.pvpSeat === undefined ? undefined : game.players[game.pvpSeat]?.data.inventory
-  const previousInventory = useRef(ownInventory)
-  useEffect(() => {
-    const before = previousInventory.current
-    previousInventory.current = ownInventory
-    if (!before || !ownInventory || ownInventory.length <= before.length) return
-    const item = ownInventory[ownInventory.length - 1]
-    showMessage('Отримано:', { image: { src: item.image, alt: item.displayName } })
-  }, [ownInventory, showMessage])
 
   const handleTap = (clientX: number, clientY: number) => {
     if (!canAct) return
@@ -447,12 +439,7 @@ export default function GameField({
     }
     const inventoryBefore = state.players[currentIndex].data.inventory.length
     dispatch(issue({ op: 'chest', x: cell.x, y: cell.y }))
-    if (online) return
-    if (store.getState().game.players[currentIndex].data.inventory.length > inventoryBefore) {
-      showMessage('Отримано:', {
-        image: { src: item.image, alt: item.displayName },
-      })
-    } else {
+    if (!online && store.getState().game.players[currentIndex].data.inventory.length <= inventoryBefore) {
       showMessage('Не вдалося відкрити скриню. Спробуйте оновити сторінку.', {
         type: 'error',
       })
@@ -728,6 +715,7 @@ export default function GameField({
               effect={effect}
               isRotated={isRotated}
             />
+            <PlayerPickups config={config} view={view} />
           </div>
         ) : (
           <p className="game-error" role="status">Завантаження ігрового поля…</p>
@@ -831,6 +819,8 @@ export default function GameField({
       )}
       <MapInfo
         info={mapInspection}
+        doubloons={game.treasure?.scores[game.pvpSeat ?? currentIndex]}
+        ownName={slots[game.pvpSeat ?? currentIndex]?.data.displayName}
         itemTemplates={itemTemplates}
         onClose={() => setMapInspection(null)}
       />

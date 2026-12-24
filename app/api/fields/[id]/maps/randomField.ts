@@ -3,6 +3,12 @@ import mockItems from '../../../items/[name]/mockItems'
 import mockStatics from '../../../statics/[name]/mockStatics'
 import { instruments } from './instruments'
 
+const catalog = Object.keys(mockStatics).filter(name => name !== 'doubloonGenerator')
+const pvpCatalog = catalog.filter(name => name !== 'ratsNest')
+const columns = 30
+const rows = 20
+export const randomFieldCapacity = columns * rows - pvpCatalog.length
+
 export default function randomField(id: string, seed: number, botCount: number, playerStarts = 4): FieldConfig {
   // Replay the same layout for the preview and the game.
   function pick(count: number) {
@@ -10,8 +16,6 @@ export default function randomField(id: string, seed: number, botCount: number, 
     return Math.floor((seed / 4294967296) * count)
   }
 
-  const columns = 30
-  const rows = 20
   const pool = Array.from({ length: columns * rows }, (_, index) => index)
   const cells: FieldCell[] = []
   function place(object: CellObject) {
@@ -24,8 +28,8 @@ export default function randomField(id: string, seed: number, botCount: number, 
 
   for (let i = 0; i < playerStarts; i++) place({ kind: 'playerSpawn', name: 'sailor' })
   // Reserve one slot per definition before drawing any duplicates.
-  // The PvP controller places the unique objective after generating the terrain.
-  const names = Object.keys(mockStatics).filter(name => name !== 'doubloonGenerator')
+  // PvP places nests and treasure separately, using the host's settings.
+  const names = playerStarts === 0 ? pvpCatalog : catalog
   const capacity = pool.length - botCount
   if (names.length > capacity) throw new Error('Not enough cells for all statics and bots.')
   const placements = [...names]

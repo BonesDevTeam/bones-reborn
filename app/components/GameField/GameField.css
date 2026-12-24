@@ -150,3 +150,28 @@
   position: absolute;
   inset: 0;
 }
+.player-pickups {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.player-pickup {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.is-rotated .player-pickup { transform: translate(-50%, -50%) rotate(-90deg); }
+.player-pickup img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #081727) drop-shadow(0 0 4px #ffdb74);
+  animation: player-pickup-rise 1050ms ease-out both;
+}
+@keyframes player-pickup-rise {
+  0% { opacity: 0; transform: translateY(-20%) scale(.45); }
+  20% { opacity: 1; transform: translateY(-95%) scale(1.12); }
+  68% { opacity: 1; transform: translateY(-145%) scale(1); }
+  100% { opacity: 0; transform: translateY(-205%) scale(.85); }
+}

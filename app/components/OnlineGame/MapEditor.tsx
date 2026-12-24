@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import statics from '../../api/statics/[name]/mockStatics'
 import { createStaticFromApi } from '../../model/Statics/StaticObject/createStatic'
-import { deckFor, grids, resizeMap, tiles, variants } from '../../model/Field/customMap'
+import { deckFor, grids, placedChests, placedNests, resizeMap, tiles, variants } from '../../model/Field/customMap'
 import { exportMap, importMap } from '../../model/Field/mapFile'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -56,12 +56,14 @@ export function CustomBoard({ layout }: { layout: string }) {
 
 type Props = {
   initial: string
-  required: number
+  participants: number
+  nestCount: number
+  chestCount: number
   onCancel: () => void
   onApply: (layout: string) => void
 }
 
-export default function MapEditor({ initial, required, onCancel, onApply }: Props) {
+export default function MapEditor({ initial, participants, nestCount, chestCount, onCancel, onApply }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [filesOpen, setFilesOpen] = useState(false)
@@ -77,6 +79,8 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
   const [history, setHistory] = useState<string[]>([])
   const stroke = useRef<{ id: number; x: number; y: number; before: string } | null>(null)
   const free = layout.split('.').length - 1
+  const required = participants + Math.max(0, nestCount - placedNests(layout)) +
+    (chestCount ? 1 + Math.max(0, chestCount - placedChests(layout)) : 0)
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -209,7 +213,8 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
       </>}
     </div>
     <strong aria-live="polite">{fileError || (reading ? 'Читання карти…' :
-      pan ? 'Перетягуйте карту' : pieces.get(tool)?.label ?? 'Гумка')}</strong>
+      pan ? 'Перетягуйте карту' : tool === 'D' && !chestCount
+        ? 'Скриня мерця · лише в однойменному режимі' : pieces.get(tool)?.label ?? 'Гумка')}</strong>
     <div className="map-palette" role="group" aria-label="Об’єкти">
       {Array.from(pieces, ([code, { label, sprite }]) =>
         <button key={code} title={label} aria-label={label} aria-pressed={!pan && tool === code}

@@ -154,7 +154,7 @@ const mockStatics: Record<string, StaticApiData> = {
     name: 'doubloonGenerator',
     displayName: 'Скриня мерця',
     type: 'doubloonGenerator',
-    description: 'Візьми один дублон — і скриня зникне, щоб виринути в іншому кінці палуби.',
+    description: "Містична скриня зі скарбами зникає, щоб знову з'явитись в іншому місці.",
     images: { full: '/assets/Statics/Images/doubloonGenerator/full.png' },
     size: 1.3,
     stats: { movementPenalty: 0 },

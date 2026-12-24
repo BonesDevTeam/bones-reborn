@@ -19,6 +19,8 @@ export type MapInfoObject =
   | { kind: 'static'; data: StaticData }
 
 export interface MapInfoProps {
+  ownName?: string
+  doubloons?: number
   info: MapInspection | null
   itemTemplates: ReadonlyMap<string, ItemData>
   onClose: () => void
