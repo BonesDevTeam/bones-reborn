@@ -91,9 +91,6 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
     const grid = grids[sizeIndex + step]
     if (!grid) return
     const next = resizeMap(layout, grid)
-    if (next.cropped && !window.confirm(
-      `За межами карти залишиться об’єктів: ${next.cropped}. Обрізати карту?`,
-    )) return
     remember(layout)
     setLayout(next.layout)
     setZoom(false)
