@@ -11,7 +11,8 @@ import type { ShotEffect } from '../EffectLayer/types'
 import { MAX_SAILORS } from '../../model/Field/limits'
 import { PVP_MAP_OPTIONS } from '../../model/Field/boardingMaps'
 import MapEditor, { CustomBoard } from './MapEditor'
-import { blankMap, validMap } from '../../model/Field/customMap'
+import { fieldLayout, validMap } from '../../model/Field/customMap'
+import { pvpField } from '../../model/Field/pvpField'
 import MapPreview from '../MapPreview/MapPreview'
 import Player from '../../model/Characters/Player/Player'
 import { getMoveCost, getMoveTarget, getItemBlockReason } from '../../store/gameSlice/gameSlice'
@@ -186,7 +187,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
   const timer = useRef<number | undefined>(undefined)
   const arena = useRef<ReturnType<typeof arenaStore> | null>(null)
   const [initial, setInitial] = useState<SavedGame | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [status, setStatus] = useState<'idle' | 'connecting' | 'room' | 'closed'>('idle')
@@ -565,11 +566,14 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
                 disabled={guest} onClick={() => changeMap(1)}>→</button>
             </div>
             {!guest && <button type="button" className="game-menu-arrow-button edit-map"
-              onClick={() => setEditing(true)}>{layout ? 'Редагувати власну карту' : 'Намалювати карту'}</button>}
-            {!guest && editing && <MapEditor initial={layout ?? blankMap} required={required}
-              onCancel={() => setEditing(false)} onApply={next => {
+              onClick={() => {
+                if (fieldId === 'custom' && layout) setEditing(layout)
+                else setEditing(fieldLayout(pvpField(fieldId, seed, required)))
+              }}>{fieldId === 'custom' ? 'Редагувати власну карту' : 'Намалювати карту'}</button>}
+            {!guest && editing && <MapEditor initial={editing} required={required}
+              onCancel={() => setEditing(null)} onApply={next => {
                 configure({ fieldId: 'custom', layout: next })
-                setEditing(false)
+                setEditing(null)
               }} />}
             {crowded && <p className="game-menu-error">Для старту потрібно {required} вільних клітинок.</p>}
           </div>

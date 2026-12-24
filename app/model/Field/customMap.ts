@@ -1,10 +1,8 @@
 import type { CellObject, FieldConfig } from './types'
 import { instruments } from '../../api/fields/[id]/maps/instruments'
-import { outerChest } from '../../api/fields/[id]/maps/loot'
+import { outerChest, centralChest, flagshipOuterChest, flagshipCentralChest } from '../../api/fields/[id]/maps/loot'
 
-export const columns = 30
-export const rows = 20
-export const blankMap = '.'.repeat(columns * rows)
+export const grids = [{ columns: 30, rows: 20 }, { columns: 36, rows: 24 }]
 
 // Stable one-byte tile codes keep a complete board within the WebSocket message limit.
 type Tile = Extract<CellObject, { kind: 'static' }>
@@ -34,24 +32,71 @@ export const tiles: Record<string, Tile> = {
   i: { kind: 'static', name: 'ice' },
 }
 
+// Preserve preset chest sizes and fuse lengths without duplicating palette buttons.
+export const variants: Record<string, Tile> = {
+  C: outerChest as Tile,
+  '5': flagshipOuterChest as Tile,
+  '6': centralChest as Tile,
+  '7': flagshipCentralChest as Tile,
+  K: { ...tiles.k, fuseRounds: 1 },
+  L: { ...tiles.k, fuseRounds: 3 },
+}
+const definitions = { ...tiles, ...variants }
+const codes = new Map(Object.entries(tiles).map(([code, tile]) => [tile.name, code]))
+
+export function fieldLayout(field: FieldConfig) {
+  const { columns, rows } = field.grid
+  const cells = Array<string>(columns * rows).fill('.')
+  for (const cell of field.cells) {
+    for (const object of cell.objects) {
+      if (object.kind !== 'static') continue
+      let code = codes.get(object.name)
+      if (object.name === 'chest' && object.chest?.mode === 'fixed') code = 'C'
+      if (object.name === 'fire') code = String(object.fireLevel ?? 1)
+      if (object.name === 'core') code = object.fuseRounds === 1 ? 'K' : object.fuseRounds === 3 ? 'L' : 'k'
+      if (object.name === 'chest' && object.chest?.mode === 'random' && object.chest.itemCount > 4) {
+        code = String(object.chest.itemCount)
+      }
+      if (!code || !definitions[code]) throw new Error('Невідомий об’єкт карти')
+      cells[cell.y * columns + cell.x] = code
+    }
+  }
+  return cells.join('')
+}
+
 export function validMap(layout: unknown, required: number): layout is string {
-  if (typeof layout !== 'string' || layout.length !== blankMap.length) return false
+  if (typeof layout !== 'string' || !grids.some(g => layout.length === g.columns * g.rows)) return false
   let free = 0
   for (const code of layout) {
     if (code === '.') free++
-    else if (!Object.prototype.hasOwnProperty.call(tiles, code)) return false
+    else if (!Object.prototype.hasOwnProperty.call(definitions, code)) return false
   }
   return free >= required
 }
 
-export const deck: FieldConfig = {
-  id: 'custom', grid: { columns, rows },
+const decks: FieldConfig[] = grids.map(grid => ({
+  id: 'custom', grid,
   background: { src: '/assets/Environments/Images/Ship.png', width: 3000, height: 2000 },
   gridOffset: { x: 600, y: 400 }, cells: [],
+}))
+
+export function deckFor(layout: string) {
+  const deck = decks.find(({ grid }) => grid.columns * grid.rows === layout.length)
+  if (!deck) throw new Error('Непідтримуваний розмір карти')
+  return deck
 }
 
-export function customField(layout: string): FieldConfig {
+export function customField(layout: string, randomSource?: FieldConfig): FieldConfig {
+  const deck = deckFor(layout)
+  const { columns } = deck.grid
+  const loot = new Map<number, Tile>()
+  for (const cell of randomSource?.cells ?? []) {
+    for (const object of cell.objects) {
+      if (object.kind === 'static' && object.name === 'chest') loot.set(cell.y * columns + cell.x, object)
+    }
+  }
   return { ...deck, cells: layout.split('').flatMap((code, index) => code === '.' ? [] : [{
-    x: index % columns, y: Math.floor(index / columns), objects: [tiles[code]],
+    x: index % columns, y: Math.floor(index / columns),
+    objects: [code === 'C' ? loot.get(index) ?? definitions.C : definitions[code]],
   }]) }
 }

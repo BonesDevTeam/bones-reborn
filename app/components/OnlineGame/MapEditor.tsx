@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import statics from '../../api/statics/[name]/mockStatics'
 import { createStaticFromApi } from '../../model/Statics/StaticObject/createStatic'
-import { blankMap, columns, deck, rows, tiles } from '../../model/Field/customMap'
+import { deckFor, tiles, variants } from '../../model/Field/customMap'
 import { exportMap, importMap } from '../../model/Field/mapFile'
 import GameCanvas from '../GameCanvas/GameCanvas'
 import SpriteLayer from '../SpriteLayer/SpriteLayer'
@@ -24,6 +24,8 @@ const pieces = new Map(Object.entries(tiles).map(([code, tile]) => {
 }))
 
 export function CustomBoard({ layout }: { layout: string }) {
+  const deck = deckFor(layout)
+  const { columns } = deck.grid
   const root = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
   useEffect(() => {
@@ -40,11 +42,12 @@ export function CustomBoard({ layout }: { layout: string }) {
   const sprites = useMemo(() => {
     const result: Sprite[] = []
     for (let i = 0; i < layout.length; i++) {
-      const piece = pieces.get(layout[i])
+      const code = layout[i]
+      const piece = pieces.get(variants[code] ? variants[code].name === 'core' ? 'k' : 'c' : code)
       if (piece) result.push({ ...piece.sprite, position: { x: i % columns, y: Math.floor(i / columns) } })
     }
     return result
-  }, [layout])
+  }, [layout, columns])
   return <div ref={root} className="custom-board">
     <GameCanvas config={deck} view={view} />
     <SpriteLayer config={deck} view={view} sprites={sprites} className="statics-canvas" label="Власна карта" />
@@ -65,6 +68,8 @@ export default function MapEditor({ initial, required, onCancel, onApply }: Prop
   const [fileError, setFileError] = useState('')
   const [reading, setReading] = useState(false)
   const [layout, setLayout] = useState(initial)
+  const { columns, rows } = deckFor(layout).grid
+  const blankMap = '.'.repeat(layout.length)
   const [tool, setTool] = useState('b')
   const [zoom, setZoom] = useState(false)
   const [pan, setPan] = useState(false)
