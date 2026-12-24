@@ -1,4 +1,6 @@
 .pvp-room .game-menu-form { width: 100%; }
+.pvp-room .game-menu-settings { align-content: start; gap: .65rem; }
+.pvp-room .game-menu-field-hint { white-space: normal; }
 .pvp-room .pvp-picker {
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr) 3rem;
@@ -181,3 +183,14 @@
   max-width: 94vw;
   overflow-wrap: anywhere;
 }
+.pvp-variant {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  background: #122a46;
+  color: #ffdc91;
+  border: 1px solid #54799a;
+  border-radius: 9px;
+  font: inherit;
+}
+

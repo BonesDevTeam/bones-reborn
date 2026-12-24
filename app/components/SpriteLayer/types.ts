@@ -1,5 +1,6 @@
 import type { FieldConfig } from '../../model/Field/types'
 import type { Point, View } from '../../shared/types'
+import type { IceGlide } from '../../store/iceGlide'
 
 export interface SpriteTeleportAnimation {
   id: number
@@ -30,6 +31,7 @@ export interface Sprite {
   // Marks a valid target; the expected-damage label is optional.
   target?: { label?: string }
   teleport?: SpriteTeleportAnimation
+  glide?: IceGlide
 }
 
 export interface SpriteLayerProps {

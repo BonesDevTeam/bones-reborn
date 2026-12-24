@@ -2,7 +2,7 @@ import reduce, {
   applyShot, endTurn, getMoveTarget, getShotTargets, movePlayer, selectItem,
   useMapTeleport, useMovementRestorer, clearMovementRestorationEffect,
   getStaticInstallerPlacementTargets, getOilPatchPositions, installStatic,
-  openChest, equipArmor, discardItem, useHealingItem, getCoreBounceTargets, throwCore,
+  openChest, collectDoubloon, equipArmor, discardItem, useHealingItem, getCoreBounceTargets, throwCore,
   rocketEvent, setBusy, finishImpact,
 } from '../store/gameSlice/gameSlice'
 import type { GameState } from '../store/gameSlice/types'
@@ -57,6 +57,10 @@ export function play(game: GameState, command: Command, captureStages = false): 
   if (typeof x !== 'number' || typeof y !== 'number' || !Number.isInteger(x) || !Number.isInteger(y)) return
   if (op === 'stomp' && game.stolenChests != null) return { game: reduce(game, stompNest({ x, y })) }
   if (op === 'chest') {
+    if (game.treasure && game.statics.some(s => s.data.type === 'doubloonGenerator' &&
+        s.position.x === x && s.position.y === y)) {
+      return { game: reduce(game, collectDoubloon({ position: { x, y }, roll: Math.random() })) }
+    }
     const name = game.statics.find(s => s.position.x === x && s.position.y === y && s.data.chest)?.data.chest?.remainingItems[0]
     if (name && items[name]) return { game: reduce(game, openChest({position:{x,y}, item: items[name]})) }
     return

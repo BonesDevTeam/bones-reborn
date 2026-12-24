@@ -3,6 +3,17 @@ import type { BodyPart } from '../model/Characters/Player/types'
 import type { GameState } from '../store/gameSlice/types'
 import type { Point } from '../shared/types'
 
+export interface PvpSettings {
+  variant: 'king' | 'treasure'
+  lives: number
+  rounds: number
+  fieldId: string
+  botCount: number
+  turnsBeforeCataclysm: number
+  seed: number
+  layout?: string
+}
+
 export interface Animation {
   ambient?: boolean
   flood?: boolean

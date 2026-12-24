@@ -24,7 +24,8 @@ export default function randomField(id: string, seed: number, botCount: number, 
 
   for (let i = 0; i < playerStarts; i++) place({ kind: 'playerSpawn', name: 'sailor' })
   // Reserve one slot per definition before drawing any duplicates.
-  const names = Object.keys(mockStatics)
+  // The PvP controller places the unique objective after generating the terrain.
+  const names = Object.keys(mockStatics).filter(name => name !== 'doubloonGenerator')
   const capacity = pool.length - botCount
   if (names.length > capacity) throw new Error('Not enough cells for all statics and bots.')
   const placements = [...names]

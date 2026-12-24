@@ -10,6 +10,7 @@ import Boxes from '../Boxes/Boxes'
 import Mine from '../Mine/Mine'
 import Stairs from '../Stairs/Stairs'
 import Chest from '../Chest/Chest'
+import DoubloonGenerator from '../DoubloonGenerator/DoubloonGenerator'
 import Core from '../Core/Core'
 import Oil from '../Oil/Oil'
 import Fire from '../Fire/Fire'
@@ -42,6 +43,8 @@ export function createStaticFromJSON(data: StaticData): StaticObject {
       return new Mine(data)
     case 'stairs':
       return new Stairs(data)
+    case 'doubloonGenerator':
+      return new DoubloonGenerator(data)
     case 'chest':
       return new Chest(data)
     case 'core':

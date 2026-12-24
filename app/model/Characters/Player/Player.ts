@@ -30,6 +30,7 @@ export default class Player {
   bodyPartHp: BodyPartHp
   armor: EquippedArmorData[]
   lives: number
+  unlimitedLives?: boolean
 
   constructor({
     name,
@@ -41,6 +42,7 @@ export default class Player {
     inventory,
     bodyPartHp = MAX_BODY_PART_HP,
     armor = [],
+    unlimitedLives,
     lives = STARTING_LIVES,
   }: PlayerData) {
     this.name = name
@@ -59,6 +61,7 @@ export default class Player {
       bodyParts: [...item.bodyParts],
     }))
     this.lives = lives
+    this.unlimitedLives = unlimitedLives
   }
 
   static fromApi(
@@ -163,7 +166,7 @@ export default class Player {
       (this.bodyPartHp.arms <= 0 && this.bodyPartHp.legs <= 0)
     if (!isFatal) return false
 
-    this.lives = Math.max(0, this.lives - 1)
+    if (!this.unlimitedLives) this.lives = Math.max(0, this.lives - 1)
     if (this.lives > 0) this.bodyPartHp = { ...MAX_BODY_PART_HP }
     return true
   }
@@ -183,6 +186,7 @@ export default class Player {
         bodyParts: [...item.bodyParts],
       })),
       lives: this.lives,
+      ...(this.unlimitedLives ? { unlimitedLives: true } : {}),
     }
   }
 }

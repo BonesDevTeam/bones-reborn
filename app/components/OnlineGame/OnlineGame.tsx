@@ -1,6 +1,7 @@
 'use client'
 
-import { makeStore as arenaStore, snapshot } from '../../store/store'
+import { glide, makeStore as arenaStore, snapshot } from '../../store/store'
+import { iceGlide } from '../../store/iceGlide'
 import type { Animation as Shot, Command, Transition } from '../../game-engine/types'
 
 import { useEffect, useRef, useState } from 'react'
@@ -19,10 +20,11 @@ import MapPreview from '../MapPreview/MapPreview'
 import { preview } from '../../game-engine/preview'
 import './OnlineGame.css'
 
-type Settings = { fieldId: string; botCount: number; turnsBeforeCataclysm: number; seed: number; layout?: string }
+import type { PvpSettings as Settings } from '../../game-engine/types'
+import getGameResult from '../../model/Field/gameResult'
 type Ticket = { code: string; token: string }
 type Character = { name: string; displayName: string; image: string; points: number; equipment: string[] }
-type Changes = Partial<Pick<GameState, 'currentPlayerIndex' | 'turnNumber' | 'itemsUsed' | 'steps' |
+type Changes = Partial<Pick<GameState, 'currentPlayerIndex' | 'turnNumber' | 'treasure' | 'itemsUsed' | 'steps' |
   'fatalities' | 'activeItemIndex' | 'isBusy' | 'cataclysms' | 'waterGenerated' | 'cannonStats' | 'cannonWarning'>> & {
   players?: [number, GameState['players'][number]][]
   moves?: [number, GameState['players'][number]['position'], number][]
@@ -64,21 +66,21 @@ type ServerMessage = Packet
 const ticketKey = 'bones27.pvp'
 const REMOTE_STEP_MS = 120
 
-function RoomNumber({ label, value, max, disabled, onChange }: {
-  label: string; value: number; max?: number; disabled: boolean; onChange: (n: number) => void
+function RoomNumber({ label, value, max, min = 0, hint, disabled, onChange }: {
+  label: string; value: number; max?: number; min?: number; hint?: string; disabled: boolean; onChange: (n: number) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const number = Number(draft ?? value)
   function update(n: number) {
-    if (Number.isSafeInteger(n) && n >= 0 && n <= (max ?? Number.MAX_SAFE_INTEGER)) onChange(n)
+    if (Number.isSafeInteger(n) && n >= min && n <= (max ?? Number.MAX_SAFE_INTEGER)) onChange(n)
   }
   return (
     <label>
       <span>{label}</span>
       <div className="game-menu-number-control">
-        <button type="button" aria-label={'Зменшити — ' + label} disabled={disabled || number <= 0}
+        <button type="button" aria-label={'Зменшити — ' + label} disabled={disabled || number <= min}
           onClick={() => update(number - 1)}>−</button>
-        <input type="number" inputMode="numeric" min={0} max={max} step={1} disabled={disabled}
+        <input type="number" inputMode="numeric" min={min} max={max} step={1} disabled={disabled}
           aria-label={label} value={draft ?? value}
           onChange={e => {
             setDraft(e.target.value)
@@ -89,7 +91,7 @@ function RoomNumber({ label, value, max, disabled, onChange }: {
           onClick={() => update(number + 1)}>+</button>
       </div>
       <span className="game-menu-field-hint">
-        {max !== undefined ? `Від 0 до ${max}` : '0 — без катаклізмів'}
+        {hint ?? (max !== undefined ? `Від 0 до ${max}` : '0 — без катаклізмів')}
       </span>
     </label>
   )
@@ -263,20 +265,25 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
         if (!effect || document.hidden) {
           const stairs = !document.hidden && frame.packet.stairs
           if (stairs) setStairs(stairs)
-          const hold = stairs || (!document.hidden && remoteStep(frame))
-          display(frame)
+          const before = arena.current?.getState().game
+          const motion = !document.hidden && !stairs && before && frame.packet.changes &&
+            iceGlide(before, frame.game)
+          const hold = motion || stairs || (!document.hidden && remoteStep(frame))
+          if (motion) arena.current?.dispatch(glide(motion))
+          else display(frame)
           if (hold) {
             // Count the time spent waiting for the next packet toward the step interval.
             playing.current = true
             const finish = () => {
               if (socket.current !== ws || finishActive !== finish) return
               window.clearTimeout(stepTimer)
+              if (motion) display(frame)
               finishActive = undefined
               playing.current = false
               drain()
             }
             finishActive = finish
-            stepTimer = window.setTimeout(finish, stairs ? 700 : REMOTE_STEP_MS)
+            stepTimer = window.setTimeout(finish, motion ? motion.duration : stairs ? 700 : REMOTE_STEP_MS)
             return
           }
           continue
@@ -473,7 +480,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
 
   if (status === 'room' && initial && arena.current && room?.game) {
     const active = room.game.currentPlayerIndex
-    const ended = room.game.players.filter(p => p.controller !== 'ai' && p.data.lives > 0).length <= 1
+    const ended = room.game.treasure ? !!getGameResult(room.game) : room.game.players.filter(p => p.controller !== 'ai' && p.data.lives > 0).length <= 1
     const turnLabel = ended ? 'Бій завершено' : active === room.seat ? 'Ваш хід' : room.game.players[active].data.displayName
     return (
       <Provider store={arena.current}>
@@ -495,7 +502,8 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     )
   }
   if (status === 'room' && room) {
-    const { fieldId, botCount, turnsBeforeCataclysm, seed } = room.settings
+    const { fieldId, botCount, turnsBeforeCataclysm, seed, variant, lives, rounds } = room.settings
+    const treasure = variant === 'treasure'
     const guest = room.seat !== 0
     const ready = room.ready[room.seat]
     const selected = classes.findIndex(c => c.name === room.choices[room.seat])
@@ -510,7 +518,7 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
     const maps = grid ? [...PVP_MAP_OPTIONS, {
       id: 'custom', label: `Власна карта · ${grid.columns} × ${grid.rows}`,
     }] : PVP_MAP_OPTIONS
-    const required = room.members.length + botCount
+    const required = room.members.length + botCount + (treasure ? 2 : 0)
     const crowded = fieldId === 'custom' && !validMap(layout, required)
     const index = maps.findIndex(map => map.id === fieldId)
     const changeMap = (step: number) => configure({
@@ -562,6 +570,25 @@ export default function OnlineGame({ onMenu }: { onMenu: () => void }) {
                 )
               })}
             </ul>
+            <label>
+              <span>Режим гри</span>
+              <select className="pvp-variant" value={variant} disabled={guest}
+                onChange={event => configure({
+                  variant: event.target.value === 'treasure' ? 'treasure' : 'king',
+                  lives: event.target.value === 'king' && !lives ? 3 : lives,
+                })}>
+                <option value="king">Король гори</option>
+                <option value="treasure">Скриня мерця</option>
+              </select>
+              <span className="game-menu-field-hint">{treasure
+                ? 'Збери найбільше дублонів. +1 за скриню або вбивство гравця.'
+                : 'Залишся останнім на палубі.'}</span>
+            </label>
+            <RoomNumber label="Життів" value={lives} min={treasure ? 0 : 1}
+              hint={treasure ? '0 — безлімітні життя (∞)' : 'Від 1 життя'}
+              disabled={guest} onChange={n => configure({ lives: n })} />
+            {treasure && <RoomNumber label="Ходів на гру" value={rounds} min={1}
+              hint="Повні кола" disabled={guest} onChange={n => configure({ rounds: n })} />}
             <RoomNumber label="П’яні матроси" value={botCount} max={MAX_SAILORS}
               disabled={guest} onChange={n => configure({ botCount: n })} />
             <RoomNumber label="Ходів між катаклізмами" value={turnsBeforeCataclysm}

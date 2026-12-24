@@ -32,6 +32,7 @@ export interface PlayerData {
   bodyPartHp: BodyPartHp
   armor?: EquippedArmorData[]
   lives: number
+  unlimitedLives?: boolean
 }
 
 export interface PlayerSlot {

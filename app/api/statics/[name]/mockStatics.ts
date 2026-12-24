@@ -150,6 +150,15 @@ const mockStatics: Record<string, StaticApiData> = {
     },
     stats: { movementPenalty: 0 },
   },
+  doubloonGenerator: {
+    name: 'doubloonGenerator',
+    displayName: 'Скриня мерця',
+    type: 'doubloonGenerator',
+    description: 'Візьми один дублон — і скриня зникне, щоб виринути в іншому кінці палуби.',
+    images: { full: '/assets/Statics/Images/doubloonGenerator/full.png' },
+    size: 1.3,
+    stats: { movementPenalty: 0 },
+  },
   instruments: {
     name: 'instruments',
     displayName: 'Теслярський верстак',

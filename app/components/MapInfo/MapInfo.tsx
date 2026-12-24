@@ -217,14 +217,14 @@ export default function MapInfo({ info, itemTemplates, onClose }: MapInfoProps) 
               <div
                 className="map-info-lives"
                 role="img"
-                aria-label={`Життів: ${playerData.lives}`}
+                aria-label={`Життів: ${playerData.unlimitedLives ? '∞' : playerData.lives}`}
               >
                 <img
                   src="/assets/UI/Icons/Params/heart.png"
                   alt=""
                   draggable={false}
                 />
-                <span>{playerData.lives}</span>
+                <span>{playerData.unlimitedLives ? '∞' : playerData.lives}</span>
               </div>
               {player && (
                 <div className="map-info-penalties" aria-label="Поточні штрафи">

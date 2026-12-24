@@ -189,6 +189,16 @@ export default function SpriteLayer({
         let { position } = sprite
         let spriteScale = 1
         const teleport = sprite.teleport
+        if (sprite.glide && !teleport) {
+          const { from, to, startedAt, duration } = sprite.glide
+          // Constant speed across tile boundaries, without easing at every cell.
+          const progress = Math.max(0, Math.min(1, (time - startedAt) / duration))
+          position = {
+            x: from.x + (to.x - from.x) * progress,
+            y: from.y + (to.y - from.y) * progress,
+          }
+          if (progress < 1) hasAnimatedSprite = true
+        }
         if (teleport) {
           const elapsed = performance.now() - teleport.startedAt
           const totalDuration = teleport.phaseDuration * 2

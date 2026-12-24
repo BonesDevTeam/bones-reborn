@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../../store/gameSlice/types'
 import type { GameResult } from '../../model/Field/gameResult'
+import { standings } from '../../model/Field/gameResult'
 import { CHEST_LIMIT, stationsLost } from '../../model/Field/gameResult'
 import type { ItemData } from '../../model/Items/Item/types'
 import './GameStatistics.css'
@@ -59,6 +60,8 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
   const ships = game.cataclysms.filter(event => event.kind === 'ship').length
   const best = rows[0]
   const confirming = confirmExit && !result
+  const ranking = standings(game)
+  const leaders = ranking.filter(row => !row.left && row.score === ranking[0].score)
   const dismiss = () => confirming ? setConfirmExit(false) : onClose()
   return (
     <dialog
@@ -76,7 +79,8 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
         {result && (
           <div className={`game-stats-result ${result}`} role="status">
             <strong>{result === 'victory' ? 'Перемога!' : 'Поразка'}</strong>
-            <span>{result === 'victory' && game.pvpSeat !== undefined ? 'Ви перемогли всіх суперників!'
+            <span>{game.treasure ? leaders.map(row => row.name).join(', ') + ' · ' + (leaders[0]?.score ?? 0) + ' дубл.'
+              : result === 'victory' && game.pvpSeat !== undefined ? 'Ви перемогли всіх суперників!'
               : result === 'victory' && game.survival
               ? 'Усі пробоїни залатано! Корабель на плаву, тримаємо курс на гавань!'
               : result === 'victory' ? (game.stolenChests != null
@@ -111,6 +115,15 @@ export default function GameStatistics({ game, items, result, onMenu, onClose, t
             </>
           )}
         </div>
+        {game.treasure && <section className="treasure-ranking">
+          <strong><img src="/assets/UI/Icons/Units/doubloon.png" alt="" />Скриня мерця · Дублони</strong>
+          {ranking.map(row => (
+            <div key={row.seat} className={!row.left && row.score === ranking[0].score ? 'leader' : ''}>
+              <span>{row.name}{row.seat === game.pvpSeat && ' (ви)'}{row.left && ' · вийшов'}</span>
+              <b>{row.score}</b>
+            </div>
+          ))}
+        </section>}
         <div className="game-stats-summary">
           <div><strong><StatIcon name="footprint" />{game.players.reduce((sum, slot, index) =>
             slot.controller === 'ai' ? sum : sum + (game.steps?.[index] ?? 0), 0)}</strong>Клітинок пройшли гравці</div>

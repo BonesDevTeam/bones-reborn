@@ -1,5 +1,6 @@
 import reduce, { setFieldSize, setPlayers, setStatics, setTurnsBeforeCataclysm } from '../store/gameSlice/gameSlice'
 import Player from '../model/Characters/Player/Player'
+import type { PvpSettings } from './types'
 import type { CellObject, FieldConfig } from '../model/Field/types'
 import type { StaticSlot } from '../model/Statics/StaticObject/types'
 import type { Point } from '../shared/types'
@@ -99,7 +100,7 @@ function getBotSpawns(
 }
 
 
-export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: string[]) {
+export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: string[], rules?: PvpSettings) {
   const { mode, playerNames, botCount, turnsBeforeCataclysm } = setup
   const pvp = mode === 'pvp'
   const starts: Spawn[] = field.cells.flatMap(({ x, y, objects }) => objects.flatMap(o =>
@@ -112,7 +113,9 @@ export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: str
       ...(o.fuseRounds ? { fuseTurnsRemaining: o.fuseRounds * total } : {}),
     },
   }]))
-  const positions = pvp ? getBotSpawns('random', field, [], placements, total) : starts.filter(s => s.kind === 'playerSpawn')
+  const treasure = rules?.variant === 'treasure'
+  const positions = pvp ? getBotSpawns('random', field, [], placements, total + Number(treasure)) : starts.filter(s => s.kind === 'playerSpawn')
+  if (treasure) placements.push({ position: positions.pop()!.position, data: template('doubloonGenerator') })
   const humans = playerNames.flatMap((name, index) => name && positions[index]
     ? [{ name, position: positions[index].position, kind: 'playerSpawn' as const }] : [])
   const bots = pvp ? positions.slice(humans.length) :
@@ -126,6 +129,7 @@ export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: str
     statics: placements,
   }))
   if (pvp) game = { ...game, pvpSeat: -1 }
+  if (treasure) game = { ...game, treasure: { limit: rules.rounds, scores: humans.map(() => 0), forfeits: [] } }
   game = reduce(game, setPlayers([...humans, ...bots].map(({ position, name, kind }, index) => {
     const ai = kind === 'aiSpawn'
     const character = characters[name]
@@ -135,7 +139,10 @@ export function createGame(field: FieldConfig, setup: GameSetup, nicknames?: str
     return {
       position, controller: ai ? 'ai' : 'human',
       ...(pvp ? {} : { spawnPosition: { ...position } }),
-      data: Player.fromApi({ ...character, displayName }, equipment, ai ? 1 : pvp ? 3 : undefined).toJSON(),
+      data: {
+        ...Player.fromApi({ ...character, displayName }, equipment, ai ? 1 : pvp ? rules?.lives || 3 : undefined).toJSON(),
+        ...(!ai && treasure && rules.lives === 0 ? { unlimitedLives: true } : {}),
+      },
     }
   })))
   return { game, setup, config: pvp ? { ...field, cells: [] } : field, items: Object.entries(items), statics: templates }

@@ -111,3 +111,23 @@
 .game-stats-actions button { flex: 1; border: 1px solid #8cb6da88; font-weight: 700; }
 .game-stats-actions .resume-game { background: #244e78; }
 .game-stats-actions .exit-game { background: #892e3c; }
+.treasure-ranking {
+  max-height: 32dvh;
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #102945;
+  color: white;
+  margin: 10px 0;
+}
+.treasure-ranking strong, .treasure-ranking > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.treasure-ranking img { width: 24px; height: 24px; object-fit: contain; }
+.treasure-ranking > div { justify-content: space-between; }
+.treasure-ranking strong, .treasure-ranking .leader { color: #ffda80; }
+

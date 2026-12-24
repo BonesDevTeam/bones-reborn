@@ -103,7 +103,7 @@ function resolveFireLayers(state: GameState, statics = state.statics): StaticSlo
     .map(({ position }) => `${position.x},${position.y}`))
   const below = statics.filter(({ data, position }) =>
     data.type !== 'fire' &&
-    ((state.survival && data.type === 'waterHole') || (data.currentHp ?? 0) > 0 ||
+    (data.type === 'doubloonGenerator' || (state.survival && data.type === 'waterHole') || (data.currentHp ?? 0) > 0 ||
       !burning.has(`${position.x},${position.y}`)),
   )
   return [...below, ...flames]
@@ -117,7 +117,8 @@ export function getChestBlockReason(
   if (state.isBusy) return 'busy'
   if (!slot || slot.data.lives <= 0 || slot.isRespawning) return 'dead'
   const object = state.statics.find(
-    (candidate) => candidate.data.type === 'chest' && isSameCell(candidate.position, position),
+    (candidate) => (candidate.data.type === 'chest' || candidate.data.type === 'doubloonGenerator') &&
+      isSameCell(candidate.position, position),
   )
   if (!object) return 'notChest'
   if (Math.abs(slot.position.x - position.x) + Math.abs(slot.position.y - position.y) !== 1) {
@@ -128,6 +129,11 @@ export function getChestBlockReason(
     if (!isSameCell(top.position, position)) continue
     if (top !== object) return 'covered'
     break
+  }
+  if (object.data.type === 'doubloonGenerator') {
+    if (!state.treasure || slot.controller !== 'human') return 'notChest'
+    const player = Player.fromJSON(slot.data)
+    return player.canMove(CHEST_OPEN_COST + player.itemUseWoundPenalty) ? null : 'noPoints'
   }
   const chest = createStaticFromJSON(object.data)
   if (!(chest instanceof Chest) || !chest.chest.remainingItems.length) return 'empty'
@@ -638,6 +644,10 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   if (nextIndex === null) return
 
   const startsNewRound = nextIndex <= state.currentPlayerIndex
+  if (startsNewRound && state.treasure && state.turnNumber >= state.treasure.limit) {
+    state.treasure.finished = true
+    return
+  }
   const ignited = startsNewRound ? advanceFire(state) : []
   if (startsNewRound) {
     state.statics = resolveFireLayers(state)
@@ -656,7 +666,7 @@ function advanceTurn(state: GameState, random: () => number = Math.random): void
   startActivation(state, nextIndex, ignited, random)
 }
 
-function randomRespawn(state: GameState, random: () => number) {
+function randomFreeCell(state: GameState, random: () => number, respawn = false) {
   const size = state.fieldSize
   if (!size) return
   const occupied = new Set(state.statics.map(s => s.position.y * size.columns + s.position.x))
@@ -669,7 +679,7 @@ function randomRespawn(state: GameState, random: () => number) {
       if (!occupied.has(y * size.columns + x)) free.push({ x, y })
     }
   }
-  if (!free.length) {
+  if (!free.length && respawn) {
     for (let y = 0; y < size.rows; y++) for (let x = 0; x < size.columns; x++) {
       if (!getCellBlockReason(state, { x, y })) free.push({ x, y })
     }
@@ -684,7 +694,7 @@ function startActivation(state: GameState, nextIndex: number, ignited: Point[], 
     state.cannonQueue = state.cannonQueue.filter(target => target.player !== nextIndex)
     delete slot.nextDrownRound
     const destination = state.pvpSeat !== undefined && slot.controller !== 'ai'
-      ? randomRespawn(state, random) : slot.spawnPosition
+      ? randomFreeCell(state, random, true) : slot.spawnPosition
     if (!destination) {
       slot.data.lives = 0
       endTurnIfCurrentPlayerUnavailable(state)
@@ -844,6 +854,19 @@ const gameSlice = createSlice({
           },
         }
       },
+    },
+    collectDoubloon(state, action: PayloadAction<{ position: Point; roll: number }>) {
+      const { position, roll } = action.payload
+      if (!state.treasure || state.activeItemIndex !== null || getChestBlockReason(state, position)) return
+      const chest = state.statics.find(s => s.data.type === 'doubloonGenerator' && isSameCell(position, s.position))
+      const destination = randomFreeCell(state, () => roll)
+      if (!chest || !destination) return
+      const slot = state.players[state.currentPlayerIndex]
+      const player = Player.fromJSON(slot.data)
+      player.spendMovePoints(CHEST_OPEN_COST + player.itemUseWoundPenalty)
+      slot.data = player.toJSON()
+      state.treasure.scores[state.currentPlayerIndex]++
+      chest.position = destination
     },
     openChest(state, action: PayloadAction<{ position: Point; item: ItemData }>) {
       const { position, item } = action.payload
@@ -1453,6 +1476,7 @@ export const {
   throwCore,
   useMapTeleport,
   openChest,
+  collectDoubloon,
   equipArmor,
   discardItem,
   applyShot,

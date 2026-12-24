@@ -85,6 +85,7 @@ export default function GameField({
   const dispatch = useDispatch<AppDispatch>()
   const store = useStore<RootState>()
   const slots = useSelector((state: RootState) => state.game.players)
+  const glide = useSelector((state: RootState) => state.glide)
   const currentIndex = useSelector(
     (state: RootState) => state.game.currentPlayerIndex,
   )
@@ -160,6 +161,9 @@ export default function GameField({
         position: slot.position,
         size: staticObject.size,
         interactable:
+          slot.data.type === 'doubloonGenerator'
+          ? canAct && game.activeItemIndex === null && !getChestBlockReason(game, slot.position)
+          :
           slot.data.type === 'ratsNest'
           ? canAct && !!slot.data.currentHp && RatsNest.canStomp(game, slot.position)
           :
@@ -238,6 +242,7 @@ export default function GameField({
 
       const sprite: Sprite = {
         src: item.image,
+        glide: glide?.actor === index ? glide : undefined,
         position,
         hostile: game.pvpSeat !== undefined ? index !== game.pvpSeat : slot.controller === 'ai',
         opponent: game.pvpSeat !== undefined && index !== game.pvpSeat && slot.controller !== 'ai',
@@ -280,7 +285,7 @@ export default function GameField({
     })
 
     return { otherPlayerSprites, currentPlayerSprites }
-  }, [slots, players, currentIndex, game, stairsAnimation, dispatch, canAct, result])
+  }, [slots, players, currentIndex, game, stairsAnimation, glide, dispatch, canAct, result])
   const worldSprites = useMemo(
     () => [...staticSprites, ...otherPlayerSprites, ...currentPlayerSprites],
     [staticSprites, otherPlayerSprites, currentPlayerSprites],
@@ -404,7 +409,7 @@ export default function GameField({
     }
     const chest = state.statics.find(
       (candidate) =>
-        candidate.data.type === 'chest' &&
+        (candidate.data.type === 'chest' || candidate.data.type === 'doubloonGenerator') &&
         candidate.position.x === cell.x &&
         candidate.position.y === cell.y,
     )
@@ -428,6 +433,10 @@ export default function GameField({
             : 'Скриню не знайдено',
       }
       showMessage(messages[reason], { type: 'error' })
+      return
+    }
+    if (chest.data.type === 'doubloonGenerator') {
+      dispatch(issue({ op: 'chest', x: cell.x, y: cell.y }))
       return
     }
     const name = chest.data.chest?.remainingItems[0]
@@ -759,7 +768,7 @@ export default function GameField({
             <img src="/assets/Modes/Icons/amountWaterHoles.png" alt="Пробоїн" />
             <span>{holeCount}</span>
           </>}
-          <span className="game-turn-count">Хід {game.turnNumber}</span>
+          <span className="game-turn-count">Хід {game.turnNumber}{game.treasure && '/' + game.treasure.limit}</span>
           {online?.turnInfo}
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
             <path d="M1 9h4v8H1zm6-8h4v16H7zm6 4h4v12h-4z" />
@@ -810,7 +819,7 @@ export default function GameField({
         <PlayerStatus
           displayName={player.displayName}
           bodyPartHp={player.bodyPartHp}
-          lives={player.lives}
+          lives={player.unlimitedLives ? '∞' : player.lives}
           onOpen={() =>
             setMapInspection({
               kind: 'player',

@@ -1,6 +1,7 @@
 import type { Point } from '../../../shared/types'
 
 export type StaticType =
+  | 'doubloonGenerator'
   | 'ice'
   | 'cannon'
   | 'water'

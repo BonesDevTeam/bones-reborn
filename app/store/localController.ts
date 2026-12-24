@@ -2,7 +2,8 @@ import { automatic, play } from '../game-engine/controller'
 import type { Transition } from '../game-engine/types'
 import type { ShotEffect } from '../components/EffectLayer/types'
 import type { GameState } from './gameSlice/types'
-import { makeStore, snapshot } from './store'
+import { glide, makeStore, snapshot } from './store'
+import { iceGlide } from './iceGlide'
 import { saveGame, clearSavedGame, type SavedGame } from '../lib/savedGame'
 import { showMessage } from '../lib/messages/messages'
 import getGameResult from '../model/Field/gameResult'
@@ -46,7 +47,7 @@ export function createLocalController(
     if (getGameResult(game)) saveTurn()
     if (paused) return
     if (game.slide || slot?.controller === 'ai') {
-      timer = window.setTimeout(step, game.slide ? 85 : slot?.rat ? 180 : 125)
+      timer = window.setTimeout(step, game.slide ? 0 : slot?.rat ? 180 : 125)
     } else step()
   }
 
@@ -74,7 +75,12 @@ export function createLocalController(
       publish(game)
       advance()
     }
-    if (shot) {
+    const motion = !shot && !stairs && iceGlide(before, game)
+    if (motion) {
+      presenting = true
+      store.dispatch(glide(motion))
+      timer = window.setTimeout(finish, motion.duration)
+    } else if (shot) {
       presenting = true
       preview(before)
       show({
