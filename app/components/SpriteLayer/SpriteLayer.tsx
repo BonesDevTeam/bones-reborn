@@ -32,6 +32,8 @@ export default function SpriteLayer({
     const { name, turns } = Water.tile(sprite.position, sprite.ice ? frozen : wet)
     return { ...sprite, src: tiles[name], turns }
   }).sort((first, second) => {
+    // A gliding player spans two cells while its logical position is still the origin.
+    if (!!first.glide !== !!second.glide) return first.glide ? 1 : -1
     if (first.position.x === second.position.x && first.position.y === second.position.y) {
       if (first.placementMarker || second.placementMarker) {
         return Number(Boolean(first.placementMarker)) - Number(Boolean(second.placementMarker))
